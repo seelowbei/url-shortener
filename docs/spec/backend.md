@@ -10,7 +10,7 @@
 ## App setup
 - `rails new api --api --database=postgresql`, plus:
   - **Cookie middleware** (`ActionDispatch::Cookies`) and `ActionController::Cookies` in `Api::BaseController`, needed by the Rails 8 auth generator's signed `session_id` cookie.
-  - **One HTML controller**, `PagesController < ActionController::Base`, for the branded 404 and the unsafe-link warning page (ERB + a small inline stylesheet).
+  - **HTML pages:** `RedirectsController` includes `ActionView::Rendering` to render the branded 404 and the unsafe-link warning page (ERB + a small inline stylesheet).
 - Auth generator output kept: `User`, `Session`, `Current`, the `Authentication` concern (adapted to return 401 JSON instead of redirecting). Password reset is removed.
 
 ## Directory layout (`/api/app`)
@@ -23,7 +23,6 @@ controllers/
   api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
   redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
-  pages_controller.rb             HTML 404 + interstitial
 models/
   link.rb                         validations, scopes (live, flagged, needs_rescan), code and URL normalization
   url_normalizer.rb               percent-encodes non-ASCII characters after the host
