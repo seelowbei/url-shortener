@@ -24,12 +24,13 @@ controllers/
   redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
   pages_controller.rb             HTML 404 + interstitial
 models/
-  link.rb                         validations, scopes (live, flagged, needs_rescan), code normalization
+  link.rb                         validations, scopes (live, flagged, needs_rescan), code and URL normalization
+  url_normalizer.rb               percent-encodes non-ASCII characters after the host
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
   user.rb, session.rb, current.rb
 services/
   result.rb                       Result = Data.define(:value, :error) { success? }
-  links/create.rb                 normalize URL → validate → safety check → SaveWithShortCode (or save, for an alias)
+  links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias)
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)

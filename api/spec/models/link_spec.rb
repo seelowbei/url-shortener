@@ -162,8 +162,59 @@ RSpec.describe Link do
       end
     end
 
+    it "percent-encodes non-ASCII characters after the host" do
+      link.destination_url = "https://a.com/é"
+
+      expect(link).to be_valid
+      expect(link.destination_url).to eq("https://a.com/%C3%A9")
+    end
+
+    it "accepts a punycode host" do
+      link.destination_url = "https://xn--bcher-kva.de/é"
+
+      expect(link).to be_valid
+    end
+
+    %w[https://é.com/ https://İ.com/ https://ｌｏｃａｌｈｏｓｔ/ https://local­host/ https://localhost。/].each do |url|
+      it "rejects the non-ASCII host in #{url.inspect}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
+    it "rejects a username in a URL with a non-ASCII path" do
+      link.destination_url = "https://u@a.com/é"
+
+      expect(link).to be_invalid
+      expect(link.errors).to be_of_kind(:destination_url, :userinfo)
+    end
+
+    [ "https://a.com/\xE9", "https://\xE9.com/", "\xE9" ].each do |url|
+      it "rejects the invalid UTF-8 in #{url.inspect}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
     context "with a URL of a given length" do
       let(:base_url) { "https://example.com/" }
+
+      it "accepts 2048 characters after encoding" do
+        link.destination_url = "#{base_url.ljust(2042, "a")}é"
+
+        expect(link).to be_valid
+      end
+
+      it "rejects 2049 characters after encoding" do
+        link.destination_url = "#{base_url.ljust(2043, "a")}é"
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:destination_url, :too_long)
+      end
 
       it "accepts 2048 characters" do
         link.destination_url = base_url.ljust(2048, "a")

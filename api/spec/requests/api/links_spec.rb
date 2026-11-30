@@ -137,6 +137,23 @@ RSpec.describe "Links API", type: :request do
       end
     end
 
+    context "when the URL has non-ASCII characters" do
+      let(:params) { { link: { url: "https://a.com/é" } } }
+
+      before { create_link }
+
+      it "returns the encoded URL" do
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body["destination_url"]).to eq("https://a.com/%C3%A9")
+      end
+
+      it "redirects to the encoded URL" do
+        get "/#{response.parsed_body["code"]}"
+
+        expect(response).to redirect_to("https://a.com/%C3%A9")
+      end
+    end
+
     context "when the URL contains a username" do
       let(:params) { { link: { url: "http://localhost@evil.example/" } } }
 
