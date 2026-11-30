@@ -1,4 +1,3 @@
-# A link as the API returns it. Keep in line with the Link schema in spec/swagger_helper.rb.
 class LinkResource
   include Alba::Resource
 

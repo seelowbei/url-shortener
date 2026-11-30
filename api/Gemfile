@@ -30,7 +30,6 @@ gem "thruster", require: false
 gem "sentry-ruby", "~> 7.3"
 gem "sentry-rails", "~> 7.3"
 
-# JSON serializers (app/serializers)
 gem "alba"
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
