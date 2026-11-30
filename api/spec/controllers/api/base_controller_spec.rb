@@ -99,6 +99,59 @@ RSpec.describe Api::BaseController, type: :controller do
     end
   end
 
+  describe "the staging origins" do
+    let(:staging_config) { YAML.load_file(Rails.root.join("config/deploy.staging.yml")) }
+    let(:staging_origins) { staging_config.dig("env", "clear", "ALLOWED_ORIGINS").split(",") }
+
+    before do
+      allow(Rails.configuration.x).to receive(:allowed_origins).and_return(staging_origins)
+      post :create
+    end
+
+    %w[
+      https://console-staging.cellow.space
+      https://url-shortener-git-claude-links-creat-bc981f-seelowbeis-projects.vercel.app
+      https://url-shortener-abc123-seelowbeis-projects.vercel.app
+    ].each do |allowed|
+      context "with #{allowed}" do
+        let(:origin) { allowed }
+
+        it "accepts it" do
+          expect(response).to have_http_status(:created)
+        end
+      end
+    end
+
+    %w[
+      https://url-shortener-abc123-seelowbeis-projects.vercel.app.evil.example
+      https://evil-url-shortener-abc123-seelowbeis-projects.vercel.app
+      https://evil.url-shortener-abc123-seelowbeis-projects.vercel.app
+      https://url-shortener-abc.123-seelowbeis-projects.vercel.app
+      https://url-shortener-abc123-seelowbeis-projects.evil.vercel.app
+      https://url-shortener-abc123-other-projects.vercel.app
+      https://url-shortener--seelowbeis-projects.vercel.app
+      https://url-shortener-abc123-seelowbeis-projects.vercel.app:8443
+      http://url-shortener-abc123-seelowbeis-projects.vercel.app
+      https://console.cellow.space
+    ].each do |rejected|
+      context "with #{rejected}" do
+        let(:origin) { rejected }
+
+        it "rejects it" do
+          expect(response).to have_http_status(:forbidden)
+        end
+      end
+    end
+  end
+
+  describe "the production origins" do
+    let(:production_config) { YAML.load_file(Rails.root.join("config/deploy.production.yml")) }
+
+    it "are the console only" do
+      expect(production_config.dig("env", "clear", "ALLOWED_ORIGINS")).to eq("https://console.cellow.space")
+    end
+  end
+
   describe "error responses" do
     before { allow(controller).to receive(:index).and_raise(error) }
 
