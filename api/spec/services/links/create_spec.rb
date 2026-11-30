@@ -1,62 +1,115 @@
 require "rails_helper"
 
 RSpec.describe Links::Create do
-  it "saves an anonymous link under a generated code" do
-    result = described_class.call(url: "  https://example.com/a  ")
+  describe ".call" do
+    subject(:result) { described_class.call(url:, custom_alias:) }
 
-    expect(result).to be_success
-    link = result.value
-    expect(link).to be_persisted
-    expect(link).to have_attributes(destination_url: "https://example.com/a", user_id: nil, custom_alias: false)
-    expect(link.code).to match(/\A[A-Za-z0-9]{7}\z/)
-  end
+    let(:url) { "https://example.com/page" }
+    let(:custom_alias) { nil }
+    let(:link) { result.value }
 
-  it "treats a blank alias as no alias" do
-    result = described_class.call(url: "https://example.com", custom_alias: "")
+    [ nil, "", " " ].each do |blank|
+      context "with the alias #{blank.inspect}" do
+        let(:custom_alias) { blank }
 
-    expect(result).to be_success
-    expect(result.value.custom_alias).to be(false)
-  end
+        it { is_expected.to be_success }
 
-  it "saves a custom alias" do
-    result = described_class.call(url: "https://example.com", custom_alias: "my-docs")
+        it "saves the link under a generated code" do
+          expect(link).to be_persisted
+          expect(link).to have_attributes(code: match(/\A[A-Za-z0-9]{7}\z/), custom_alias: false)
+        end
+      end
+    end
 
-    expect(result).to be_success
-    expect(result.value).to have_attributes(code: "my-docs", custom_alias: true)
-  end
+    it "leaves the link anonymous" do
+      expect(link.user_id).to be_nil
+    end
 
-  it "fails with :invalid for a bad URL" do
-    result = described_class.call(url: "ftp://example.com")
+    it "can be called without an alias" do
+      expect(described_class.call(url:)).to be_success
+    end
 
-    expect(result.error).to eq(:invalid)
-    expect(result.value.errors).to include(:destination_url)
-    expect(Link.count).to eq(0)
-  end
+    context "when the URL has surrounding whitespace" do
+      let(:url) { "  https://example.com/page  " }
 
-  it "fails with :invalid for a reserved alias" do
-    result = described_class.call(url: "https://example.com", custom_alias: "Admin")
+      it "strips it" do
+        expect(link.destination_url).to eq("https://example.com/page")
+      end
+    end
 
-    expect(result.error).to eq(:invalid)
-    expect(result.value.errors.details[:code]).to include(error: :reserved)
-  end
+    context "when the URL is invalid" do
+      let(:url) { "ftp://example.com" }
 
-  it "fails with :alias_taken when the alias exists, even on a deleted link" do
-    Link.create!(code: "my-docs", destination_url: "https://example.org", deleted_at: Time.current)
+      it "fails with the unsaved link" do
+        expect(result).to have_attributes(error: :invalid)
+        expect(link).not_to be_persisted
+        expect(link.errors).to include(:destination_url)
+      end
+    end
 
-    result = described_class.call(url: "https://example.com", custom_alias: "my-docs")
+    context "with an alias" do
+      let(:custom_alias) { "my-docs" }
 
-    expect(result.error).to eq(:alias_taken)
-    expect(result.value.errors.details[:code]).to include(error: :taken)
-    expect(Link.count).to eq(1)
-  end
+      it "saves the link under the alias" do
+        expect(link).to be_persisted
+        expect(link).to have_attributes(code: "my-docs", custom_alias: true)
+      end
 
-  it "saves an alias that exists only in another case" do
-    Link.create!(code: "my-docs", destination_url: "https://example.org")
+      context "when the URL is invalid" do
+        let(:url) { "ftp://example.com" }
 
-    result = described_class.call(url: "https://example.com", custom_alias: "MY-DOCS")
+        it "fails with the unsaved link" do
+          expect(result).to have_attributes(error: :invalid)
+          expect(link).not_to be_persisted
+        end
+      end
 
-    expect(result).to be_success
-    expect(result.value.code).to eq("MY-DOCS")
-    expect(Link.pluck(:code)).to contain_exactly("my-docs", "MY-DOCS")
+      %i[live deleted].each do |state|
+        context "when a #{state} link has the alias" do
+          before { create(:link, *(:deleted if state == :deleted), code: "my-docs") }
+
+          it "fails with :alias_taken" do
+            expect(result).to have_attributes(error: :alias_taken)
+            expect(link.errors).to be_of_kind(:code, :taken)
+          end
+
+          it "keeps the enclosing transaction usable" do
+            Link.transaction do
+              result
+
+              expect(Link.count).to eq(1)
+            end
+          end
+        end
+      end
+
+      context "when a link has the alias in another case" do
+        before { create(:link, code: "MY-DOCS") }
+
+        it "saves the link" do
+          expect(link).to be_persisted
+          expect(link.code).to eq("my-docs")
+        end
+      end
+
+      context "when another unique constraint is violated" do
+        before do
+          allow_any_instance_of(Link).to receive(:save).and_raise(ActiveRecord::RecordNotUnique, "links_pkey")
+        end
+
+        it "raises" do
+          expect { result }.to raise_error(ActiveRecord::RecordNotUnique)
+        end
+      end
+    end
+
+    context "when the alias is reserved" do
+      let(:custom_alias) { "Admin" }
+
+      it "fails with :invalid" do
+        expect(result).to have_attributes(error: :invalid)
+        expect(link.errors).to be_of_kind(:code, :reserved)
+      end
+    end
   end
 end

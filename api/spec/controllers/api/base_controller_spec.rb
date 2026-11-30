@@ -2,90 +2,173 @@ require "rails_helper"
 
 RSpec.describe Api::BaseController, type: :controller do
   controller(described_class) do
-    def index = render(json: { ok: true })
-    def create = render(json: { ok: true }, status: :created)
-    def show = raise(ActiveRecord::RecordNotFound)
-    def update = Link.create!(code: "x", destination_url: "ftp://example.com")
-    def destroy = raise("boom")
+    def index = head(:ok)
+    def create = head(:created)
+    def update = head(:ok)
+    def destroy = head(:no_content)
   end
 
-  before { request.headers["Origin"] = "http://localhost:3001" }
+  let(:origin) { "http://localhost:3001" }
 
-  def error = response.parsed_body.fetch("error")
+  before { request.headers["Origin"] = origin }
+
+  def json_error = response.parsed_body.fetch("error")
 
   describe "Origin check" do
-    it "lets GET through without an Origin" do
-      request.headers["Origin"] = nil
+    let(:state_changing_requests) do
+      {
+        post: -> { post :create },
+        patch: -> { patch :update, params: { id: 1 } },
+        put: -> { put :update, params: { id: 1 } },
+        delete: -> { delete :destroy, params: { id: 1 } }
+      }
+    end
+
+    %i[post patch put delete].each do |verb|
+      context "with a #{verb.upcase} request" do
+        before { state_changing_requests.fetch(verb).call }
+
+        it "accepts an allowed origin" do
+          expect(response).to be_successful
+        end
+
+        [ "https://evil.example", nil ].each do |rejected_origin|
+          context "from #{rejected_origin.inspect}" do
+            let(:origin) { rejected_origin }
+
+            it "responds with 403" do
+              expect(response).to have_http_status(:forbidden)
+              expect(json_error).to eq(
+                "code" => "invalid_origin", "message" => "Origin not allowed", "fields" => nil
+              )
+            end
+          end
+        end
+      end
+    end
+
+    context "with a GET request without an Origin" do
+      let(:origin) { nil }
+
+      it "accepts it" do
+        get :index
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "with several allowed origins" do
+      before do
+        allow(Rails.configuration.x).to receive(:allowed_origins)
+          .and_return([ "https://console.cellow.space", "https://web-*-team.vercel.app" ])
+      end
+
+      %w[https://console.cellow.space https://web-abc123-team.vercel.app].each do |allowed|
+        it "accepts #{allowed}" do
+          request.headers["Origin"] = allowed
+          post :create
+
+          expect(response).to have_http_status(:created)
+        end
+      end
+
+      %w[
+        http://console.cellow.space https://console.cellow.space.evil.example
+        https://consoleXcellow.space https://web-a.b-team.vercel.app https://webXteam.vercel.app
+      ].each do |rejected|
+        it "rejects #{rejected}" do
+          request.headers["Origin"] = rejected
+          post :create
+
+          expect(response).to have_http_status(:forbidden)
+        end
+      end
+    end
+  end
+
+  describe "error responses" do
+    before { allow(controller).to receive(:index).and_raise(error) }
+
+    context "when a record is not found" do
+      let(:error) { ActiveRecord::RecordNotFound }
+
+      it "responds with 404" do
+        get :index
+
+        expect(response).to have_http_status(:not_found)
+        expect(json_error).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
+      end
+    end
+
+    context "when a record is invalid" do
+      let(:error) { ActiveRecord::RecordInvalid.new(build(:link, code: "x", destination_url: "ftp://a").tap(&:validate)) }
+
+      it "responds with 422 and the errors under the API's field names" do
+        get :index
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(json_error).to eq(
+          "code" => "validation_failed",
+          "message" => "Validation failed",
+          "fields" => { "alias" => [ "is invalid" ], "url" => [ "must be an http or https URL with a host" ] }
+        )
+      end
+    end
+
+    context "when a parameter is missing" do
+      let(:error) { ActionController::ParameterMissing.new(:link) }
+
+      it "responds with 400" do
+        get :index
+
+        expect(response).to have_http_status(:bad_request)
+        expect(json_error).to eq(
+          "code" => "bad_request", "message" => "Missing or invalid parameter: link", "fields" => nil
+        )
+      end
+    end
+
+    context "when the rate limit is exceeded" do
+      let(:error) { ActionController::TooManyRequests }
+
+      it "responds with 429" do
+        get :index
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(json_error).to eq(
+          "code" => "rate_limited", "message" => "Too many requests, try again in a minute", "fields" => nil
+        )
+      end
+    end
+
+    context "when an unexpected error is raised" do
+      let(:error) { RuntimeError.new("boom") }
+
+      before do
+        allow(Sentry).to receive(:capture_exception)
+        get :index
+      end
+
+      it "responds with 500 and a generic message" do
+        expect(response).to have_http_status(:internal_server_error)
+        expect(json_error).to eq("code" => "internal_error", "message" => "Something went wrong", "fields" => nil)
+      end
+
+      it "reports the error to Sentry" do
+        expect(Sentry).to have_received(:capture_exception).with(error)
+      end
+    end
+  end
+
+  describe "an unknown Result error" do
+    controller(described_class) do
+      def index = render_failure(Result.failure(:unknown))
+    end
+
+    it "responds with 500" do
       get :index
 
-      expect(response).to have_http_status(:ok)
-    end
-
-    it "lets a POST from an allowed origin through" do
-      post :create
-
-      expect(response).to have_http_status(:created)
-    end
-
-    it "rejects a POST from another origin with 403" do
-      request.headers["Origin"] = "https://evil.example"
-      post :create
-
-      expect(response).to have_http_status(:forbidden)
-      expect(error).to eq("code" => "invalid_origin", "message" => "Origin not allowed", "fields" => nil)
-    end
-
-    it "rejects a POST without an Origin" do
-      request.headers["Origin"] = nil
-      post :create
-
-      expect(response).to have_http_status(:forbidden)
-    end
-  end
-
-  describe ".allowed_origin?" do
-    let(:allowed) { [ "https://console.cellow.space", "https://web-*-team.vercel.app" ] }
-
-    it "matches exact entries" do
-      expect(described_class.allowed_origin?("https://console.cellow.space", allowed)).to be(true)
-      expect(described_class.allowed_origin?("https://console.cellow.space.evil.example", allowed)).to be(false)
-      expect(described_class.allowed_origin?("http://console.cellow.space", allowed)).to be(false)
-    end
-
-    it "lets * match one DNS label only" do
-      expect(described_class.allowed_origin?("https://web-abc123-team.vercel.app", allowed)).to be(true)
-      expect(described_class.allowed_origin?("https://web-a.b-team.vercel.app", allowed)).to be(false)
-      expect(described_class.allowed_origin?("https://webXteam.vercel.app", allowed)).to be(false)
-    end
-
-    it "rejects a blank origin" do
-      expect(described_class.allowed_origin?(nil, allowed)).to be(false)
-    end
-  end
-
-  describe "error mapping" do
-    it "maps RecordNotFound to 404" do
-      get :show, params: { id: "1" }
-
-      expect(response).to have_http_status(:not_found)
-      expect(error["code"]).to eq("not_found")
-    end
-
-    it "maps RecordInvalid to 422 with fields under the API's names" do
-      patch :update, params: { id: "1" }
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(error["code"]).to eq("validation_failed")
-      expect(error["fields"].keys).to contain_exactly("url", "alias")
-    end
-
-    it "maps unexpected errors to a generic 500 and reports them to Sentry" do
-      allow(Sentry).to receive(:capture_exception)
-      delete :destroy, params: { id: "1" }
-
       expect(response).to have_http_status(:internal_server_error)
-      expect(error).to eq("code" => "internal_error", "message" => "Something went wrong", "fields" => nil)
-      expect(Sentry).to have_received(:capture_exception).with(an_instance_of(RuntimeError))
     end
   end
 end

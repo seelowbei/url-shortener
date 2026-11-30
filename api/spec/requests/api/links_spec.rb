@@ -14,44 +14,46 @@ RSpec.describe "Links API", type: :request do
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/LinkCreate" }
 
       let(:Origin) { "http://localhost:3001" }
-      let(:body) { { link: { url: "https://example.com/a/long/path" } } }
-
-      def error = response.parsed_body.fetch("error")
+      let(:body) { { link: { url: "https://example.com/page" } } }
 
       response "201", "link created" do
         schema "$ref" => "#/components/schemas/Link"
 
-        run_test! do
-          link = Link.sole
+        run_test! "returns the link" do
+          code = Link.sole.code
+
           expect(response.parsed_body).to eq(
-            "code" => link.code,
-            "short_url" => "http://localhost:3000/#{link.code}",
-            "destination_url" => "https://example.com/a/long/path"
+            "code" => code,
+            "short_url" => "http://localhost:3000/#{code}",
+            "destination_url" => "https://example.com/page"
           )
-          expect(link.user_id).to be_nil
         end
       end
 
       response "422", "invalid URL or alias (validation_failed), or alias taken (alias_taken)" do
         schema "$ref" => "#/components/schemas/Error"
+
         let(:body) { { link: { url: "ftp://example.com", alias: "admin" } } }
 
-        run_test! do
-          expect(error["code"]).to eq("validation_failed")
-          expect(error["fields"]).to eq(
-            "url" => [ "must be an http or https URL with a host" ],
-            "alias" => [ "is reserved" ]
+        run_test! "returns the errors by field" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "validation_failed",
+            "message" => "Validation failed",
+            "fields" => {
+              "url" => [ "must be an http or https URL with a host" ],
+              "alias" => [ "is reserved" ]
+            }
           )
-          expect(Link.count).to eq(0)
         end
       end
 
       response "400", "missing link parameter" do
         schema "$ref" => "#/components/schemas/Error"
-        let(:body) { { url: "https://example.com" } }
 
-        run_test! do
-          expect(error).to eq(
+        let(:body) { { url: "https://example.com/page" } }
+
+        run_test! "names the parameter" do
+          expect(response.parsed_body["error"]).to eq(
             "code" => "bad_request", "message" => "Missing or invalid parameter: link", "fields" => nil
           )
         end
@@ -59,84 +61,140 @@ RSpec.describe "Links API", type: :request do
 
       response "403", "Origin not allowed" do
         schema "$ref" => "#/components/schemas/Error"
+
         let(:Origin) { "https://evil.example" }
 
-        run_test! do
-          expect(error["code"]).to eq("invalid_origin")
-          expect(Link.count).to eq(0)
+        run_test! "returns invalid_origin" do
+          expect(response.parsed_body.dig("error", "code")).to eq("invalid_origin")
         end
       end
 
       response "429", "rate limited" do
         schema "$ref" => "#/components/schemas/Error"
 
-        # The test cache is a null store, so fake the counter going past the limit.
         before { allow(Rails.cache).to receive(:increment).and_return(11) }
 
-        run_test! do
-          expect(error["code"]).to eq("rate_limited")
-          expect(Link.count).to eq(0)
+        run_test! "returns rate_limited" do
+          expect(response.parsed_body.dig("error", "code")).to eq("rate_limited")
         end
       end
     end
   end
 
-  # Cases beyond the one example per status that the OpenAPI file documents.
   describe "POST /api/links" do
+    subject(:create_link) { post "/api/links", params:, headers:, as: :json }
+
+    let(:params) { { link: { url: "https://example.com/page" } } }
     let(:headers) { { "Origin" => "http://localhost:3001" } }
 
-    def create_link(link) = post("/api/links", params: { link: }, headers:, as: :json)
-
-    it "creates a link with a custom alias" do
-      create_link(url: "https://example.com", alias: "my-docs")
-
-      expect(response).to have_http_status(:created)
-      expect(response.parsed_body["code"]).to eq("my-docs")
-      expect(Link.sole.custom_alias).to be(true)
+    it "creates an anonymous link" do
+      expect { create_link }.to change(Link, :count).by(1)
+      expect(Link.sole.user_id).to be_nil
     end
 
-    it "returns 422 alias_taken when the alias exists" do
-      Link.create!(code: "my-docs", destination_url: "https://example.org")
+    context "with an alias" do
+      let(:params) { { link: { url: "https://example.com/page", alias: "my-docs" } } }
 
-      create_link(url: "https://example.com", alias: "my-docs")
+      it "creates the link under the alias" do
+        create_link
 
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]).to include(
-        "code" => "alias_taken", "fields" => { "alias" => [ "is already taken" ] }
-      )
+        expect(response).to have_http_status(:created)
+        expect(Link.sole).to have_attributes(code: "my-docs", custom_alias: true)
+      end
+
+      context "when the alias is taken" do
+        before { create(:link, code: "my-docs") }
+
+        it "responds with 422 alias_taken" do
+          create_link
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "alias_taken",
+            "message" => "Alias is already taken",
+            "fields" => { "alias" => [ "is already taken" ] }
+          )
+        end
+      end
+
+      context "when the alias is taken in another case" do
+        before { create(:link, code: "My-Docs") }
+
+        it "creates the link" do
+          create_link
+
+          expect(response).to have_http_status(:created)
+          expect(response.parsed_body["code"]).to eq("my-docs")
+        end
+      end
     end
 
-    it "creates a link when the alias exists only in another case" do
-      Link.create!(code: "My-Docs", destination_url: "https://example.org")
+    context "when the link is invalid" do
+      let(:params) { { link: { url: "ftp://example.com" } } }
 
-      create_link(url: "https://example.com", alias: "my-docs")
-
-      expect(response).to have_http_status(:created)
-      expect(response.parsed_body["code"]).to eq("my-docs")
+      it "creates nothing" do
+        expect { create_link }.not_to change(Link, :count)
+      end
     end
 
-    it "returns 400 for a malformed JSON body" do
-      post "/api/links", params: "{", headers: headers.merge("Content-Type" => "application/json")
+    context "when the URL is missing" do
+      let(:params) { { link: { alias: "my-docs" } } }
 
-      expect(response).to have_http_status(:bad_request)
-      expect(response.parsed_body["error"]["message"]).to eq("Malformed request body")
+      it "responds with 422" do
+        create_link
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "fields")).to eq("url" => [ "can't be blank" ])
+      end
     end
-  end
 
-  describe "rate limit" do
-    let(:headers) { { "Origin" => "http://localhost:3001" } }
-    let(:store) { ActiveSupport::Cache::MemoryStore.new }
+    context "when the Origin is not allowed" do
+      let(:headers) { { "Origin" => "https://evil.example" } }
 
-    before { allow(Rails.cache).to receive(:increment) { |*args, **opts| store.increment(*args, **opts) } }
+      it "creates nothing" do
+        expect { create_link }.not_to change(Link, :count)
+      end
+    end
 
-    it "allows 10 creates a minute per client, keyed by a hash of the IP" do
-      11.times { post "/api/links", params: { link: { url: "https://example.com" } }, headers:, as: :json }
+    context "when the body is malformed JSON" do
+      subject(:create_link) do
+        post "/api/links", params: "{", headers: headers.merge("Content-Type" => "application/json")
+      end
 
-      expect(response).to have_http_status(:too_many_requests)
-      expect(Link.count).to eq(10)
-      expect(Rails.cache).to have_received(:increment)
-        .with("rate-limit:api/links:#{Digest::SHA256.hexdigest('127.0.0.1')}", 1, expires_in: 1.minute)
-        .exactly(11).times
+      it "responds with 400" do
+        create_link
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["error"]).to eq(
+          "code" => "bad_request", "message" => "Malformed request body", "fields" => nil
+        )
+      end
+    end
+
+    describe "rate limit" do
+      let(:store) { ActiveSupport::Cache::MemoryStore.new }
+      let(:rate_limit_key) { "rate-limit:api/links:#{Digest::SHA256.hexdigest("127.0.0.1")}" }
+
+      def post_link = post("/api/links", params:, headers:, as: :json)
+
+      before do
+        allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }
+        10.times { post_link }
+      end
+
+      it "allows 10 requests" do
+        expect(response).to have_http_status(:created)
+      end
+
+      it "rejects the 11th request" do
+        expect { post_link }.not_to change(Link, :count)
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      it "counts requests per minute under a hash of the IP" do
+        expect(Rails.cache).to have_received(:increment)
+          .with(rate_limit_key, 1, expires_in: 1.minute).exactly(10).times
+      end
     end
   end
 end
