@@ -3,7 +3,6 @@ class CreateLinks < ActiveRecord::Migration[8.1]
     create_enum :link_scan_status, %w[pending clean flagged]
 
     create_table :links do |t|
-      # The foreign key to users comes with auth (build step 4).
       t.bigint :user_id
       t.string :code, null: false
       t.text :destination_url, null: false

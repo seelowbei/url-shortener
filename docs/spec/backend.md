@@ -25,12 +25,13 @@ controllers/
   pages_controller.rb             HTML 404 + interstitial
 models/
   link.rb                         validations, scopes (live, flagged, needs_rescan), code normalization
+  short_code.rb                   7-char base62 (SecureRandom), never a reserved word
   user.rb, session.rb, current.rb
 services/
   result.rb                       Result = Data.define(:value, :error) { success? }
-  links/create.rb                 normalize URL → validate → safety check → ShortCode → save
+  links/create.rb                 normalize URL → validate → safety check → SaveWithShortCode (or save, for an alias)
   links/update_destination.rb     validate → safety check → save
-  short_code.rb                   7-char base62 (SecureRandom), insert with retry on unique violation (max 5)
+  links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
   analytics/adapter.rb            interface: capture(event), link_stats(link, range)
   analytics/posthog_adapter.rb    posthog-ruby for capture, Faraday for the Query API

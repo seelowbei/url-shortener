@@ -1,5 +1,6 @@
 class Link < ApplicationRecord
   CODE_FORMAT = /\A[A-Za-z0-9_-]{3,30}\z/
+  CODE_INDEX = "index_links_on_code"
   URL_MAX_LENGTH = 2048
   RESERVED_CODES = %w[
     about account admin api app assets auth dashboard docs health help jobs links login logout
@@ -19,6 +20,10 @@ class Link < ApplicationRecord
 
   def self.reserved_code?(code)
     RESERVED_CODES.include?(code.to_s.downcase)
+  end
+
+  def self.code_taken?(error)
+    error.message.include?(CODE_INDEX)
   end
 
   private
