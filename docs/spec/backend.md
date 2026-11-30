@@ -29,6 +29,7 @@ models/
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
   user.rb, session.rb, current.rb
 services/
+  application_service.rb          base class: .call(*args, **kwargs), success / failure Result helpers
   result.rb                       Result = Data.define(:value, :error) { success? }
   links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias)
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
@@ -56,7 +57,7 @@ else
   render_failure(result)   # :invalid | :alias_taken (both 422 with fields); :unsafe_url comes with step 8
 end
 ```
-- Services are classes with a single `.call` method returning a `Result`. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
+- Services inherit from `ApplicationService`, which defines the single `.call` method. Each declares its arguments in `initialize` and implements `#call`, returning a `Result` through the private `success` / `failure` helpers. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
 - No service for simple reads or toggles. `Current.user.links.live.find_by!(code:)` and `link.update!(disabled_at: …)` stay in the controller. The one exception is the redirect lookup, `Links::FindForRedirect`.
 
 ## Request handling
