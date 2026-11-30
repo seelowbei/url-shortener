@@ -6,4 +6,8 @@ Rails.application.routes.draw do
     get "health", to: "/health#show"
     resources :links, param: :code, only: :create
   end
+
+  constraints(code: /[A-Za-z0-9_-]{3,30}/) do
+    get "/:code", to: "redirects#show", format: false
+  end
 end
