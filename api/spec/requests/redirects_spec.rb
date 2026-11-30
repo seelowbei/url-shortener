@@ -34,8 +34,14 @@ RSpec.describe "Redirects", type: :request do
       expect(link.reload.updated_at).to eq(link.updated_at)
     end
 
-    it "matches the code case-insensitively" do
+    it "redirects the exact case only" do
       get "/ABC1234"
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.media_type).to eq("text/html")
+      expect(response.body).to include("Link not found")
+
+      get "/abc1234"
 
       expect(response).to have_http_status(:found)
       expect(response.location).to eq("https://example.com/page?q=1")
