@@ -175,7 +175,9 @@ RSpec.describe "Links API", type: :request do
       let(:store) { ActiveSupport::Cache::MemoryStore.new }
       let(:rate_limit_key) { "rate-limit:api/links:#{Digest::SHA256.hexdigest("127.0.0.1")}" }
 
-      def post_link = post("/api/links", params:, headers:, as: :json)
+      def post_link
+        post "/api/links", params:, headers:, as: :json
+      end
 
       before do
         allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }

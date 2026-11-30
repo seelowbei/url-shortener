@@ -1,6 +1,8 @@
 module Links
   class Create
-    def self.call(...) = new(...).call
+    def self.call(url:, custom_alias: nil)
+      new(url:, custom_alias:).call
+    end
 
     def initialize(url:, custom_alias: nil)
       @url = url

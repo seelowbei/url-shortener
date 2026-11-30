@@ -2,17 +2,30 @@ require "rails_helper"
 
 RSpec.describe Api::BaseController, type: :controller do
   controller(described_class) do
-    def index = head(:ok)
-    def create = head(:created)
-    def update = head(:ok)
-    def destroy = head(:no_content)
+    def index
+      head :ok
+    end
+
+    def create
+      head :created
+    end
+
+    def update
+      head :ok
+    end
+
+    def destroy
+      head :no_content
+    end
   end
 
   let(:origin) { "http://localhost:3001" }
 
   before { request.headers["Origin"] = origin }
 
-  def json_error = response.parsed_body.fetch("error")
+  def json_error
+    response.parsed_body.fetch("error")
+  end
 
   describe "Origin check" do
     let(:state_changing_requests) do
@@ -162,7 +175,9 @@ RSpec.describe Api::BaseController, type: :controller do
 
   describe "an unknown Result error" do
     controller(described_class) do
-      def index = render_failure(Result.failure(:unknown))
+      def index
+        render_failure(Result.failure(:unknown))
+      end
     end
 
     it "responds with 500" do
