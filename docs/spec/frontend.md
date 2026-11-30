@@ -49,7 +49,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - **Global handling of 401:** a QueryClient `onError` clears the `me` query and sends the user to `/login?next=<current path>`.
 
 ## Auth in the frontend
-- `proxy.ts` (Next.js 16's name for middleware) matches only the `(app)` routes. If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.
+- `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
 - `?next=` only accepts same-origin relative paths, to prevent open redirects.
@@ -87,6 +87,7 @@ components/          app components: ShortenForm, LinksTable, LinkCard, StatsCha
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts
 lib/validation.ts    zod schemas
 lib/utils.ts         cn(), formatters
+proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes (step 4)
 test/                MSW handlers, test utils
 e2e/                 Playwright specs
 ```
