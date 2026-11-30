@@ -3,7 +3,6 @@ class Api::BaseController < ApplicationController
   IP_DIGEST_SALT = "rate limit client ip"
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
-  # Handlers are searched last to first, so the catch-all has to be declared first.
   rescue_from StandardError, with: :render_internal_error
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: ->(error) { render_invalid(error.record) }
