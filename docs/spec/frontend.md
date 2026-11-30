@@ -46,7 +46,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
   - Query keys: `["me"]`, `["links", page]`, `["link", code]`, `["stats", code, range]`.
   - Mutations invalidate the affected keys. Disabling a link and toggling public stats update the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
-- **Global handling of 401:** a QueryClient `onError` clears the `me` query and sends the user to `/login?next=<current path>`.
+- **Global handling of 401:** on an `unauthenticated` error, a QueryClient `onError` clears the `me` query and, only on `(app)` routes, sends the user to `/login?next=<current path>`. `invalid_credentials` is shown on the login form.
 
 ## Auth in the frontend
 - `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.

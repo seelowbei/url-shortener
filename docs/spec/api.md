@@ -9,7 +9,7 @@ users
   id, email_address (unique, citext), password_digest, timestamps
 
 sessions                      # Rails 8 auth generator
-  id, user_id, ip_address, user_agent, timestamps
+  id, user_id, user_agent, timestamps
 
 links
   id               bigint pk
@@ -49,7 +49,7 @@ links
 | GET | `/:code+` | – | Redirect to public stats page |
 | GET | `/up` | – | Health check |
 
-Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500).
+Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500).
 
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
