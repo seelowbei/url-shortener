@@ -6,5 +6,9 @@ FactoryBot.define do
     trait :deleted do
       deleted_at { Time.current }
     end
+
+    trait :disabled do
+      disabled_at { Time.current }
+    end
   end
 end

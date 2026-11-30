@@ -17,7 +17,7 @@ What the app does and how each feature is accepted.
 **Accept:** a valid URL returns 201 with `{code, short_url, destination_url}`. An invalid URL returns 422 with field errors. An alias that is taken or reserved returns 422.
 
 ## Redirect
-- `GET /:code` → `302 Found` to the destination with `Cache-Control: private, max-age=0`.
+- `GET /:code` → `302 Found` to the destination with `Cache-Control: no-store`.
 - Unknown, disabled or deleted code → branded 404 page.
 - Flagged link ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) → a warning interstitial instead of the redirect, with a "continue anyway" link.
 - On a successful redirect, `ClickJob` is enqueued with the request metadata. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.

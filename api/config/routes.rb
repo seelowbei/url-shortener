@@ -5,4 +5,8 @@ Rails.application.routes.draw do
   namespace :api do
     get "health", to: "/health#show"
   end
+
+  constraints(code: /[A-Za-z0-9_-]{3,30}/) do
+    get "/:code", to: "redirects#show", format: false
+  end
 end
