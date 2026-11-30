@@ -34,7 +34,7 @@ class Link < ApplicationRecord
     def destination_url_is_web_url
       uri = URI.parse(destination_url)
 
-      if !uri.is_a?(URI::HTTP) || uri.host.blank?
+      if !uri.is_a?(URI::HTTP) || uri.host.blank? || uri.host.include?("%")
         errors.add(:destination_url, :invalid)
       elsif uri.userinfo.present?
         errors.add(:destination_url, :userinfo)

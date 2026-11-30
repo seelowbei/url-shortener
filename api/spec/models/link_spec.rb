@@ -145,6 +145,23 @@ RSpec.describe Link do
       expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
     end
 
+    %w[https://localhos%74/x https://localhost%2e/x https://ex%61mple.com/ https://[fe80::1%25en0]/].each do |url|
+      it "rejects the percent sign in the host of #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
+    %w[https://a.com/%74 https://a.com/?q=%74 https://a.com/#%74].each do |url|
+      it "accepts the percent sign after the host in #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_valid
+      end
+    end
+
     context "with a URL of a given length" do
       let(:base_url) { "https://example.com/" }
 
