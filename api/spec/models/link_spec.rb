@@ -114,8 +114,107 @@ RSpec.describe Link do
       end
     end
 
+    %w[
+      http://localhost@evil.example/ https://u:p@a.com/ https://u:@a.com/ https://:p@a.com/ https://:@a.com/
+      https://u%40x@a.com/ https://u@[::1]/
+    ].each do |url|
+      it "rejects the username or password in #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:destination_url, :userinfo)
+        expect(link.errors[:destination_url]).to eq([ "can't contain a username or password" ])
+      end
+    end
+
+    %w[
+      https://a.com/@user https://a.com/u:p@x https://a.com/?e=me@x.com https://a.com?e=me@x.com
+      https://a.com/#me@x.com https://@a.com/
+    ].each do |url|
+      it "accepts #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_valid
+      end
+    end
+
+    it "rejects a username in a URL with another scheme as an invalid URL" do
+      link.destination_url = "ftp://u:p@a.com/"
+
+      expect(link).to be_invalid
+      expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+    end
+
+    %w[https://localhos%74/x https://localhost%2e/x https://ex%61mple.com/ https://[fe80::1%25en0]/].each do |url|
+      it "rejects the percent sign in the host of #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
+    %w[https://a.com/%74 https://a.com/?q=%74 https://a.com/#%74].each do |url|
+      it "accepts the percent sign after the host in #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_valid
+      end
+    end
+
+    it "percent-encodes non-ASCII characters after the host" do
+      link.destination_url = "https://a.com/é"
+
+      expect(link).to be_valid
+      expect(link.destination_url).to eq("https://a.com/%C3%A9")
+    end
+
+    it "accepts a punycode host" do
+      link.destination_url = "https://xn--bcher-kva.de/é"
+
+      expect(link).to be_valid
+    end
+
+    %w[https://é.com/ https://İ.com/ https://ｌｏｃａｌｈｏｓｔ/ https://local­host/ https://localhost。/].each do |url|
+      it "rejects the non-ASCII host in #{url.inspect}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
+    it "rejects a username in a URL with a non-ASCII path" do
+      link.destination_url = "https://u@a.com/é"
+
+      expect(link).to be_invalid
+      expect(link.errors).to be_of_kind(:destination_url, :userinfo)
+    end
+
+    [ "https://a.com/\xE9", "https://\xE9.com/", "\xE9" ].each do |url|
+      it "rejects the invalid UTF-8 in #{url.inspect}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
     context "with a URL of a given length" do
       let(:base_url) { "https://example.com/" }
+
+      it "accepts 2048 characters after encoding" do
+        link.destination_url = "#{base_url.ljust(2042, "a")}é"
+
+        expect(link).to be_valid
+      end
+
+      it "rejects 2049 characters after encoding" do
+        link.destination_url = "#{base_url.ljust(2043, "a")}é"
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:destination_url, :too_long)
+      end
 
       it "accepts 2048 characters" do
         link.destination_url = base_url.ljust(2048, "a")
@@ -141,6 +240,12 @@ RSpec.describe Link do
           expect(link).to be_invalid
           expect(link.errors).to be_of_kind(:destination_url, :short_host)
         end
+      end
+
+      it "rejects the short host with a username" do
+        link.destination_url = "https://u@go.example.com/abc"
+
+        expect(link).to be_invalid
       end
 
       it "accepts another subdomain" do

@@ -9,12 +9,13 @@ class Link < ApplicationRecord
 
   enum :scan_status, %w[pending clean flagged].index_by(&:itself), prefix: :scan, validate: true
 
-  normalizes :code, :destination_url, with: ->(value) { value.strip }
+  normalizes :code, with: ->(value) { value.strip }
+  normalizes :destination_url, with: ->(url) { UrlNormalizer.normalize(url) }
 
   validates :code, presence: true, format: { with: CODE_FORMAT, allow_blank: true }
-  validates :destination_url, presence: true, length: { maximum: URL_MAX_LENGTH }
+  validates :destination_url, presence: true, length: { maximum: URL_MAX_LENGTH }, unless: :malformed_destination_url?
   validate :code_is_not_reserved
-  validate :destination_url_is_web_url, if: -> { destination_url.present? }
+  validate :destination_url_is_web_url, if: -> { malformed_destination_url? || destination_url.present? }
 
   scope :live, -> { where(deleted_at: nil) }
 
@@ -31,11 +32,17 @@ class Link < ApplicationRecord
       errors.add(:code, :reserved) if self.class.reserved_code?(code)
     end
 
+    def malformed_destination_url?
+      !destination_url.nil? && !destination_url.valid_encoding?
+    end
+
     def destination_url_is_web_url
       uri = URI.parse(destination_url)
 
-      if !uri.is_a?(URI::HTTP) || uri.host.blank?
+      if !uri.is_a?(URI::HTTP) || uri.host.blank? || uri.host.include?("%")
         errors.add(:destination_url, :invalid)
+      elsif uri.userinfo.present?
+        errors.add(:destination_url, :userinfo)
       elsif short_host?(uri.host)
         errors.add(:destination_url, :short_host)
       end

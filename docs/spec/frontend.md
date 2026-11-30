@@ -37,7 +37,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - `generateMetadata` sets the page title and description (short URL, destination domain, total clicks).
 - `opengraph-image.tsx` (`next/og`, 1200×630) renders the short URL, total clicks and a sparkline, so a pasted link shows a preview card. Cached like the page.
 
-**Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed.
+**Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed. `src/proxy.ts` runs on `/api/*` first, in any casing of `/api` (the rewrite ignores case): it removes any `X-Client-Ip` and `X-Proxy-Token` the visitor sent and, when `API_PROXY_TOKEN` is set, sends the visitor's IP (the first `X-Forwarded-For` entry, which Vercel overwrites) and the token, so Rails can rate limit each visitor ([config](config.md)).
 
 ## API client
 - `pnpm gen:api` runs `openapi-typescript ../api/swagger/v1/openapi.yaml -o src/lib/api/schema.d.ts`. The output is committed, and CI checks it's up to date ([testing and CI](delivery.md#testing-and-ci)).
@@ -49,7 +49,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - **Global handling of 401:** a QueryClient `onError` clears the `me` query and sends the user to `/login?next=<current path>`.
 
 ## Auth in the frontend
-- `proxy.ts` (Next.js 16's name for middleware) matches only the `(app)` routes. If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.
+- `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
 - `?next=` only accepts same-origin relative paths, to prevent open redirects.
@@ -87,6 +87,7 @@ components/          app components: ShortenForm, LinksTable, LinkCard, StatsCha
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts
 lib/validation.ts    zod schemas
 lib/utils.ts         cn(), formatters
+proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes (step 4)
 test/                MSW handlers, test utils
 e2e/                 Playwright specs
 ```

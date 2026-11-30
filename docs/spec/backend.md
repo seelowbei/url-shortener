@@ -21,15 +21,17 @@ controllers/
   api/stats_controller.rb         GET /api/links/:code/stats
   api/public_stats_controller.rb  GET /api/public/links/:code/stats
   api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb
+  concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
   redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
   pages_controller.rb             HTML 404 + interstitial
 models/
-  link.rb                         validations, scopes (live, flagged, needs_rescan), code normalization
+  link.rb                         validations, scopes (live, flagged, needs_rescan), code and URL normalization
+  url_normalizer.rb               percent-encodes non-ASCII characters after the host
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
   user.rb, session.rb, current.rb
 services/
   result.rb                       Result = Data.define(:value, :error) { success? }
-  links/create.rb                 normalize URL → validate → safety check → SaveWithShortCode (or save, for an alias)
+  links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias)
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
@@ -39,7 +41,7 @@ services/
   analytics/fake_adapter.rb       deterministic stats generated from a seed (link id)
   analytics/stats_query.rb        HogQL builder + response mapper
   visitor.rb                      client IP, daily-salted visitor hash, bot detection, UA parsing (browser gem)
-serializers/                      Alba: LinkResource, StatsResource, UserResource, ErrorResource
+serializers/                      Alba: LinkResource, StatsResource, UserResource
 jobs/
   click_job.rb, scan_link_job.rb, rescan_links_job.rb
 views/pages/                      not_found.html.erb, interstitial.html.erb
@@ -48,11 +50,11 @@ Env vars are read once at boot into `Rails.application.config.x.*` (for example 
 
 ## Services and Result
 ```ruby
-result = Links::Create.call(url:, alias:, user: Current.user)
+result = Links::Create.call(url:, custom_alias:)   # user: Current.user comes with auth (step 4)
 if result.success?
   render json: LinkResource.new(result.value).serialize, status: :created
 else
-  render_error(result.error)   # :invalid (with fields) | :unsafe_url | :alias_taken
+  render_failure(result)   # :invalid | :alias_taken (both 422 with fields); :unsafe_url comes with step 8
 end
 ```
 - Services are classes with a single `.call` method returning a `Result`. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
@@ -65,9 +67,9 @@ end
 | **Authorization** | Owner scoping only: `Current.user.links.live.find_by!(code:)`. A miss → `RecordNotFound` → 404 (other users' links stay hidden). No Pundit. |
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
-| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` → 422 with `fields`, `ActionController::ParameterMissing` → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
-| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes) |
-| **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/DELETE → 403 |
+| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing` or malformed JSON → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
+| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes). The key is an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
+| **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
 | **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. |
 

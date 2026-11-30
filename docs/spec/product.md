@@ -7,7 +7,7 @@ What the app does and how each feature is accepted.
 ## Shorten a URL
 - `POST /api/links` with `url` and an optional `alias`.
 - Anonymous users can create links. Logged-in users' links belong to their account.
-- URL rules: `http`/`https` only, max 2048 chars, has a host, does not point to the short domain itself (blocks redirect loops).
+- URL rules: `http`/`https` only, max 2048 chars, has an ASCII host with no `%` in it (an IDN goes in as punycode), no username or password, does not point to the short domain itself (blocks redirect loops). Non-ASCII characters after the host are percent-encoded, and nothing else in the URL changes; the length limit applies to the result.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
 - Alias: `[A-Za-z0-9_-]{3,30}`, unique (case-sensitive), not in the reserved list, which is compared ignoring case (`api`, `admin`, `login`, `signup`, `dashboard`, `stats`, `health`, `up`, …).

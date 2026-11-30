@@ -13,6 +13,7 @@ bin/rspec                         # tests (request specs, WebMock for external H
 bin/rubocop                       # lint (rubocop-rails-omakase); -a to autocorrect
 bin/brakeman -q --no-pager        # security scan
 bin/bundler-audit check --update  # gem vulnerabilities
+RAILS_ENV=test bin/rails rswag:specs:swaggerize   # regenerate swagger/v1/openapi.yaml from the request specs
 docker build --platform linux/arm64 -t url-shortener-api:local .   # production image (the VMs are ARM64)
 ```
 

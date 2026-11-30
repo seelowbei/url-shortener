@@ -1,0 +1,76 @@
+class Api::BaseController < ApplicationController
+  include ClientIp
+
+  STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
+  IP_DIGEST_SALT = "rate limit client ip"
+  API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
+
+  rescue_from StandardError, with: :render_internal_error
+  rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
+  rescue_from ActiveRecord::RecordInvalid, with: ->(error) { render_invalid(error.record) }
+  rescue_from ActionController::ParameterMissing, with: :render_missing_parameter
+  rescue_from ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
+  rescue_from ActionController::TooManyRequests, with: :render_rate_limited
+
+  before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
+
+  private
+    def verify_origin
+      render_error :forbidden, :invalid_origin unless allowed_origin?
+    end
+
+    def allowed_origin?
+      Rails.configuration.x.allowed_origins.any? do |allowed|
+        pattern = Regexp.escape(allowed).gsub("\\*", "[a-z0-9-]+")
+        /\A#{pattern}\z/i.match?(request.origin)
+      end
+    end
+
+    def client_ip_digest
+      key = Rails.application.key_generator.generate_key(IP_DIGEST_SALT, 32)
+      OpenSSL::HMAC.hexdigest("SHA256", key, client_ip)
+    end
+
+    def render_failure(result)
+      case result.error
+      when :invalid then render_invalid(result.value)
+      when :alias_taken then render_invalid(result.value, code: :alias_taken)
+      else raise ArgumentError, "unhandled Result error: #{result.error.inspect}"
+      end
+    end
+
+    def render_invalid(record, code: :validation_failed)
+      fields = record.errors.to_hash.transform_keys { |attribute| API_FIELD_NAMES.fetch(attribute, attribute) }
+      render_error :unprocessable_content, code, fields:
+    end
+
+    def render_not_found
+      render_error :not_found, :not_found
+    end
+
+    def render_missing_parameter(error)
+      render_error :bad_request, :bad_request, message: error_message(:missing_parameter, param: error.param)
+    end
+
+    def render_malformed_body
+      render_error :bad_request, :bad_request, message: error_message(:malformed_body)
+    end
+
+    def render_rate_limited
+      render_error :too_many_requests, :rate_limited
+    end
+
+    def render_internal_error(error)
+      Rails.logger.error("[api] #{error.class}: #{error.message}")
+      Sentry.capture_exception(error)
+      render_error :internal_server_error, :internal_error
+    end
+
+    def render_error(status, code, message: error_message(code), fields: nil)
+      render json: { error: { code:, message:, fields: } }, status:
+    end
+
+    def error_message(key, **options)
+      I18n.t(key, scope: "api.errors", **options)
+    end
+end

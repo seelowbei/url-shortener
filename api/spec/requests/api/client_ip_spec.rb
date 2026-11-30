@@ -1,0 +1,110 @@
+require "rails_helper"
+
+RSpec.describe "API client IP", type: :request do
+  let(:store) { ActiveSupport::Cache::MemoryStore.new }
+  let(:rate_limit_keys) { [] }
+  let(:proxy_ip) { "198.51.100.1" }
+  let(:visitor_ip) { "203.0.113.7" }
+  let(:configured_token) { "test-proxy-token" }
+  let(:sent_token) { configured_token }
+
+  before do
+    allow(Rails.configuration.x).to receive(:api_proxy_token).and_return(configured_token)
+    allow(Rails.cache).to receive(:increment) do |key, *args, **options|
+      rate_limit_keys << key
+      store.increment(key, *args, **options)
+    end
+  end
+
+  def post_link(from:, client_ip: nil, token: nil)
+    headers = { "Origin" => "http://localhost:3001", "X-Client-Ip" => client_ip, "X-Proxy-Token" => token }.compact
+    post "/api/links",
+      params: { link: { url: "https://example.com/page" } },
+      headers: headers.merge("REMOTE_ADDR" => from),
+      as: :json
+  end
+
+  def rate_limit_key_for(**request)
+    post_link(**request)
+    rate_limit_keys.last
+  end
+
+  shared_examples "counts the request against" do |description, ip_name|
+    it description do
+      key = rate_limit_key_for(from: proxy_ip, client_ip: forwarded_ip, token: sent_token)
+
+      expect(key).to eq(rate_limit_key_for(from: public_send(ip_name)))
+      expect(response).to have_http_status(:created)
+    end
+  end
+
+  context "with the right token" do
+    [ "203.0.113.7", "2001:db8::7", "::ffff:203.0.113.7" ].each do |ip|
+      context "and the client IP #{ip}" do
+        let(:forwarded_ip) { ip }
+        let(:visitor_ip) { ip }
+
+        include_examples "counts the request against", "uses the client IP", :visitor_ip
+      end
+    end
+
+    [
+      nil, "", " ", "junk", "10.0.0.0/8", "2001:db8::/32", "999.1.1.1", "203.0.113.7, 203.0.113.8",
+      "203.0.113.7:8080", "[2001:db8::7]", " 203.0.113.7", "203.0.113.7\t"
+    ].each do |value|
+      context "and the client IP #{value.inspect}" do
+        let(:forwarded_ip) { value }
+
+        include_examples "counts the request against", "falls back to the connecting IP", :proxy_ip
+      end
+    end
+  end
+
+  context "with an untrusted request" do
+    let(:forwarded_ip) { visitor_ip }
+
+    [ nil, "", "wrong", "test-proxy-token-and-more", "test-proxy" ].each do |token|
+      context "with the token #{token.inspect}" do
+        let(:sent_token) { token }
+
+        include_examples "counts the request against", "ignores the client IP", :proxy_ip
+      end
+    end
+
+    [ nil, "", " " ].each do |configured|
+      context "when the configured token is #{configured.inspect}" do
+        let(:configured_token) { configured }
+
+        [ nil, "", " ", "test-proxy-token" ].each do |token|
+          context "and the request sends #{token.inspect}" do
+            let(:sent_token) { token }
+
+            include_examples "counts the request against", "ignores the client IP", :proxy_ip
+          end
+        end
+      end
+    end
+  end
+
+  describe "rate limit" do
+    before { 10.times { post_link(from: proxy_ip, client_ip: visitor_ip, token: sent_token) } }
+
+    it "limits a visitor behind the web proxy" do
+      post_link(from: proxy_ip, client_ip: visitor_ip, token: sent_token)
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "limits a visitor whichever proxy address they arrive from" do
+      post_link(from: "198.51.100.2", client_ip: visitor_ip, token: sent_token)
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "counts another visitor behind the same proxy separately" do
+      post_link(from: proxy_ip, client_ip: "203.0.113.8", token: sent_token)
+
+      expect(response).to have_http_status(:created)
+    end
+  end
+end
