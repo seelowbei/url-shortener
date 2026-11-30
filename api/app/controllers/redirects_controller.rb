@@ -7,7 +7,7 @@ class RedirectsController < ActionController::API
     if link.nil? || link.disabled_at?
       render "pages/not_found", formats: :html, status: :not_found
     else
-      expires_in 0
+      no_store
       redirect_to link.destination_url, status: :found, allow_other_host: true
     end
   end

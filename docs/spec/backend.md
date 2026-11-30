@@ -100,7 +100,7 @@ The reserved-words list ([reserved words](product.md#shorten-a-url)) includes ev
 2. Missing or disabled → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
 3. `Visitor.from(request)`: bot check. Bots are redirected without being counted.
 4. `ClickJob.perform_later(link_id:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue.
-5. `redirect_to destination_url, status: :found, allow_other_host: true` + `Cache-Control: private, max-age=0`.
+5. `redirect_to destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
 
 No session lookup, no cookies, no cache in front of the lookup (Solid Cache is also Postgres, so it would only add a query). The controller inherits from `ActionController::API` and skips the `Authentication` concern.
 

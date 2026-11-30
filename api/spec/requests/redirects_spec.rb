@@ -43,10 +43,10 @@ RSpec.describe "Redirects", type: :request do
         expect(response).to redirect_to("https://example.com/page?q=1")
       end
 
-      it "prevents shared and stale caching" do
+      it "forbids caching" do
         perform_request
 
-        expect(response.headers["Cache-Control"]).to eq("max-age=0, private")
+        expect(response.headers["Cache-Control"]).to eq("no-store")
       end
 
       it "sets no cookie" do
