@@ -58,6 +58,19 @@ RSpec.describe "Sentry configuration" do
     expect(request.to_s).not_to include("203.0.113.7", "Mozilla", "example.com")
   end
 
+  it "filters the web proxy headers" do
+    env = Rack::MockRequest.env_for(
+      "https://go.cellow.space/api/links",
+      "HTTP_X_CLIENT_IP" => "203.0.113.7",
+      "HTTP_X_PROXY_TOKEN" => "test-proxy-token"
+    )
+
+    request = capture_with_request(env).to_h[:request]
+
+    expect(request[:headers].values_at("X-Client-Ip", "X-Proxy-Token")).to all(eq("[Filtered]"))
+    expect(request.to_s).not_to include("203.0.113.7", "test-proxy-token")
+  end
+
   it "sends no user" do
     Sentry.capture_exception(RuntimeError.new("boom"))
 
