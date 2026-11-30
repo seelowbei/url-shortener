@@ -63,6 +63,11 @@ jobs:
       - name: RSpec
         run: bin/rspec
 
+      - name: OpenAPI drift
+        run: |
+          bin/rails rswag:specs:swaggerize
+          git diff --exit-code -- swagger
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
