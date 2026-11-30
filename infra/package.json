@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "staging:start": "scripts/staging-start.sh",
-    "staging:stop": "STAGING_RUNNING=false pulumi up -s staging"
+    "staging:stop": "bash scripts/staging-stop.sh"
   },
   "dependencies": {
     "@pulumi/aws": "^7.55.0",
