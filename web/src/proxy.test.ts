@@ -12,10 +12,12 @@ function forwardedHeaders(headers: Record<string, string>) {
   const names = overridden ? overridden.split(",") : [];
 
   return new Headers(
-    names.map((name) => [
-      name,
-      response.headers.get(`x-middleware-request-${name}`) ?? "",
-    ]),
+    Object.fromEntries(
+      names.map((name) => [
+        name,
+        response.headers.get(`x-middleware-request-${name}`) ?? "",
+      ]),
+    ),
   );
 }
 
