@@ -1,4 +1,14 @@
 en:
+  api:
+    errors:
+      alias_taken: "Alias is already taken"
+      internal_error: "Something went wrong"
+      invalid_origin: "Origin not allowed"
+      malformed_body: "Malformed request body"
+      missing_parameter: "Missing or invalid parameter: %{param}"
+      not_found: "Not found"
+      rate_limited: "Too many requests, try again in a minute"
+      validation_failed: "Validation failed"
   activerecord:
     errors:
       models:
@@ -6,6 +16,7 @@ en:
           attributes:
             code:
               reserved: "is reserved"
+              taken: "is already taken"
             destination_url:
               invalid: "must be an http or https URL with a host"
               short_host: "can't point to the short link domain"
