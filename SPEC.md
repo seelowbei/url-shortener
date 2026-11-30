@@ -103,9 +103,9 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
       Done when: after the next release, a test exception from each app shows up in Sentry tagged with that version / `production`, and a temporary UptimeRobot monitor on staging's `/up` alerts when staging's Rails container is stopped (then the monitor is deleted).
 3. Links model, code generation, `POST /api/links`, redirect
 4. Auth (generator + first-party cookie through the Next.js `/api` rewrite)
-5. Dashboard: list / edit / disable / delete / QR
+5. Dashboard: list / edit / disable / delete / QR, the landing page shorten form, and the Playwright e2e (shorten → sign up → dashboard)
 6. Analytics adapter, `ClickJob`, PostHog capture
-7. Stats endpoint (HogQL + cache) and per-link analytics UI
+7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
 8. Safe Browsing check, rescan job, interstitial
 9. Public stats page (`/:code+`)
 10. Demo seed + backfill, "Try the demo" button

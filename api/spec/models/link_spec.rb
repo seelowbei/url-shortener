@@ -21,6 +21,24 @@ RSpec.describe Link do
     end
   end
 
+  describe "#user" do
+    it "can be blank" do
+      expect(create(:link, user: nil)).to be_persisted
+    end
+
+    it "can be a user" do
+      user = create(:user)
+
+      expect(create(:link, user: user).reload.user).to eq(user)
+    end
+
+    it "must exist in the database" do
+      link.user_id = 0
+
+      expect { link.save!(validate: false) }.to raise_error(ActiveRecord::InvalidForeignKey)
+    end
+  end
+
   describe "#code" do
     it "strips surrounding whitespace" do
       link.code = "  my-link "

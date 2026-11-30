@@ -11,7 +11,7 @@ What the app does and how each feature is accepted.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
 - Alias: `[A-Za-z0-9_-]{3,30}`, unique (case-sensitive), not in the reserved list, which is compared ignoring case (`api`, `admin`, `login`, `signup`, `dashboard`, `stats`, `health`, `up`, …).
-- Rate limit: 10 creates/min per IP for anonymous users, 60/min for logged-in users (Rails `rate_limit`). Over the limit → 429.
+- Rate limit: 10 creates/min per IP for anonymous users, 60/min per user ID for logged-in users (Rails `rate_limit`). Over the limit → 429.
 - Every new URL goes through the Safe Browsing check ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) before it is saved.
 
 **Accept:** a valid URL returns 201 with `{code, short_url, destination_url}`. An invalid URL returns 422 with field errors. An alias that is taken or reserved returns 422.
@@ -28,6 +28,10 @@ What the app does and how each feature is accepted.
 ## Auth
 - Rails 8 authentication generator: email + password, plus a sign-up endpoint. Password reset is removed from the generated code; it's out of scope because it needs a mailer.
 - `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`.
+- Email addresses: at most 254 characters, unique ignoring case.
+- Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
+- Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
+- Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Over the limit → 429.
 - The login page has a "Try the demo" button that logs in as the seeded demo user.
 
 ## Link management (owner only)
