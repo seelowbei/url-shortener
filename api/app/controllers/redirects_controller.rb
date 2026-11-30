@@ -2,13 +2,13 @@ class RedirectsController < ActionController::API
   include ActionView::Rendering
 
   def show
-    link = Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code: params[:code])
+    result = Links::FindForRedirect.call(params[:code])
 
-    if link.nil? || link.disabled_at?
-      render "pages/not_found", formats: :html, status: :not_found
-    else
+    if result.success?
       no_store
-      redirect_to link.destination_url, status: :found, allow_other_host: true
+      redirect_to result.value.destination_url, status: :found, allow_other_host: true
+    else
+      render "pages/not_found", formats: :html, status: :not_found
     end
   end
 end

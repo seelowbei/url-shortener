@@ -30,6 +30,7 @@ models/
 services/
   result.rb                       Result = Data.define(:value, :error) { success? }
   links/create.rb                 normalize URL → validate → safety check → SaveWithShortCode (or save, for an alias)
+  links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
@@ -55,7 +56,7 @@ else
 end
 ```
 - Services are classes with a single `.call` method returning a `Result`. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
-- No service for simple reads or toggles. `Current.user.links.live.find_by!(code:)` and `link.update!(disabled_at: …)` stay in the controller.
+- No service for simple reads or toggles. `Current.user.links.live.find_by!(code:)` and `link.update!(disabled_at: …)` stay in the controller. The one exception is the redirect lookup, `Links::FindForRedirect`.
 
 ## Request handling
 
@@ -96,11 +97,11 @@ end
 The reserved-words list ([reserved words](product.md#shorten-a-url)) includes every top-level path above (`api`, `up`, `jobs`, …) so an alias can never shadow a route.
 
 ## Redirect hot path (`RedirectsController#show`)
-1. `Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
-2. Missing or disabled → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
+1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
+2. Missing, deleted or disabled → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
 3. `Visitor.from(request)`: bot check. Bots are redirected without being counted.
 4. `ClickJob.perform_later(link_id:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue.
-5. `redirect_to destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
+5. `redirect_to result.value.destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
 
 No session lookup, no cookies, no cache in front of the lookup (Solid Cache is also Postgres, so it would only add a query). The controller inherits from `ActionController::API` and skips the `Authentication` concern.
 
