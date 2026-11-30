@@ -1,73 +1,74 @@
 require "rails_helper"
 
 RSpec.describe ShortCode do
-  def new_link = Link.new(destination_url: "https://example.com")
-
-  def existing_link(code) = Link.create!(code:, destination_url: "https://example.org")
-
-  describe ".generate" do
-    it "returns 7 base62 characters" do
-      codes = Array.new(50) { described_class.generate }
-
-      expect(codes).to all(match(/\A[A-Za-z0-9]{7}\z/))
-      expect(codes.uniq.size).to eq(50)
-    end
-
-    it "skips reserved words" do
-      allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("support", "Abc1234")
-
-      expect(described_class.generate).to eq("Abc1234")
-    end
-  end
-
   describe ".call" do
-    it "saves the link under a generated code" do
-      result = described_class.call(new_link)
+    subject(:result) { described_class.call(link) }
 
-      expect(result).to be_success
+    let(:link) { build(:link, code: nil) }
+
+    it { is_expected.to be_success }
+
+    it "saves the link with a 7-character base62 code" do
       expect(result.value).to be_persisted
       expect(result.value.code).to match(/\A[A-Za-z0-9]{7}\z/)
     end
 
-    it "retries with a fresh code when the code is taken" do
-      existing_link("taken01")
-      allow(described_class).to receive(:generate).and_return("taken01", "fresh01")
+    context "when the generated code is taken" do
+      before do
+        create(:link, code: "taken01")
+        allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("taken01", "fresh01")
+      end
 
-      result = described_class.call(new_link)
+      it "retries with another code" do
+        expect(result).to be_success
+        expect(link.reload.code).to eq("fresh01")
+      end
 
-      expect(result).to be_success
-      expect(result.value.reload.code).to eq("fresh01")
-      expect(described_class).to have_received(:generate).twice
-    end
+      it "keeps the enclosing transaction usable" do
+        Link.transaction do
+          result
 
-    it "keeps an enclosing transaction usable after a collision" do
-      existing_link("taken01")
-      allow(described_class).to receive(:generate).and_return("taken01", "fresh01")
-
-      Link.transaction do
-        described_class.call(new_link)
-        expect(Link.count).to eq(2)
+          expect(Link.count).to eq(2)
+        end
       end
     end
 
-    it "raises after 5 collisions" do
-      existing_link("taken01")
-      allow(described_class).to receive(:generate).and_return("taken01")
+    context "when every generated code is taken" do
+      before do
+        create(:link, code: "taken01")
+        allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("taken01")
+      end
 
-      expect { described_class.call(new_link) }.to raise_error(ShortCode::Exhausted)
-      expect(described_class).to have_received(:generate).exactly(5).times
+      it "gives up after 5 attempts" do
+        expect { result }.to raise_error(ShortCode::Exhausted)
+        expect(SecureRandom).to have_received(:alphanumeric).exactly(5).times
+      end
     end
 
-    it "returns :invalid with the link when it fails validation" do
-      link = Link.new(destination_url: "ftp://example.com")
+    context "when the generated code is reserved" do
+      before { allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("support", "fresh01") }
 
-      result = described_class.call(link)
+      it "uses another code" do
+        expect(result.value.code).to eq("fresh01")
+      end
+    end
 
-      expect(result).to be_failure
-      expect(result.error).to eq(:invalid)
-      expect(result.value).to be(link)
-      expect(link.errors).to include(:destination_url)
-      expect(link).not_to be_persisted
+    context "when another unique constraint is violated" do
+      let(:link) { build(:link, id: create(:link).id) }
+
+      it "raises without retrying" do
+        expect { result }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+
+    context "when the link is invalid" do
+      let(:link) { build(:link, destination_url: "ftp://example.com") }
+
+      it "fails with the unsaved link" do
+        expect(result).to have_attributes(failure?: true, error: :invalid, value: link)
+        expect(link).not_to be_persisted
+        expect(link.errors).to include(:destination_url)
+      end
     end
   end
 end
