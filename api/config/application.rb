@@ -45,5 +45,6 @@ module Api
     config.x.short_url_base = "http://#{config.x.short_host}:3000"
     config.x.allowed_origins = ENV.fetch("ALLOWED_ORIGINS", "http://localhost:3001")
       .split(",").map(&:strip).compact_blank
+    config.x.api_proxy_token = ENV.fetch("API_PROXY_TOKEN", nil)
   end
 end
