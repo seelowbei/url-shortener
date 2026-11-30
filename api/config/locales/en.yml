@@ -20,3 +20,4 @@ en:
             destination_url:
               invalid: "must be an http or https URL with a host"
               short_host: "can't point to the short link domain"
+              userinfo: "can't contain a username or password"

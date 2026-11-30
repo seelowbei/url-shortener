@@ -36,6 +36,8 @@ class Link < ApplicationRecord
 
       if !uri.is_a?(URI::HTTP) || uri.host.blank?
         errors.add(:destination_url, :invalid)
+      elsif uri.userinfo.present?
+        errors.add(:destination_url, :userinfo)
       elsif short_host?(uri.host)
         errors.add(:destination_url, :short_host)
       end

@@ -137,6 +137,21 @@ RSpec.describe "Links API", type: :request do
       end
     end
 
+    context "when the URL contains a username" do
+      let(:params) { { link: { url: "http://localhost@evil.example/" } } }
+
+      it "responds with 422" do
+        create_link
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to eq(
+          "code" => "validation_failed",
+          "message" => "Validation failed",
+          "fields" => { "url" => [ "can't contain a username or password" ] }
+        )
+      end
+    end
+
     context "when the URL is missing" do
       let(:params) { { link: { alias: "my-docs" } } }
 

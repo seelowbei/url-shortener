@@ -114,6 +114,37 @@ RSpec.describe Link do
       end
     end
 
+    %w[
+      http://localhost@evil.example/ https://u:p@a.com/ https://u:@a.com/ https://:p@a.com/ https://:@a.com/
+      https://u%40x@a.com/ https://u@[::1]/
+    ].each do |url|
+      it "rejects the username or password in #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:destination_url, :userinfo)
+        expect(link.errors[:destination_url]).to eq([ "can't contain a username or password" ])
+      end
+    end
+
+    %w[
+      https://a.com/@user https://a.com/u:p@x https://a.com/?e=me@x.com https://a.com?e=me@x.com
+      https://a.com/#me@x.com https://@a.com/
+    ].each do |url|
+      it "accepts #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_valid
+      end
+    end
+
+    it "rejects a username in a URL with another scheme as an invalid URL" do
+      link.destination_url = "ftp://u:p@a.com/"
+
+      expect(link).to be_invalid
+      expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+    end
+
     context "with a URL of a given length" do
       let(:base_url) { "https://example.com/" }
 
@@ -141,6 +172,12 @@ RSpec.describe Link do
           expect(link).to be_invalid
           expect(link.errors).to be_of_kind(:destination_url, :short_host)
         end
+      end
+
+      it "rejects the short host with a username" do
+        link.destination_url = "https://u@go.example.com/abc"
+
+        expect(link).to be_invalid
       end
 
       it "accepts another subdomain" do
