@@ -95,8 +95,8 @@ RSpec.describe "Links API", type: :request do
       expect(Link.sole.custom_alias).to be(true)
     end
 
-    it "returns 422 alias_taken when the alias exists in another case" do
-      Link.create!(code: "My-Docs", destination_url: "https://example.org")
+    it "returns 422 alias_taken when the alias exists" do
+      Link.create!(code: "my-docs", destination_url: "https://example.org")
 
       create_link(url: "https://example.com", alias: "my-docs")
 
@@ -104,6 +104,15 @@ RSpec.describe "Links API", type: :request do
       expect(response.parsed_body["error"]).to include(
         "code" => "alias_taken", "fields" => { "alias" => [ "is already taken" ] }
       )
+    end
+
+    it "creates a link when the alias exists only in another case" do
+      Link.create!(code: "My-Docs", destination_url: "https://example.org")
+
+      create_link(url: "https://example.com", alias: "my-docs")
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body["code"]).to eq("my-docs")
     end
 
     it "returns 400 for a malformed JSON body" do

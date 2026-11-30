@@ -58,7 +58,7 @@ RSpec.configure do |config|
                   alias: {
                     type: :string,
                     pattern: "^[A-Za-z0-9_-]{3,30}$",
-                    description: "Optional custom code, case-insensitively unique and not reserved"
+                    description: "Optional custom code: unique (case-sensitive) and not a reserved word in any case"
                   }
                 }
               }
