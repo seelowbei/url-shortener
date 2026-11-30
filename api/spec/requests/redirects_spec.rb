@@ -107,6 +107,12 @@ RSpec.describe "Redirects", type: :request do
       end
     end
 
+    it "defines the code route last" do
+      last_route = Rails.application.routes.routes.reject(&:internal).last
+
+      expect(last_route.defaults).to include(controller: "redirects", action: "show")
+    end
+
     [ "abc", "a_B-9", "a" * 30 ].each do |code|
       it "routes the code #{code.inspect}" do
         expect(get: "/#{code}").to route_to("redirects#show", code:)
