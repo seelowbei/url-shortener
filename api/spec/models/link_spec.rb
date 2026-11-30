@@ -1,0 +1,186 @@
+require "rails_helper"
+
+RSpec.describe Link do
+  subject(:link) { build(:link) }
+
+  it { is_expected.to be_valid }
+
+  describe "defaults" do
+    subject(:link) { create(:link).reload }
+
+    it "matches the data model" do
+      expect(link).to have_attributes(
+        user_id: nil,
+        custom_alias: false,
+        clicks_count: 0,
+        stats_public: true,
+        scan_status: "pending",
+        disabled_at: nil,
+        deleted_at: nil
+      )
+    end
+  end
+
+  describe "#code" do
+    it "strips surrounding whitespace" do
+      link.code = "  my-link "
+
+      expect(link.code).to eq("my-link")
+    end
+
+    [ "abc", "A_b-9", "a" * 30 ].each do |code|
+      it "accepts #{code.inspect}" do
+        link.code = code
+
+        expect(link).to be_valid
+      end
+    end
+
+    [ nil, "", "ab", "a" * 31, "has space", "dot.dot", "slash/", "ünï" ].each do |code|
+      it "rejects #{code.inspect}" do
+        link.code = code
+
+        expect(link).to be_invalid
+        expect(link.errors).to include(:code)
+      end
+    end
+
+    %w[api jobs dashboard Dashboard LOGIN].each do |code|
+      it "rejects the reserved word #{code.inspect}" do
+        link.code = code
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:code, :reserved)
+        expect(link.errors[:code]).to eq([ "is reserved" ])
+      end
+    end
+
+    context "when another link has the same code" do
+      before { create(:link, code: "MyLink") }
+
+      it "violates the unique index" do
+        expect { create(:link, code: "MyLink") }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+
+      it "allows the code in a different case" do
+        expect(create(:link, code: "mylink")).to be_persisted
+      end
+
+      it "is only found by its exact case" do
+        expect(described_class.find_by(code: "mylink")).to be_nil
+      end
+    end
+
+    context "when a deleted link has the same code" do
+      before { create(:link, :deleted, code: "MyLink") }
+
+      it "violates the unique index" do
+        expect { create(:link, code: "MyLink") }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+  end
+
+  describe "#destination_url" do
+    it "strips surrounding whitespace" do
+      link.destination_url = " https://example.com "
+
+      expect(link.destination_url).to eq("https://example.com")
+    end
+
+    %w[http://example.com HTTPS://example.com https://sub.example.com/path?q=1#frag].each do |url|
+      it "accepts #{url}" do
+        link.destination_url = url
+
+        expect(link).to be_valid
+      end
+    end
+
+    it "requires a value" do
+      link.destination_url = nil
+
+      expect(link).to be_invalid
+      expect(link.errors.details[:destination_url]).to eq([ { error: :blank } ])
+    end
+
+    [
+      "ftp://example.com", "javascript:alert(1)", "mailto:a@example.com", "example.com",
+      "https://", "http:/example.com", "https://exa mple.com", "https://example.com/\0path"
+    ].each do |url|
+      it "rejects #{url.inspect}" do
+        link.destination_url = url
+
+        expect(link).to be_invalid
+        expect(link.errors[:destination_url]).to eq([ "must be an http or https URL with a host" ])
+      end
+    end
+
+    context "with a URL of a given length" do
+      let(:base_url) { "https://example.com/" }
+
+      it "accepts 2048 characters" do
+        link.destination_url = base_url.ljust(2048, "a")
+
+        expect(link).to be_valid
+      end
+
+      it "rejects 2049 characters" do
+        link.destination_url = base_url.ljust(2049, "a")
+
+        expect(link).to be_invalid
+        expect(link.errors).to be_of_kind(:destination_url, :too_long)
+      end
+    end
+
+    context "when it points to the short host" do
+      before { allow(Rails.configuration.x).to receive(:short_host).and_return("go.example.com") }
+
+      %w[https://go.example.com/abc http://GO.EXAMPLE.COM:8080/abc https://go.example.com./abc].each do |url|
+        it "rejects #{url}" do
+          link.destination_url = url
+
+          expect(link).to be_invalid
+          expect(link.errors).to be_of_kind(:destination_url, :short_host)
+        end
+      end
+
+      it "accepts another subdomain" do
+        link.destination_url = "https://www.example.com"
+
+        expect(link).to be_valid
+      end
+    end
+  end
+
+  describe ".code_taken?" do
+    subject(:code_taken) { described_class.code_taken?(error) }
+
+    let!(:existing_link) { create(:link) }
+    let(:error) do
+      described_class.transaction(requires_new: true) { duplicate.save! }
+    rescue ActiveRecord::RecordNotUnique => error
+      error
+    end
+
+    context "when the code is a duplicate" do
+      let(:duplicate) { build(:link, code: existing_link.code) }
+
+      it { is_expected.to be(true) }
+    end
+
+    context "when the id is a duplicate" do
+      let(:duplicate) { build(:link, id: existing_link.id) }
+
+      it { is_expected.to be(false) }
+    end
+  end
+
+  describe ".live" do
+    let!(:live_link) { create(:link) }
+
+    before { create(:link, :deleted) }
+
+    it "excludes deleted links" do
+      expect(described_class.live).to contain_exactly(live_link)
+    end
+  end
+end

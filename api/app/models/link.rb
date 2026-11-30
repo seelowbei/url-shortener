@@ -1,0 +1,49 @@
+class Link < ApplicationRecord
+  CODE_FORMAT = /\A[A-Za-z0-9_-]{3,30}\z/
+  CODE_INDEX = "index_links_on_code"
+  URL_MAX_LENGTH = 2048
+  RESERVED_CODES = %w[
+    about account admin api app assets auth dashboard docs health help jobs links login logout
+    me new public register settings signin signout signup static stats status support up www
+  ].freeze
+
+  enum :scan_status, %w[pending clean flagged].index_by(&:itself), prefix: :scan, validate: true
+
+  normalizes :code, :destination_url, with: ->(value) { value.strip }
+
+  validates :code, presence: true, format: { with: CODE_FORMAT, allow_blank: true }
+  validates :destination_url, presence: true, length: { maximum: URL_MAX_LENGTH }
+  validate :code_is_not_reserved
+  validate :destination_url_is_web_url, if: -> { destination_url.present? }
+
+  scope :live, -> { where(deleted_at: nil) }
+
+  def self.reserved_code?(code)
+    RESERVED_CODES.include?(code.to_s.downcase)
+  end
+
+  def self.code_taken?(error)
+    error.message.include?(CODE_INDEX)
+  end
+
+  private
+    def code_is_not_reserved
+      errors.add(:code, :reserved) if self.class.reserved_code?(code)
+    end
+
+    def destination_url_is_web_url
+      uri = URI.parse(destination_url)
+
+      if !uri.is_a?(URI::HTTP) || uri.host.blank?
+        errors.add(:destination_url, :invalid)
+      elsif short_host?(uri.host)
+        errors.add(:destination_url, :short_host)
+      end
+    rescue URI::InvalidURIError
+      errors.add(:destination_url, :invalid)
+    end
+
+    def short_host?(host)
+      host.delete_suffix(".").casecmp?(Rails.configuration.x.short_host)
+    end
+end
