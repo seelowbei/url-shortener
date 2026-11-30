@@ -19,7 +19,6 @@ class Api::BaseController < ApplicationController
 
     def allowed_origin?
       Rails.configuration.x.allowed_origins.any? do |allowed|
-        # `*` matches a single DNS label, so a pattern can't match another domain.
         pattern = Regexp.escape(allowed).gsub("\\*", "[a-z0-9-]+")
         /\A#{pattern}\z/i.match?(request.origin)
       end
@@ -56,7 +55,6 @@ class Api::BaseController < ApplicationController
 
     def render_internal_error(error)
       Rails.logger.error("[api] #{error.class}: #{error.message}")
-      # sentry-rails only captures exceptions that aren't rescued.
       Sentry.capture_exception(error)
       render_error :internal_server_error, :internal_error
     end
