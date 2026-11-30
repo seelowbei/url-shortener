@@ -33,8 +33,6 @@ class ShortCode
 
     def save_with(code)
       link.code = code
-
-      # The savepoint keeps a caller's transaction usable after a collision.
       saved = Link.transaction(requires_new: true) { link.save }
       saved ? Result.success(link) : Result.failure(:invalid, link)
     end
