@@ -1,19 +1,15 @@
 module Links
-  class SaveWithShortCode
+  class SaveWithShortCode < ApplicationService
     MAX_ATTEMPTS = 5
 
     class Exhausted < StandardError; end
-
-    def self.call(link)
-      new(link).call
-    end
 
     def initialize(link)
       @link = link
     end
 
     def call
-      save_with_retry ? Result.success(link) : Result.failure(:invalid, link)
+      save_with_retry ? success(link) : failure(:invalid, link)
     end
 
     private

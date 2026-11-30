@@ -88,7 +88,7 @@ Before calling an API change done, run `bin/rspec`, `bin/rubocop` and `bin/brake
 - **PR titles follow Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`, `refactor:`, `perf:`, optional scope such as `feat(api):`). The squash commit uses the PR title, and release-please builds versions and the changelog from it.
 - **Backend** (details in `docs/spec/backend.md`):
   - Domain rules live in models.
-  - Multi-step operations and external services go in POROs under `app/services`, each with a single `.call` that returns a `Result`.
+  - Multi-step operations and external services go in POROs under `app/services` that inherit from `ApplicationService`, each with a single `.call` that returns a `Result`.
   - Thin controllers, Alba serializers, pagy pagination.
   - Authorization is owner scoping, so a miss is a 404.
 - **Errors:** every API error uses the shape `{ "error": { "code", "message", "fields" } }`, with stable machine-readable codes.
