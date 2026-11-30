@@ -14,7 +14,7 @@ sessions                      # Rails 8 auth generator
 links
   id               bigint pk
   user_id          fk, nullable          # null = anonymous
-  code             citext, unique index
+  code             string, unique index  # case-sensitive
   destination_url  text, not null
   custom_alias     boolean, default false
   clicks_count     integer, default 0

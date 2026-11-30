@@ -29,9 +29,9 @@ RSpec.describe ShortCode do
       expect(result.value.code).to match(/\A[A-Za-z0-9]{7}\z/)
     end
 
-    it "retries with a fresh code when the code is taken, ignoring case" do
+    it "retries with a fresh code when the code is taken" do
       existing_link("taken01")
-      allow(described_class).to receive(:generate).and_return("TAKEN01", "fresh01")
+      allow(described_class).to receive(:generate).and_return("taken01", "fresh01")
 
       result = described_class.call(new_link)
 

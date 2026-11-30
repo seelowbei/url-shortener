@@ -8,8 +8,9 @@ What the app does and how each feature is accepted.
 - `POST /api/links` with `url` and an optional `alias`.
 - Anonymous users can create links. Logged-in users' links belong to their account.
 - URL rules: `http`/`https` only, max 2048 chars, has a host, does not point to the short domain itself (blocks redirect loops).
+- Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
-- Alias: `[A-Za-z0-9_-]{3,30}`, case-insensitive unique, not in the reserved list (`api`, `admin`, `login`, `signup`, `dashboard`, `stats`, `health`, `up`, …).
+- Alias: `[A-Za-z0-9_-]{3,30}`, unique (case-sensitive), not in the reserved list, which is compared ignoring case (`api`, `admin`, `login`, `signup`, `dashboard`, `stats`, `health`, `up`, …).
 - Rate limit: 10 creates/min per IP for anonymous users, 60/min for logged-in users (Rails `rate_limit`). Over the limit → 429.
 - Every new URL goes through the Safe Browsing check ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) before it is saved.
 
