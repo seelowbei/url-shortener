@@ -47,10 +47,19 @@ RSpec.describe Link do
       %w[api up jobs].each { |code| expect(described_class.reserved_code?(code)).to be(true) }
     end
 
-    it "is unique regardless of case, also against deleted links" do
+    it "is case-sensitive" do
+      upper = described_class.create!(code: "MyLink", destination_url: "https://example.com")
+      lower = described_class.create!(code: "mylink", destination_url: "https://example.org")
+
+      expect(described_class.find_by(code: "MyLink")).to eq(upper)
+      expect(described_class.find_by(code: "mylink")).to eq(lower)
+      expect(described_class.find_by(code: "MYLINK")).to be_nil
+    end
+
+    it "is unique, also against deleted links" do
       described_class.create!(code: "MyLink", destination_url: "https://example.com", deleted_at: Time.current)
 
-      expect { described_class.create!(code: "mylink", destination_url: "https://example.org") }
+      expect { described_class.create!(code: "MyLink", destination_url: "https://example.org") }
         .to raise_error(ActiveRecord::RecordNotUnique)
     end
   end

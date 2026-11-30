@@ -5,7 +5,7 @@ class Link < ApplicationRecord
   URL_MAX_LENGTH = 2048
 
   # Codes that would shadow a top-level route (docs/spec/backend.md#routes) or a product page.
-  # Lowercase: codes are compared case-insensitively, like the citext column.
+  # Lowercase: codes are case-sensitive, but no casing of a reserved word is allowed.
   RESERVED_CODES = %w[
     about account admin api app assets auth dashboard docs health help jobs links login logout
     me new public register settings signin signout signup static stats status support up www
