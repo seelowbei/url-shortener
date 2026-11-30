@@ -5,6 +5,7 @@ class User < ApplicationRecord
   has_secure_password reset_token: false
 
   has_many :sessions, dependent: :destroy
+  has_many :links
 
   normalizes :email_address, with: ->(email) { email.strip.downcase }
 

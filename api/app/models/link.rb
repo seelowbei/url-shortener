@@ -7,6 +7,8 @@ class Link < ApplicationRecord
     me new public register settings signin signout signup static stats status support up www
   ].freeze
 
+  belongs_to :user, optional: true
+
   enum :scan_status, %w[pending clean flagged].index_by(&:itself), prefix: :scan, validate: true
 
   normalizes :code, with: ->(value) { value.strip }

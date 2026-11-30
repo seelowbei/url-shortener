@@ -135,4 +135,14 @@ RSpec.describe User do
       expect(Session).not_to exist(session.id)
     end
   end
+
+  describe "#links" do
+    let!(:link) { create(:link, user: user) }
+
+    before { create(:link) }
+
+    it "contains only the user's links" do
+      expect(user.links).to contain_exactly(link)
+    end
+  end
 end
