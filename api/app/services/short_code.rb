@@ -5,7 +5,9 @@ class ShortCode
 
   class Exhausted < StandardError; end
 
-  def self.call(...) = new(...).call
+  def self.call(link)
+    new(link).call
+  end
 
   def initialize(link)
     @link = link
