@@ -1,101 +1,122 @@
 require "rails_helper"
 
 RSpec.describe "Redirects", type: :request do
-  let!(:link) { Link.create!(code: "abc1234", destination_url: "https://example.com/page?q=1") }
-
-  # Captures every SQL statement the request runs, to prove the hot path only reads.
-  def sql_during
-    statements = []
-    callback = ->(*, payload) { statements << payload[:sql] unless payload[:name] == "SCHEMA" }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    statements
-  end
-
   describe "GET /:code" do
-    it "redirects to the destination with a private, uncached 302" do
-      get "/abc1234"
+    subject(:perform_request) { get "/#{code}", headers: }
 
-      expect(response).to have_http_status(:found)
-      expect(response.location).to eq("https://example.com/page?q=1")
-      expect(response.headers["Cache-Control"]).to eq("max-age=0, private")
-    end
-
-    it "sets no cookie" do
-      get "/abc1234"
-
-      expect(response.headers["Set-Cookie"]).to be_nil
-    end
-
-    it "does one read and never writes" do
-      statements = sql_during { get "/abc1234" }
-
-      expect(statements.size).to eq(1)
-      expect(statements.first).to match(/\ASELECT .* FROM "links"/)
-      expect(link.reload.updated_at).to eq(link.updated_at)
-    end
-
-    it "redirects the exact case only" do
-      get "/ABC1234"
-
-      expect(response).to have_http_status(:not_found)
-      expect(response.media_type).to eq("text/html")
-      expect(response.body).to include("Link not found")
-
-      get "/abc1234"
-
-      expect(response).to have_http_status(:found)
-      expect(response.location).to eq("https://example.com/page?q=1")
-    end
+    let(:headers) { {} }
+    let(:code) { link.code }
+    let!(:link) { create(:link, code: "MyLink", destination_url: "https://example.com/page?q=1") }
 
     shared_examples "a not found page" do
-      it "renders the HTML 404 page" do
-        get path
+      before { perform_request }
 
+      it "returns 404" do
         expect(response).to have_http_status(:not_found)
+      end
+
+      it "renders HTML" do
         expect(response.media_type).to eq("text/html")
+      end
+
+      it "explains that the link was not found" do
         expect(response.body).to include("Link not found")
-        expect(response.headers["Set-Cookie"]).to be_nil
+      end
+
+      it "sets no cookie" do
+        expect(response.headers).not_to include("Set-Cookie")
       end
     end
 
+    context "when the link is live" do
+      let(:queries) { [] }
+
+      it "returns 302" do
+        perform_request
+
+        expect(response).to have_http_status(:found)
+      end
+
+      it "redirects to the destination" do
+        perform_request
+
+        expect(response).to redirect_to("https://example.com/page?q=1")
+      end
+
+      it "prevents shared and stale caching" do
+        perform_request
+
+        expect(response.headers["Cache-Control"]).to eq("max-age=0, private")
+      end
+
+      it "sets no cookie" do
+        perform_request
+
+        expect(response.headers).not_to include("Set-Cookie")
+      end
+
+      it "runs a single SELECT on links" do
+        record_query = ->(event) { queries << event.payload[:sql] unless event.payload[:name] == "SCHEMA" }
+
+        ActiveSupport::Notifications.subscribed(record_query, "sql.active_record") { perform_request }
+
+        expect(queries).to contain_exactly(match(/\ASELECT .* FROM "links"/))
+      end
+
+      it "leaves the link unchanged" do
+        expect { perform_request }.not_to change { link.reload.attributes }
+      end
+    end
+
+    context "when the code has a different case" do
+      let(:code) { link.code.upcase }
+
+      it_behaves_like "a not found page"
+    end
+
     context "when the code doesn't exist" do
-      let(:path) { "/nope123" }
+      let(:code) { "missing" }
+
+      it_behaves_like "a not found page"
+    end
+
+    context "when the client asks for JSON and the code doesn't exist" do
+      let(:code) { "missing" }
+      let(:headers) { { "Accept" => "application/json" } }
 
       it_behaves_like "a not found page"
     end
 
     context "when the link is deleted" do
-      let(:path) { "/abc1234" }
-
-      before { link.update!(deleted_at: Time.current) }
+      let!(:link) { create(:link, :deleted) }
 
       it_behaves_like "a not found page"
     end
 
     context "when the link is disabled" do
-      let(:path) { "/abc1234" }
-
-      before { link.update!(disabled_at: Time.current) }
+      let!(:link) { create(:link, :disabled) }
 
       it_behaves_like "a not found page"
     end
   end
 
   describe "routing", type: :routing do
-    it "does not shadow /up or /api/health" do
-      expect(get: "/up").to route_to("health#show")
-      expect(get: "/api/health").to route_to("health#show")
+    %w[/up /api/health].each do |path|
+      it "keeps #{path} on the health check" do
+        expect(get: path).to route_to("health#show")
+      end
     end
 
-    it "routes valid codes to redirects#show" do
-      expect(get: "/a_B-9").to route_to("redirects#show", code: "a_B-9")
+    [ "abc", "a_B-9", "a" * 30 ].each do |code|
+      it "routes the code #{code.inspect}" do
+        expect(get: "/#{code}").to route_to("redirects#show", code:)
+      end
     end
 
-    it "does not route codes outside the format" do
-      expect(get: "/ab").not_to be_routable
-      expect(get: "/#{"a" * 31}").not_to be_routable
-      expect(get: "/abc.json").not_to be_routable
-      expect(get: "/abc/def").not_to be_routable
+    [ "/ab", "/#{"a" * 31}", "/abc.json", "/abc/def" ].each do |path|
+      it "does not route #{path}" do
+        expect(get: path).not_to be_routable
+      end
     end
   end
 end
