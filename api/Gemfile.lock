@@ -102,6 +102,11 @@ GEM
     erubi (1.13.1)
     et-orbi (1.4.2)
       tzinfo
+    factory_bot (6.7.0)
+      activesupport (>= 7.0.0)
+    factory_bot_rails (6.5.1)
+      factory_bot (~> 6.5)
+      railties (>= 6.1.0)
     fugit (1.14.0)
       et-orbi (~> 1.4)
       raabro (~> 1.4)
@@ -373,6 +378,7 @@ DEPENDENCIES
   brakeman
   bundler-audit
   debug
+  factory_bot_rails
   kamal
   pg (~> 1.1)
   puma (>= 5.0)
