@@ -1,19 +1,19 @@
 require "rails_helper"
 
 RSpec.describe Result do
-  it "is a success with a value and no error" do
-    result = described_class.success(:value)
+  describe ".success" do
+    subject(:result) { described_class.success(:value) }
 
-    expect(result).to be_success
-    expect(result).not_to be_failure
-    expect(result.value).to eq(:value)
+    it { is_expected.to have_attributes(value: :value, error: nil) }
+    it { is_expected.to be_success }
+    it { is_expected.not_to be_failure }
   end
 
-  it "is a failure with an error, optionally carrying a value" do
-    result = described_class.failure(:invalid, :record)
+  describe ".failure" do
+    subject(:result) { described_class.failure(:invalid, :record) }
 
-    expect(result).to be_failure
-    expect(result).not_to be_success
-    expect(result).to have_attributes(error: :invalid, value: :record)
+    it { is_expected.to have_attributes(value: :record, error: :invalid) }
+    it { is_expected.to be_failure }
+    it { is_expected.not_to be_success }
   end
 end

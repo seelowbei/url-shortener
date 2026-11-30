@@ -41,8 +41,6 @@ module Api
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
-    # The host short links are served on (go.cellow.space in production). Links may not point at it,
-    # so a short link can never redirect to another short link. production.rb requires SHORT_HOST.
     config.x.short_host = ENV.fetch("SHORT_HOST", "localhost")
     # Base of the short URLs the API returns. Dev serves redirects from Puma on port 3000;
     # production.rb switches to https on the short host.

@@ -51,6 +51,6 @@ group :development, :test do
 
   # Testing
   gem "rspec-rails"
-  # Request specs that generate swagger/v1/openapi.yaml (rswag:specs:swaggerize)
   gem "rswag-specs"
+  gem "factory_bot_rails"
 end
