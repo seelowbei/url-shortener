@@ -1,5 +1,5 @@
 class RedirectsController < ActionController::API
-  include ActionView::Rendering # ActionController::API can't render templates without it.
+  include ActionView::Rendering
 
   def show
     link = Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code: params[:code])
