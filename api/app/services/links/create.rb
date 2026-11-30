@@ -21,7 +21,7 @@ module Links
     end
 
     private
-      # The unique index on links.code decides, case-insensitively, whether the alias is free.
+      # The unique index on links.code decides whether the alias is free. Codes are case-sensitive.
       def save_with_alias(link)
         saved = Link.transaction(requires_new: true) { link.save }
         saved ? Result.success(link) : Result.failure(:invalid, link)

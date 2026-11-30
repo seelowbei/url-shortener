@@ -40,13 +40,23 @@ RSpec.describe Links::Create do
     expect(result.value.errors.details[:code]).to include(error: :reserved)
   end
 
-  it "fails with :alias_taken when the alias exists in any case" do
+  it "fails with :alias_taken when the alias exists, even on a deleted link" do
     Link.create!(code: "my-docs", destination_url: "https://example.org", deleted_at: Time.current)
 
-    result = described_class.call(url: "https://example.com", custom_alias: "MY-DOCS")
+    result = described_class.call(url: "https://example.com", custom_alias: "my-docs")
 
     expect(result.error).to eq(:alias_taken)
     expect(result.value.errors.details[:code]).to include(error: :taken)
     expect(Link.count).to eq(1)
+  end
+
+  it "saves an alias that exists only in another case" do
+    Link.create!(code: "my-docs", destination_url: "https://example.org")
+
+    result = described_class.call(url: "https://example.com", custom_alias: "MY-DOCS")
+
+    expect(result).to be_success
+    expect(result.value.code).to eq("MY-DOCS")
+    expect(Link.pluck(:code)).to contain_exactly("my-docs", "MY-DOCS")
   end
 end
