@@ -151,6 +151,29 @@ RSpec.describe Link do
     end
   end
 
+  describe ".code_taken?" do
+    subject(:code_taken) { described_class.code_taken?(error) }
+
+    let!(:existing_link) { create(:link) }
+    let(:error) do
+      described_class.transaction(requires_new: true) { duplicate.save! }
+    rescue ActiveRecord::RecordNotUnique => error
+      error
+    end
+
+    context "when the code is a duplicate" do
+      let(:duplicate) { build(:link, code: existing_link.code) }
+
+      it { is_expected.to be(true) }
+    end
+
+    context "when the id is a duplicate" do
+      let(:duplicate) { build(:link, id: existing_link.id) }
+
+      it { is_expected.to be(false) }
+    end
+  end
+
   describe ".live" do
     let!(:live_link) { create(:link) }
 

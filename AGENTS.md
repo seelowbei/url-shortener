@@ -92,6 +92,7 @@ Before calling an API change done, run `bin/rspec`, `bin/rubocop` and `bin/brake
   - Authorization is owner scoping, so a miss is a 404.
 - **Errors:** every API error uses the shape `{ "error": { "code", "message", "fields" } }`, with stable machine-readable codes.
 - **Tests:** request specs for every endpoint. External HTTP is always stubbed (WebMock), and tests never call PostHog or Safe Browsing.
+- **Comments:** write none by default. Never restate what the code, a name, an argument or a spec already shows, and add no class headers, usage examples or build-step notes. Keep a comment only when removing it would lead a reader to break something, in one line. Before committing, check every comment line the diff adds and delete any that fail this.
 - **Frontend** (details in `docs/spec/frontend.md`): TypeScript strict. The API types are generated from the rswag OpenAPI file, never written by hand.
 
 ## Do not
