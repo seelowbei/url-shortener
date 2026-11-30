@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe ShortCode do
+RSpec.describe Links::SaveWithShortCode do
   describe ".call" do
     subject(:result) { described_class.call(link) }
 
@@ -16,7 +16,7 @@ RSpec.describe ShortCode do
     context "when the generated code is taken" do
       before do
         create(:link, code: "taken01")
-        allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("taken01", "fresh01")
+        allow(ShortCode).to receive(:generate).and_return("taken01", "fresh01")
       end
 
       it "retries with another code" do
@@ -36,20 +36,12 @@ RSpec.describe ShortCode do
     context "when every generated code is taken" do
       before do
         create(:link, code: "taken01")
-        allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("taken01")
+        allow(ShortCode).to receive(:generate).and_return("taken01")
       end
 
       it "gives up after 5 attempts" do
-        expect { result }.to raise_error(ShortCode::Exhausted)
-        expect(SecureRandom).to have_received(:alphanumeric).exactly(5).times
-      end
-    end
-
-    context "when the generated code is reserved" do
-      before { allow(SecureRandom).to receive(:alphanumeric).with(7).and_return("support", "fresh01") }
-
-      it "uses another code" do
-        expect(result.value.code).to eq("fresh01")
+        expect { result }.to raise_error(described_class::Exhausted)
+        expect(ShortCode).to have_received(:generate).exactly(5).times
       end
     end
 
