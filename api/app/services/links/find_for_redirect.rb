@@ -1,18 +1,14 @@
 module Links
-  class FindForRedirect
-    def self.call(code)
-      new(code).call
-    end
-
+  class FindForRedirect < ApplicationService
     def initialize(code)
       @code = code
     end
 
     def call
       link = find_link
-      return Result.failure(:not_found) if link.nil? || link.disabled_at?
+      return failure(:not_found) if link.nil? || link.disabled_at?
 
-      Result.success(link)
+      success(link)
     end
 
     private
