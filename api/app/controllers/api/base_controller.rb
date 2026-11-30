@@ -1,5 +1,6 @@
 class Api::BaseController < ApplicationController
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
+  IP_DIGEST_SALT = "rate limit client ip"
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   # Handlers are searched last to first, so the catch-all has to be declared first.
@@ -22,6 +23,11 @@ class Api::BaseController < ApplicationController
         pattern = Regexp.escape(allowed).gsub("\\*", "[a-z0-9-]+")
         /\A#{pattern}\z/i.match?(request.origin)
       end
+    end
+
+    def client_ip_digest
+      key = Rails.application.key_generator.generate_key(IP_DIGEST_SALT, 32)
+      OpenSSL::HMAC.hexdigest("SHA256", key, request.remote_ip)
     end
 
     def render_failure(result)

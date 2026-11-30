@@ -173,14 +173,18 @@ RSpec.describe "Links API", type: :request do
 
     describe "rate limit" do
       let(:store) { ActiveSupport::Cache::MemoryStore.new }
-      let(:rate_limit_key) { "rate-limit:api/links:#{Digest::SHA256.hexdigest("127.0.0.1")}" }
+      let(:ip) { "203.0.113.7" }
+      let(:rate_limit_keys) { [] }
 
-      def post_link
-        post "/api/links", params:, headers:, as: :json
+      def post_link(from: ip)
+        post "/api/links", params:, headers: headers.merge("REMOTE_ADDR" => from), as: :json
       end
 
       before do
-        allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }
+        allow(Rails.cache).to receive(:increment) do |key, *args, **options|
+          rate_limit_keys << key
+          store.increment(key, *args, **options)
+        end
         10.times { post_link }
       end
 
@@ -193,9 +197,30 @@ RSpec.describe "Links API", type: :request do
         expect(response).to have_http_status(:too_many_requests)
       end
 
-      it "counts requests per minute under a hash of the IP" do
-        expect(Rails.cache).to have_received(:increment)
-          .with(rate_limit_key, 1, expires_in: 1.minute).exactly(10).times
+      it "counts requests per minute" do
+        expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.minute).exactly(10).times
+      end
+
+      it "counts other clients separately" do
+        post_link(from: "203.0.113.8")
+
+        expect(response).to have_http_status(:created)
+      end
+
+      it "uses the same key for the same IP" do
+        expect(rate_limit_keys.uniq.size).to eq(1)
+      end
+
+      it "uses a SHA256-sized digest in the key" do
+        expect(rate_limit_keys).to all(match(%r{\Arate-limit:api/links:\h{64}\z}))
+      end
+
+      it "doesn't expose the IP in the key" do
+        expect(rate_limit_keys.first).not_to include(ip)
+      end
+
+      it "doesn't use an unkeyed hash of the IP" do
+        expect(rate_limit_keys.first).not_to include(Digest::SHA256.hexdigest(ip))
       end
     end
   end
