@@ -8,7 +8,7 @@ module Links
     end
 
     def call
-      custom_alias.present? ? create_with_alias : ShortCode.call(Link.new(destination_url: url))
+      custom_alias.present? ? create_with_alias : SaveWithShortCode.call(Link.new(destination_url: url))
     end
 
     private
@@ -19,7 +19,7 @@ module Links
         saved = Link.transaction(requires_new: true) { link.save }
         saved ? Result.success(link) : Result.failure(:invalid, link)
       rescue ActiveRecord::RecordNotUnique => error
-        raise unless error.message.include?(ShortCode::CODE_INDEX)
+        raise unless Link.code_taken?(error)
 
         link.errors.add(:code, :taken)
         Result.failure(:alias_taken, link)

@@ -94,7 +94,8 @@ RSpec.describe Links::Create do
 
       context "when another unique constraint is violated" do
         before do
-          allow_any_instance_of(Link).to receive(:save).and_raise(ActiveRecord::RecordNotUnique, "links_pkey")
+          link_with_taken_id = build(:link, id: create(:link).id)
+          allow(Link).to receive(:new).and_return(link_with_taken_id)
         end
 
         it "raises" do
