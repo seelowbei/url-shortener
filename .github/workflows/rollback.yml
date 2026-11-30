@@ -132,6 +132,7 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
         run: bin/kamal deploy -d production --skip-push --version="$SHA"
 
       # Promote, not rollback: Hobby can only roll back to the previous production deployment,

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # Optional secrets may be empty: the app runs without them. SENTRY_DSN unset = Sentry off.
-optional=" SENTRY_DSN "
+optional=" SENTRY_DSN API_PROXY_TOKEN "
 
 case "${KAMAL_COMMAND:-}" in
   setup | deploy | redeploy | rollback | registry | env) ;;
