@@ -23,6 +23,16 @@ RSpec.describe "Redirects", type: :request do
         expect(response.body).to include("Link not found")
       end
 
+      it "shows the brand logo" do
+        logo = response.parsed_body.at_css("header .logo")
+
+        expect([ logo.css("svg path").size, logo.text.strip ]).to eq([ 2, "cellow" ])
+      end
+
+      it "loads no external assets" do
+        expect(response.body).not_to match(/(?:src|href)=["'](?!data:)|url\(|@import/)
+      end
+
       it "sets no cookie" do
         expect(response.headers).not_to include("Set-Cookie")
       end
