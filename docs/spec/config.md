@@ -15,7 +15,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | same value in both (CI credentials, not app secrets) | same value in both |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | yes | – (`console.cellow.space` is public) |
 
-`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. Keys for later features (PostHog, Safe Browsing, Mission Control) are added to both in the build steps that use them.
+`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. Keys for later features (PostHog, Safe Browsing, Mission Control) are added to both in the build steps that use them.
 
 | Var | Where |
 |---|---|
@@ -32,6 +32,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `ANALYTICS_ADAPTER` (`posthog`/`fake`) | api |
 | `APP_ENV` (`staging`/`production`; labels, Sentry `environment`, PostHog `environment` property) | api (clear value in `config/deploy.<destination>.yml`) |
 | `SENTRY_DSN` (Rails project; optional, Sentry is off when empty, which the Kamal `pre-connect` hook allows) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
+| `API_PROXY_TOKEN` (shared secret that lets Rails trust the visitor IP the web app forwards, [rewrites](frontend.md#rendering-and-data-fetching); optional: without it in both places, Rails uses the connecting IP. A different value per environment, and the same value in GitHub and in Vercel for that environment. Set it in Vercel only, never on another web host: elsewhere a visitor controls `X-Forwarded-For`) | api (Kamal secret, GitHub environment secret in `staging` and `production`), web (Vercel Preview and Production, server-side only) |
 | `NEXT_PUBLIC_SENTRY_DSN` (Next.js project; inlined at build time, public by design) | web (Vercel Production and Preview) |
 | `SENTRY_AUTH_TOKEN` (organization token for source map upload), `SENTRY_ORG`, `SENTRY_PROJECT` (slugs) | web (Vercel Production and Preview, build time only; without the token nothing is uploaded) |
 | `NEXT_PUBLIC_GIT_SHA` (not a Vercel env var: `web/next.config.ts` copies Vercel's `VERCEL_GIT_COMMIT_SHA`) | web (Sentry `git_sha` tag) |
