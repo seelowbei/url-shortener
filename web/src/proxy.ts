@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-export const config = { matcher: "/api/:path*" };
+export const config = { matcher: "/:prefix([aA][pP][iI])/:path*" };
 
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);

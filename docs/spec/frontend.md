@@ -37,7 +37,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - `generateMetadata` sets the page title and description (short URL, destination domain, total clicks).
 - `opengraph-image.tsx` (`next/og`, 1200×630) renders the short URL, total clicks and a sparkline, so a pasted link shows a preview card. Cached like the page.
 
-**Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed. `src/proxy.ts` runs on `/api/*` first: it removes any `X-Client-Ip` and `X-Proxy-Token` the visitor sent and, when `API_PROXY_TOKEN` is set, sends the visitor's IP (the first `X-Forwarded-For` entry, which Vercel overwrites) and the token, so Rails can rate limit each visitor ([config](config.md)).
+**Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed. `src/proxy.ts` runs on `/api/*` first, in any casing of `/api` (the rewrite ignores case): it removes any `X-Client-Ip` and `X-Proxy-Token` the visitor sent and, when `API_PROXY_TOKEN` is set, sends the visitor's IP (the first `X-Forwarded-For` entry, which Vercel overwrites) and the token, so Rails can rate limit each visitor ([config](config.md)).
 
 ## API client
 - `pnpm gen:api` runs `openapi-typescript ../api/swagger/v1/openapi.yaml -o src/lib/api/schema.d.ts`. The output is committed, and CI checks it's up to date ([testing and CI](delivery.md#testing-and-ci)).

@@ -1,7 +1,8 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 function forwardedHeaders(headers: Record<string, string>) {
   const request = new NextRequest("https://console.example.com/api/links", {
@@ -94,6 +95,26 @@ describe("proxy", () => {
 
       expect(headers.has("x-client-ip")).toBe(false);
       expect(headers.has("x-proxy-token")).toBe(false);
+    },
+  );
+});
+
+describe("matcher", () => {
+  it.each([
+    "/api",
+    "/api/links",
+    "/API/links",
+    "/Api/links",
+    "/aPi/links/abc",
+    "/api/links?x=1",
+  ])("covers %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  });
+
+  it.each(["/", "/apix", "/apix/links", "/x/api", "/links/api/x"])(
+    "doesn't cover %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
     },
   );
 });
