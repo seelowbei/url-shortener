@@ -4,9 +4,26 @@
 # Spec: docs/spec/infrastructure.md#aws-ec2-vm-rails
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/staging-lib.sh
 
-# Starts the VM and recreates the short-host DNS record. Asks for confirmation as usual.
-STAGING_RUNNING=true pulumi up -s staging
+# After an interrupted stop, Pulumi may still record the VM as running and would not start it.
+state=$(vm_state)
+if [ "$state" = "stopping" ]; then
+  ec2 wait instance-stopped
+  state=stopped
+fi
+if [ "$state" = "stopped" ]; then
+  echo "Starting the VM $instance_id ..."
+  ec2 start-instances > /dev/null
+  ec2 wait instance-running
+fi
+
+# Records the VM as running and points the short-host DNS record at its new IP. Asks for
+# confirmation as usual.
+if ! STAGING_RUNNING=true pulumi up -s staging; then
+  echo "pulumi up didn't finish, but the VM is on and billing. Run pnpm staging:start again, or pnpm staging:stop." >&2
+  exit 1
+fi
 
 host=$(pulumi stack output shortHost -s staging)
 ip=$(pulumi stack output publicIp -s staging)

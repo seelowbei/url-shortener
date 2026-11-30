@@ -46,7 +46,8 @@ The Tailscale auth key must be single-use, pre-approved, tagged `tag:server` and
 
 ## Operations
 
-- **Start staging:** `pnpm staging:start`. It runs `pulumi up` with `STAGING_RUNNING=true` (new public IP; `go-staging` is pointed at it), waits up to 5 minutes for `/up`, then runs `pipeline.yml` on `main` to deploy what was merged while it was stopped. **Stop it** (only its disk is billed): `pnpm staging:stop`.
+- **Start staging:** `pnpm staging:start`. It starts the VM if AWS says it's stopped, runs `pulumi up` with `STAGING_RUNNING=true` (new public IP; `go-staging` is pointed at it), waits up to 5 minutes for `/up`, then runs `pipeline.yml` on `main` to deploy what was merged while it was stopped. **Stop it** (only its disk is billed): `pnpm staging:stop`. It runs `pulumi up` with `STAGING_RUNNING=false`, then checks in AWS that the VM stopped, and stops it if not. Both need the AWS CLI. If either is interrupted, run it again.
+- **Never refresh a stopped staging** (`pulumi refresh`, `pulumi up --refresh`). A stopped VM has no public IP, so `associatePublicIpAddress` reads as false, which can plan a VM replacement and lose its disk.
 - **Insufficient capacity** in an AZ: `pulumi config set availabilityZoneIndex 1 && pulumi up`. This moves the subnet, so the VM is replaced.
 - **Emergency shell** without Tailscale: `aws ssm start-session --target "$(pulumi stack output instanceId)"` (needs the Session Manager plugin for the AWS CLI).
 - **Rebuild the VM:** `pulumi up --replace <instance-urn>`, with a fresh `tailscaleAuthKey` set first. A newer Ubuntu image never replaces it on its own. In prod the Elastic IP moves to the new VM, so DNS doesn't change.
