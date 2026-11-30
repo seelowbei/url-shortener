@@ -41,7 +41,7 @@ services/
   analytics/fake_adapter.rb       deterministic stats generated from a seed (link id)
   analytics/stats_query.rb        HogQL builder + response mapper
   visitor.rb                      client IP, daily-salted visitor hash, bot detection, UA parsing (browser gem)
-serializers/                      Alba: LinkResource, StatsResource, UserResource, ErrorResource
+serializers/                      Alba: LinkResource, StatsResource, UserResource
 jobs/
   click_job.rb, scan_link_job.rb, rescan_links_job.rb
 views/pages/                      not_found.html.erb, interstitial.html.erb
