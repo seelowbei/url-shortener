@@ -15,6 +15,7 @@ import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
 import {
+  useDeleteAccount,
   useGoogleLogin,
   useLogin,
   useLogout,
@@ -247,5 +248,43 @@ describe("useGoogleLogin", () => {
 
     expect(session.password_removed).toBe(true);
     expect(client.getQueryData(meQueryKey)).toEqual(googleUser);
+  });
+});
+
+describe("useDeleteAccount", () => {
+  it("removes every query and sets me to null", async () => {
+    let body: unknown;
+    server.use(
+      http.delete(apiPath("/api/me"), async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    client.setQueryData(["links", 1], { data: [] });
+    const { result } = renderWithClient(() => useDeleteAccount(), client);
+
+    await act(() => result.current.mutateAsync({ password: testPassword }));
+
+    expect(body).toEqual({ account: { password: testPassword } });
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+    expect(client.getQueryData(["links", 1])).toBeUndefined();
+  });
+
+  it("keeps the cache on confirmation_failed", async () => {
+    server.use(
+      http.delete(apiPath("/api/me"), () =>
+        errorResponse(422, "confirmation_failed", "Wrong password."),
+      ),
+    );
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    const { result } = renderWithClient(() => useDeleteAccount(), client);
+
+    await expect(
+      result.current.mutateAsync({ password: "wrong" }),
+    ).rejects.toMatchObject({ status: 422, code: "confirmation_failed" });
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
   });
 });
