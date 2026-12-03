@@ -7,6 +7,7 @@ Rails.application.routes.draw do
     resource :session, only: %i[create destroy]
     resource :registration, path: "registrations", only: :create
     get "me", to: "me#show"
+    resource :password_reset, only: %i[create update]
     resources :links, param: :code, only: :create
   end
 

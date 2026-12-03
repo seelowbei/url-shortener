@@ -100,6 +100,33 @@ RSpec.configure do |config|
                 }
               }
             }
+          },
+          PasswordResetCreate: {
+            type: :object,
+            required: %w[password_reset],
+            properties: {
+              password_reset: {
+                type: :object,
+                required: %w[email],
+                properties: {
+                  email: { type: :string, example: "user@example.com" }
+                }
+              }
+            }
+          },
+          PasswordResetUpdate: {
+            type: :object,
+            required: %w[password_reset],
+            properties: {
+              password_reset: {
+                type: :object,
+                required: %w[token password],
+                properties: {
+                  token: { type: :string, description: "From the emailed link's #token= fragment; valid for 15 minutes" },
+                  password: { type: :string, format: :password, minLength: 12, description: "At most 72 bytes" }
+                }
+              }
+            }
           }
         }
       }

@@ -5,6 +5,7 @@ en:
       internal_error: "Something went wrong"
       invalid_credentials: "Wrong email address or password"
       invalid_origin: "Origin not allowed"
+      invalid_token: "This link is invalid or has expired"
       malformed_body: "Malformed request body"
       missing_parameter: "Missing or invalid parameter: %{param}"
       not_found: "Not found"
