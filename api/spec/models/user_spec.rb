@@ -154,16 +154,6 @@ RSpec.describe User do
     end
   end
 
-  describe "#demo?" do
-    it "is true for the demo address, in any case" do
-      expect(build(:user, email: " Demo@Cellow.Space ")).to be_demo
-    end
-
-    it "is false for other addresses" do
-      expect(user).not_to be_demo
-    end
-  end
-
   describe ".find_by_credentials" do
     let!(:user) { create(:user, email: "user@example.com") }
 

@@ -41,8 +41,8 @@ RSpec.describe "Me API", type: :request do
       operationId "deleteMe"
       description "Permanently deletes the user and their sessions, soft-deletes and detaches their links (their codes " \
         "stay taken and answer 404), and clears the session cookie. Confirm with the current password, or with " \
-        "google_credential for an account without a password. The demo account can't be deleted. Rate limited to " \
-        "10 requests an hour per user. Must send an allowed Origin header."
+        "google_credential for an account without a password. Rate limited to 10 requests an hour per user. Must " \
+        "send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
       security [ session_cookie: [] ]
@@ -85,15 +85,13 @@ RSpec.describe "Me API", type: :request do
         end
       end
 
-      response "403", "Origin not allowed (invalid_origin), or the demo account (demo_account)" do
+      response "403", "Origin not allowed (invalid_origin)" do
         schema "$ref" => "#/components/schemas/Error"
 
-        let(:user) { create(:user, email: User::DEMO_EMAIL) }
+        let(:Origin) { "https://evil.example" }
 
-        run_test! "returns demo_account" do
-          expect(response.parsed_body["error"]).to eq(
-            "code" => "demo_account", "message" => "The demo account can't be changed or deleted", "fields" => nil
-          )
+        run_test! "deletes nothing" do
+          expect(response.parsed_body.dig("error", "code")).to eq("invalid_origin")
           expect(User).to exist(user.id)
         end
       end
@@ -142,8 +140,8 @@ RSpec.describe "Me API", type: :request do
   describe "DELETE /api/me" do
     let(:headers) { { "Origin" => "http://localhost:3001" } }
 
-    def delete_account(body: { account: { password: "correct-horse-battery" } }, origin: headers["Origin"])
-      delete "/api/me", params: body, headers: { "Origin" => origin }, as: :json
+    def delete_account(body: { account: { password: "correct-horse-battery" } })
+      delete "/api/me", params: body, headers:, as: :json
     end
 
     before { sign_in_as(user_session) }
@@ -193,14 +191,6 @@ RSpec.describe "Me API", type: :request do
 
       expect(response).to have_http_status(:no_content)
       expect(response.headers["Set-Cookie"]).to match(/\A__Host-session_id=;.*path=\/.*secure/i)
-    end
-
-    it "rejects a disallowed origin and deletes nothing" do
-      delete_account(origin: "https://evil.example")
-
-      expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body.dig("error", "code")).to eq("invalid_origin")
-      expect(User).to exist(user.id)
     end
 
     context "with a Google account without a password" do
