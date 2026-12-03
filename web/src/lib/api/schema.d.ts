@@ -41,6 +41,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/password_reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset email
+         * @description Emails a link to reset the password when an account has this address. Responds the same either way. Rate limited to 10 requests per 3 minutes per client and 3 an hour per email address. Must send an allowed Origin header.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a new password with a reset token
+         * @description Sets the password and deletes every session of the user. The token is checked before the password. Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header.
+         */
+        patch: operations["resetPassword"];
+        trace?: never;
+    };
     "/api/registrations": {
         parameters: {
             query?: never;
@@ -151,6 +175,23 @@ export interface components {
                 password: string;
             };
         };
+        PasswordResetCreate: {
+            password_reset: {
+                /** @example user@example.com */
+                email: string;
+            };
+        };
+        PasswordResetUpdate: {
+            password_reset: {
+                /** @description From the emailed link's #token= fragment; valid for 15 minutes */
+                token: string;
+                /**
+                 * Format: password
+                 * @description At most 72 bytes
+                 */
+                password: string;
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -243,6 +284,119 @@ export interface operations {
             };
             /** @description missing, invalid or expired session (unauthenticated) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetCreate"];
+            };
+        };
+        responses: {
+            /** @description accepted, whether or not the account exists */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description missing or invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetUpdate"];
+            };
+        };
+        responses: {
+            /** @description password set, every session deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description missing or invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid or expired token (invalid_token), or invalid password (validation_failed) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
