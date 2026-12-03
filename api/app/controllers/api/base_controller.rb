@@ -4,7 +4,7 @@ class Api::BaseController < ApplicationController
   include ClientIp
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
-  RATE_LIMIT_SALT = "rate limit client ip"
+  RATE_LIMIT_SALT = "rate limit"
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
