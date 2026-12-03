@@ -310,6 +310,13 @@ RSpec.describe "Password resets API", type: :request do
         expect(response).to have_http_status(:too_many_requests)
       end
 
+      it "still sends one to a device that logged into the account before" do
+        cookies[:device_id] = known_device_cookie(user)
+
+        expect { request_reset("user@example.com", from: "198.51.100.1") }.to have_enqueued_mail(PasswordsMailer, :reset)
+        expect(response).to have_http_status(:accepted)
+      end
+
       it "counts other addresses separately" do
         request_reset("other@example.com", from: "198.51.100.1")
 

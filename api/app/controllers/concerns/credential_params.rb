@@ -13,7 +13,7 @@ module CredentialParams
     def credential_email(key)
       credentials = params[key]
       email = credentials[:email] if credentials.is_a?(ActionController::Parameters)
-      User.normalize_value_for(:email, email) if email.is_a?(String) && email.valid_encoding?
+      User.normalize_value_for(:email, email) unless malformed_text?(email) || email.nil?
     end
 
     def malformed_text?(value)

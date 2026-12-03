@@ -40,6 +40,15 @@ RSpec.describe Users::ResetPassword do
     expect(Session.all).to contain_exactly(other_session)
   end
 
+  it "enqueues one password changed email" do
+    expect { described_class.call(token:, password: "brand-new-password") }
+      .to have_enqueued_mail(PasswordsMailer, :changed).with(params: { user: }, args: []).once
+  end
+
+  it "sends no email when it fails" do
+    expect { described_class.call(token:, password: "short") }.not_to have_enqueued_mail
+  end
+
   it "rejects the token once it has been used" do
     used_token = token
     described_class.call(token: used_token, password: "brand-new-password")

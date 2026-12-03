@@ -66,6 +66,11 @@ RSpec.describe Session do
       end
     end
 
+    it "counts as expired from the moment it expires" do
+      travel_to(session.expires_at - 1.second) { expect(described_class.expired).to be_empty }
+      travel_to(session.expires_at) { expect(described_class.expired).to contain_exactly(session) }
+    end
+
     it "is not extended by later updates" do
       travel_to(created_at + 29.days) { session.touch }
 

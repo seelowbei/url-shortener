@@ -16,6 +16,8 @@ module Authentication
     end
   end
 
+  DEVICE_COOKIE_LIFETIME = 1.year
+
   private
     def authenticated?
       Current.session.present?
@@ -49,6 +51,30 @@ module Authentication
         same_site: :lax,
         secure: secure_session_cookie?
       }
+      remember_device_for(user)
+    end
+
+    def remember_device_for(user)
+      cookies.encrypted[device_cookie] = {
+        value: [ user.id, known_device_id || SecureRandom.hex(16) ],
+        expires: DEVICE_COOKIE_LIFETIME.from_now,
+        httponly: true,
+        same_site: :lax,
+        secure: secure_session_cookie?
+      }
+    end
+
+    def known_device_for?(user)
+      user.present? && device_cookie_value&.first == user.id
+    end
+
+    def known_device_id
+      device_cookie_value&.last
+    end
+
+    def device_cookie_value
+      value = cookies.encrypted[device_cookie]
+      value if value.is_a?(Array) && value.size == 2 && value.first.is_a?(Integer) && value.last.is_a?(String)
     end
 
     def terminate_session
@@ -62,6 +88,10 @@ module Authentication
 
     def session_cookie
       Rails.configuration.x.session_cookie
+    end
+
+    def device_cookie
+      Rails.configuration.x.device_cookie
     end
 
     def secure_session_cookie?

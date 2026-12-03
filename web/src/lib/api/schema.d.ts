@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Log in or sign up with Google
-         * @description Verifies a Google ID token, then logs in the user with that Google account, links it to the account with the same email address (removing its password and ending its sessions), or creates a user. Starts a new session and sets the session_id cookie like a password login. Returns 404 when Google login is off. Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header.
+         * @description Verifies a Google ID token, then logs in the user with that Google account, links it to the account with the same email address when Google owns that address (Gmail or a matching Google Workspace domain), removing its password and ending its sessions, or creates a user. Starts a new session and sets the session_id cookie like a password login. Returns 404 when Google login is off. Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header.
          */
         post: operations["logInWithGoogle"];
         delete?: never;
@@ -104,7 +104,7 @@ export interface paths {
         head?: never;
         /**
          * Change the password
-         * @description Checks the current password, then sets the new one, deletes every other session of the user and emails a notice. The current session stays. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
+         * @description Checks the current password, then sets the new one, deletes every session of the user and emails a notice. This device gets a new session and session_id cookie. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
          */
         patch: operations["changePassword"];
         trace?: never;
@@ -339,6 +339,15 @@ export interface operations {
             };
             /** @description Google login is off */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description an account with this email address exists and Google doesn't own the address (google_account_exists) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -666,7 +675,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description password changed, other sessions deleted */
+            /** @description password changed, every session replaced by a new one for this device */
             204: {
                 headers: {
                     [name: string]: unknown;

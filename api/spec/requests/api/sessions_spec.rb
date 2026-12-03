@@ -4,6 +4,7 @@ require "support/auth_endpoint_examples"
 
 RSpec.describe "Sessions API", type: :request do
   include SessionCookies
+  include ActiveSupport::Testing::TimeHelpers
 
   path "/api/session" do
     post "Log in" do
@@ -184,6 +185,39 @@ RSpec.describe "Sessions API", type: :request do
       expect(Session.count).to eq(0)
     end
 
+    it "still lets a device that logged into the account before log in" do
+      cookies[:device_id] = known_device_cookie(User.sole)
+
+      log_in(password: "correct-horse-battery", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:created)
+    end
+
+    it "gives a known device its own counter" do
+      cookies[:device_id] = known_device_cookie(User.sole)
+
+      10.times { |n| log_in(from: "198.51.100.#{n}") }
+      log_in(password: "correct-horse-battery", from: "198.51.100.20")
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "doesn't trust a device that logged into another account" do
+      cookies[:device_id] = known_device_cookie(create(:user, email: "other@example.com"))
+
+      log_in(password: "correct-horse-battery", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "doesn't trust a tampered device cookie" do
+      cookies[:device_id] = "#{known_device_cookie(create(:user, email: "other@example.com"))}x"
+
+      log_in(password: "correct-horse-battery", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
     it "counts the email address in any case and spacing as one account" do
       log_in(email: " USER@Example.com ", from: "198.51.100.1")
 
@@ -223,6 +257,31 @@ RSpec.describe "Sessions API", type: :request do
       log_in(email: " USER@example.com ")
 
       expect(response).to have_http_status(:created)
+    end
+
+    it "remembers the device for a year in an encrypted, HttpOnly cookie" do
+      freeze_time do
+        log_in
+
+        expect(device_cookie_line).to match(/\Adevice_id=[^;]+;.*path=\/.*httponly.*samesite=lax/i)
+        expect(device_cookie_line).to include("expires=#{1.year.from_now.httpdate}")
+      end
+    end
+
+    it "keeps the device ID when the device logs in again" do
+      cookies[:device_id] = known_device_cookie(user, device_id: "same-device")
+
+      log_in
+
+      jar = ActionDispatch::Request.new(Rails.application.env_config.dup).cookie_jar
+      jar[:device_id] = cookies[:device_id]
+      expect(jar.encrypted[:device_id]).to eq([ user.id, "same-device" ])
+    end
+
+    it "sets no device cookie for a failed login" do
+      log_in(password: "wrong")
+
+      expect(device_cookie_line).to be_nil
     end
 
     it "stores the user agent" do

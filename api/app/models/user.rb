@@ -20,9 +20,16 @@ class User < ApplicationRecord
   validate :password_within_bcrypt_limit
 
   def self.find_by_credentials(email: nil, password: nil)
-    return if password.to_s.bytesize > ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
+    return if email.to_s.empty? || password.to_s.empty?
+    return if password.bytesize > ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
 
-    authenticate_by(email:, password:)
+    user = find_by(email:)
+    if user&.password_digest.present?
+      user if user.authenticate(password)
+    else
+      new(password:)
+      nil
+    end
   end
 
   def self.email_taken?(error)

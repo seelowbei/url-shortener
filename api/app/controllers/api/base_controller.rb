@@ -5,6 +5,7 @@ class Api::BaseController < ApplicationController
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
   RATE_LIMIT_SALT = "rate limit"
+  IPV6_RATE_LIMIT_PREFIX = 64
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
@@ -14,6 +15,7 @@ class Api::BaseController < ApplicationController
   rescue_from ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
 
+  prepend_before_action :verify_json_body, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
   prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
@@ -27,6 +29,12 @@ class Api::BaseController < ApplicationController
       render_error :forbidden, :invalid_origin unless allowed_origin?
     end
 
+    def verify_json_body
+      return if request.media_type == "application/json" || request.raw_post.empty?
+
+      render_error :unsupported_media_type, :unsupported_media_type
+    end
+
     def allowed_origin?
       Rails.configuration.x.allowed_origins.any? do |allowed|
         pattern = Regexp.escape(allowed).gsub("\\*", "[a-z0-9-]+")
@@ -35,7 +43,19 @@ class Api::BaseController < ApplicationController
     end
 
     def client_ip_digest
-      rate_limit_digest(client_ip)
+      rate_limit_digest(rate_limit_network(client_ip))
+    end
+
+    def rate_limit_network(ip)
+      address = IPAddr.new(ip).native
+      address.ipv6? ? address.mask(IPV6_RATE_LIMIT_PREFIX).to_s : address.to_s
+    rescue IPAddr::Error, ArgumentError
+      ip.to_s
+    end
+
+    def account_rate_limit_digest(email)
+      user = User.find_by(email:)
+      rate_limit_digest(known_device_for?(user) ? "#{email}:#{known_device_id}" : email)
     end
 
     def rate_limit_digest(value)

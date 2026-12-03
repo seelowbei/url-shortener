@@ -30,6 +30,6 @@ class Api::PasswordResetsController < Api::BaseController
     end
 
     def reset_email_digest
-      rate_limit_digest(reset_email)
+      account_rate_limit_digest(reset_email)
     end
 end

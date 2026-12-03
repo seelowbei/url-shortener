@@ -111,6 +111,19 @@ describe("ChangePasswordForm", () => {
     );
   });
 
+  it("rejects the current password as the new one before calling the API", async () => {
+    const bodies = respond(204);
+
+    const { newInput } = await submit(testPassword, testPassword);
+
+    expect(newInput).toHaveAccessibleDescription(
+      expect.stringContaining(
+        "New password must be different from your current password.",
+      ),
+    );
+    expect(bodies).toEqual([]);
+  });
+
   it("checks both fields before calling the API", async () => {
     const bodies = respond(204);
 

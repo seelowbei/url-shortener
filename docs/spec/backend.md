@@ -41,14 +41,17 @@ services/
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   users/register.rb               save the user, duplicate-email race → :invalid, enqueue the welcome email
-  users/reset_password.rb         token → user, set the password, delete all sessions → :invalid_token | :invalid
-  users/change_password.rb        authenticate the current password → set the new one, delete the other
-                                  sessions, enqueue the "password changed" email
+  users/reset_password.rb         token → user, set the password, delete all sessions, enqueue the
+                                  "password changed" email → :invalid_token | :invalid
+  users/change_password.rb        authenticate the current password → set the new one (not the same),
+                                  delete every session (the controller starts a new one), enqueue the
+                                  "password changed" email
                                   → :confirmation_failed | :invalid
   users/destroy.rb                confirm (password or Google sub) → lock the user, detach and soft-delete
                                   their links (update_all: deleted_at, user_id nil, destination ""), delete
                                   sessions and the user → :confirmation_failed | :unavailable
-  users/google_sign_in.rb         verify → find by google_uid / link by email / create (+ welcome email)
+  users/google_sign_in.rb         verify → find by google_uid / link by email when Google owns the address
+                                  (else :account_exists) / create (+ welcome email)
                                   → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable
@@ -90,7 +93,7 @@ end
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
 | **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
-| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create`, `passwords#update` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. `passwords#update` and `me#destroy` are keyed by the user ID HMAC instead of the IP (10 an hour each). Rails keys `rate_limit` counters by controller, so the two don't share a counter. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
+| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create`, `passwords#update` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. On a known device (its encrypted `device_id` cookie names the account with that email) both per-email keys also include the device ID, so the device gets its own counter. `passwords#update` and `me#destroy` are keyed by the user ID HMAC instead of the IP (10 an hour each). Rails keys `rate_limit` counters by controller, so the two don't share a counter. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip`; an IPv6 address is reduced to its /64 network first |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
 | **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. Google's ID-token signing keys are fetched and cached by `googleauth` (they rotate rarely), so most Google logins make no outbound call. Mail is never sent during a request. |
@@ -151,6 +154,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - **Always `deliver_later`**, on the `mailers` queue. Jobs are enqueued after the transaction commits, so a rolled-back sign-up sends nothing. `ApplicationMailer` uses a delivery job that retries SMTP and network errors 5 times with growing delays, then gives up (the user can ask again).
 - Job arguments are the user (a GlobalID) only. The reset token is generated in the mailer when the job runs, so it's never stored in Solid Queue or logged.
 - `ApplicationMailer` sets `X-Mailjet-TrackOpen: 0` and `X-Mailjet-TrackClick: 0` on every message (tracking is also off in the Mailjet account), and links use `APP_ORIGIN`.
+- Request parameter logs filter `passw`, `email`, `token`, `credential` (the Google ID token, which carries the user's email and would log anyone in until it expires) and the rest of `filter_parameter_logging.rb`.
 - Mail content isn't logged in production (Action Mailer logs bodies only at debug level). SMTP errors can quote the recipient's address, so the Sentry `before_send` drops the message of `Net::SMTP*` errors and keeps only the class.
 
 ## Analytics stats query

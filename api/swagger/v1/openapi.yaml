@@ -13,11 +13,12 @@ paths:
       - Auth
       operationId: logInWithGoogle
       description: Verifies a Google ID token, then logs in the user with that Google
-        account, links it to the account with the same email address (removing its
-        password and ending its sessions), or creates a user. Starts a new session
-        and sets the session_id cookie like a password login. Returns 404 when Google
-        login is off. Rate limited to 10 requests per 3 minutes per client. Must send
-        an allowed Origin header.
+        account, links it to the account with the same email address when Google owns
+        that address (Gmail or a matching Google Workspace domain), removing its password
+        and ending its sessions, or creates a user. Starts a new session and sets
+        the session_id cookie like a password login. Returns 404 when Google login
+        is off. Rate limited to 10 requests per 3 minutes per client. Must send an
+        allowed Origin header.
       security: []
       parameters:
       - name: Origin
@@ -42,6 +43,13 @@ paths:
                 "$ref": "#/components/schemas/Error"
         '401':
           description: invalid, expired or unverified Google ID token (invalid_google_credential)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '409':
+          description: an account with this email address exists and Google doesn't
+            own the address (google_account_exists)
           content:
             application/json:
               schema:
@@ -323,9 +331,9 @@ paths:
       - Auth
       operationId: changePassword
       description: Checks the current password, then sets the new one, deletes every
-        other session of the user and emails a notice. The current session stays.
-        Rate limited to 10 requests an hour per user. Must send an allowed Origin
-        header.
+        session of the user and emails a notice. This device gets a new session and
+        session_id cookie. Rate limited to 10 requests an hour per user. Must send
+        an allowed Origin header.
       security:
       - session_cookie: []
       parameters:
@@ -338,7 +346,8 @@ paths:
           gets 403
       responses:
         '204':
-          description: password changed, other sessions deleted
+          description: password changed, every session replaced by a new one for this
+            device
         '400':
           description: missing or invalid parameter
           content:

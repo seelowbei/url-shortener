@@ -26,6 +26,7 @@ class Api::GoogleSessionsController < Api::BaseController
     def render_google_failure(result)
       case result.error
       when :invalid_credential then render_error :unauthorized, :invalid_google_credential
+      when :account_exists then render_error :conflict, :google_account_exists
       else render_failure(result)
       end
     end

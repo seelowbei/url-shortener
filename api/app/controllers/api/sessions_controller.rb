@@ -28,6 +28,6 @@ class Api::SessionsController < Api::BaseController
     end
 
     def login_email_digest
-      rate_limit_digest(login_email)
+      account_rate_limit_digest(login_email)
     end
 end

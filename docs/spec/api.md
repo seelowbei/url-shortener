@@ -57,7 +57,7 @@ links
 | GET | `/:code+` | – | Redirect to public stats page |
 | GET | `/up` | – | Health check |
 
-Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `confirmation_failed` (422, wrong current password, or wrong password or Google account when deleting the account; `fields` is null), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched).
+Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `google_account_exists` (409, a Google login whose email matches an existing account at a domain Google doesn't own), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `confirmation_failed` (422, wrong current password, or wrong password or Google account when deleting the account; `fields` is null), `invalid_origin` (403), `unsupported_media_type` (415, a state-changing request whose body isn't `application/json`), `not_found` (404), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched).
 
 **Auth endpoints:**
 
@@ -67,25 +67,27 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 | `POST /api/session` | `{ "session": { "email", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
 | `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
 | `GET /api/me` | – | 200, user | 401 `unauthenticated` |
-| `PATCH /api/me/password` | `{ "password_change": { "current_password", "password" } }` | 204, no body, deletes every other session of the user | 400, 401 `unauthenticated`, 403 `invalid_origin`, 422 `confirmation_failed` or `validation_failed` on `password`, 429 |
+| `PATCH /api/me/password` | `{ "password_change": { "current_password", "password" } }` | 204, no body, deletes every session of the user and sets the cookie for a new one | 400, 401 `unauthenticated`, 403 `invalid_origin`, 422 `confirmation_failed` or `validation_failed` on `password` (including a new password equal to the current one), 429 |
 | `DELETE /api/me` | `{ "account": { "password" } }`, or `{ "account": { "google_credential" } }` for an account without a password | 204, no body, deletes the account and clears the cookie | 400, 401 `unauthenticated`, 403 `invalid_origin`, 422 `confirmation_failed`, 429, 503 `google_unavailable` |
 | `POST /api/password_reset` | `{ "password_reset": { "email" } }` | 202, no body, the same for unknown emails | 400, 403, 429 |
 | `PATCH /api/password_reset` | `{ "password_reset": { "token", "password" } }` | 204, no body, deletes every session of the user | 400, 403, 422 `invalid_token` or `validation_failed` on `password`, 429 |
-| `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user plus `password_removed` (true only when linking removed a password), sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 429, 503 `google_unavailable` |
+| `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user plus `password_removed` (true only when linking removed a password), sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 409 `google_account_exists`, 429, 503 `google_unavailable` |
 
 - The user body is `{ "email": "user@example.com", "has_password": true }`. `has_password` tells the Account page which confirmation to ask for.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
 - The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
+- Login, sign-up, Google login and a password change also set the encrypted `device_id` cookie ([known devices](product.md#auth)). It only changes which per-account rate-limit counter applies; it never authenticates anything.
 - Every response from these endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
 - The current password is checked before the new one, so a wrong current password gets `confirmation_failed` whatever the new password is. An account without a password gets `confirmation_failed` too.
 - The token is checked before the password, so an invalid token gets `invalid_token` whatever the password. A wrong-type `email`, `token`, `password` or `credential` gets 400, like the other credentials.
 - Login (password or Google) always starts a new session, whatever cookie the request carries, and never ends another one.
+- An unknown email address and an account without a password both run a bcrypt hash, so response times don't reveal which accounts exist or which are Google-only.
 - Every endpoint that looks up the session deletes a non-empty session cookie that matches no active session, with the same attributes as logout, on its 401 or anonymous response. A valid cookie is never sent back, and endpoints that don't authenticate (`/up`, `/api/health`, redirects) never touch the cookie.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
-**CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403.
+**CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403. A state-changing request with a body must also send `Content-Type: application/json` (415 otherwise, checked after the Origin), so no HTML form or other "simple" cross-site request can reach a parsed body, even from an origin the staging wildcard admits.
 
 ## Mobile clients (not built)
 

@@ -170,6 +170,25 @@ RSpec.describe User do
 
       expect(described_class.find_by_credentials(email: "google@example.com", password: "correct-horse-battery")).to be_nil
     end
+
+    {
+      "an unknown email address" => "unknown@example.com", "a user without a password" => "google@example.com"
+    }.each do |description, email|
+      it "still hashes the password for #{description}, so the response takes as long" do
+        create(:user, email: "google@example.com", password: nil, google_uid: "google-sub")
+        allow(BCrypt::Password).to receive(:create).and_call_original
+
+        described_class.find_by_credentials(email:, password: "correct-horse-battery")
+
+        expect(BCrypt::Password).to have_received(:create).once
+      end
+    end
+
+    [ [ nil, "x" ], [ "", "x" ], [ "user@example.com", nil ], [ "user@example.com", "" ] ].each do |email, password|
+      it "returns nil for email #{email.inspect} and password #{password.inspect}" do
+        expect(described_class.find_by_credentials(email:, password:)).to be_nil
+      end
+    end
   end
 
   describe "#password_reset_token" do

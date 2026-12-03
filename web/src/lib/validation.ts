@@ -43,10 +43,15 @@ export const forgotPasswordSchema = z.object({ email: validEmail });
 
 export const resetPasswordSchema = z.object({ password: newPassword });
 
-export const changePasswordSchema = z.object({
-  current_password: z.string().min(1, "Enter your current password."),
-  password: newPassword,
-});
+export const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, "Enter your current password."),
+    password: newPassword,
+  })
+  .refine((values) => values.password !== values.current_password, {
+    path: ["password"],
+    message: "New password must be different from your current password.",
+  });
 
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Enter your password."),

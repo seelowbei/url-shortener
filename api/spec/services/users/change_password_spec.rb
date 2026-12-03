@@ -2,10 +2,8 @@ require "rails_helper"
 
 RSpec.describe Users::ChangePassword do
   let(:user) { create(:user) }
-  let(:current_session) { create(:session, user:) }
-
   def change(current_password: "correct-horse-battery", password: "brand-new-password", as: user)
-    described_class.call(user: as, session: current_session, current_password:, password:)
+    described_class.call(user: as, current_password:, password:)
   end
 
   it "sets the new password" do
@@ -14,13 +12,23 @@ RSpec.describe Users::ChangePassword do
     expect(User.find_by_credentials(email: user.email, password: "correct-horse-battery")).to be_nil
   end
 
-  it "deletes the user's other sessions and keeps the current one and other users'" do
+  it "deletes every session of the user and keeps other users'" do
     create_list(:session, 2, user:)
     other_user_session = create(:session)
 
     change
 
-    expect(Session.all).to contain_exactly(current_session, other_user_session)
+    expect(Session.all).to contain_exactly(other_user_session)
+  end
+
+  it "rejects the current password as the new one" do
+    session = create(:session, user:)
+
+    result = change(password: "correct-horse-battery")
+
+    expect(result.error).to eq(:invalid)
+    expect(result.value.errors).to be_of_kind(:password, :same_as_current)
+    expect(Session).to exist(session.id)
   end
 
   it "enqueues one password changed email" do
