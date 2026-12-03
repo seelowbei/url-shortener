@@ -8,6 +8,7 @@ Rails.application.routes.draw do
     resource :registration, path: "registrations", only: :create
     get "me", to: "me#show"
     resource :password_reset, only: %i[create update]
+    post "auth/google", to: "google_sessions#create"
     resources :links, param: :code, only: :create
   end
 

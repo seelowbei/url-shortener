@@ -6,6 +6,76 @@ info:
 servers:
 - url: "/"
 paths:
+  "/api/auth/google":
+    post:
+      summary: Log in or sign up with Google
+      tags:
+      - Auth
+      operationId: logInWithGoogle
+      description: Verifies a Google ID token, then logs in the user with that Google
+        account, links it to the account with the same email address (removing its
+        password and ending its sessions), or creates a user. Starts a new session
+        and sets the session_id cookie like a password login. Returns 404 when Google
+        login is off. Rate limited to 10 requests per 3 minutes per client. Must send
+        an allowed Origin header.
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '201':
+          description: logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/GoogleSession"
+        '400':
+          description: missing or invalid parameter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: invalid, expired or unverified Google ID token (invalid_google_credential)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: Google login is off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: rate limited
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: Google's signing keys couldn't be fetched (google_unavailable)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/GoogleSessionCreate"
+        required: true
   "/api/links":
     post:
       summary: Shorten a URL
@@ -441,6 +511,33 @@ components:
             password:
               type: string
               format: password
+    GoogleSession:
+      type: object
+      required:
+      - email
+      - password_removed
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password_removed:
+          type: boolean
+          description: True only when this login linked Google to an account and removed
+            its password
+    GoogleSessionCreate:
+      type: object
+      required:
+      - google
+      properties:
+        google:
+          type: object
+          required:
+          - credential
+          properties:
+            credential:
+              type: string
+              description: The ID token from Google Identity Services
     PasswordResetCreate:
       type: object
       required:

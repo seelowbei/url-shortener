@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in or sign up with Google
+         * @description Verifies a Google ID token, then logs in the user with that Google account, links it to the account with the same email address (removing its password and ending its sessions), or creates a user. Starts a new session and sets the session_id cookie like a password login. Returns 404 when Google login is off. Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header.
+         */
+        post: operations["logInWithGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/links": {
         parameters: {
             query?: never;
@@ -175,6 +195,21 @@ export interface components {
                 password: string;
             };
         };
+        GoogleSession: {
+            /**
+             * Format: email
+             * @example user@example.com
+             */
+            email: string;
+            /** @description True only when this login linked Google to an account and removed its password */
+            password_removed: boolean;
+        };
+        GoogleSessionCreate: {
+            google: {
+                /** @description The ID token from Google Identity Services */
+                credential: string;
+            };
+        };
         PasswordResetCreate: {
             password_reset: {
                 /** @example user@example.com */
@@ -201,6 +236,87 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    logInWithGoogle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description logged in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleSession"];
+                };
+            };
+            /** @description missing or invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid, expired or unverified Google ID token (invalid_google_credential) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Google login is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Google's signing keys couldn't be fetched (google_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createLink: {
         parameters: {
             query?: never;

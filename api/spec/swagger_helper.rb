@@ -101,6 +101,30 @@ RSpec.configure do |config|
               }
             }
           },
+          GoogleSession: {
+            type: :object,
+            required: %w[email password_removed],
+            properties: {
+              email: { type: :string, format: :email, example: "user@example.com" },
+              password_removed: {
+                type: :boolean,
+                description: "True only when this login linked Google to an account and removed its password"
+              }
+            }
+          },
+          GoogleSessionCreate: {
+            type: :object,
+            required: %w[google],
+            properties: {
+              google: {
+                type: :object,
+                required: %w[credential],
+                properties: {
+                  credential: { type: :string, description: "The ID token from Google Identity Services" }
+                }
+              }
+            }
+          },
           PasswordResetCreate: {
             type: :object,
             required: %w[password_reset],

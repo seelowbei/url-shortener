@@ -1,0 +1,96 @@
+require "rails_helper"
+
+RSpec.describe Users::GoogleSignIn do
+  subject(:result) { described_class.call(credential: "id-token") }
+
+  let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
+
+  before { allow(Google::IdTokenVerifier).to receive(:call).with("id-token").and_return(Result.success(identity)) }
+
+  context "with a new Google account" do
+    it "creates a user without a password" do
+      expect { result }.to change(User, :count).by(1)
+      expect(result.value.user).to have_attributes(email: "user@example.com", google_uid: "google-sub", password_digest: nil)
+      expect(result.value.password_removed).to be(false)
+    end
+
+    it "enqueues the welcome email" do
+      expect { result }.to have_enqueued_mail(UserMailer, :welcome).with(params: { user: an_instance_of(User) }, args: [])
+    end
+  end
+
+  context "with a returning Google user" do
+    let!(:user) { create(:user, email: "old@example.com", google_uid: "google-sub", password: nil) }
+
+    it "finds the user by Google account ID, not email address" do
+      expect(result.value).to have_attributes(user:, password_removed: false)
+      expect(user.reload.email).to eq("old@example.com")
+    end
+
+    it "keeps the sessions and sends no email" do
+      session = create(:session, user:)
+
+      expect { result }.not_to have_enqueued_mail
+
+      expect(Session).to exist(session.id)
+    end
+  end
+
+  context "with a password account that has the same email address" do
+    let!(:user) { create(:user, email: "User@Example.com") }
+    let!(:session) { create(:session, user:) }
+
+    it "links the Google account and removes the password" do
+      expect(result.value).to have_attributes(user:, password_removed: true)
+      expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
+    end
+
+    it "deletes the user's sessions" do
+      result
+
+      expect(Session).not_to exist(session.id)
+    end
+
+    it "sends no welcome email" do
+      expect { result }.not_to have_enqueued_mail
+    end
+  end
+
+  context "when a concurrent first login creates the user between the lookups and the insert" do
+    let!(:user) { create(:user, email: "user@example.com", google_uid: "google-sub", password: nil) }
+
+    before do
+      allow(User).to receive(:find_by).and_call_original
+      allow(User).to receive(:find_by).with(google_uid: "google-sub").and_return(nil, user)
+      allow(User).to receive(:find_by).with(email: "user@example.com").and_return(nil)
+    end
+
+    it "looks the user up again" do
+      expect(result.value).to have_attributes(user:, password_removed: false)
+      expect(User.count).to eq(1)
+    end
+
+    it "sends no welcome email" do
+      expect { result }.not_to have_enqueued_mail
+    end
+
+    it "also looks it up again when the insert hits the unique index" do
+      allow(User).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique, User::EMAIL_INDEX)
+
+      expect(result.value.user).to eq(user)
+    end
+
+    it "gives up after one retry" do
+      allow(User).to receive(:find_by).with(google_uid: "google-sub").and_return(nil)
+
+      expect { result }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
+  it "passes on a verifier failure" do
+    allow(Google::IdTokenVerifier).to receive(:call).and_return(Result.failure(:unavailable))
+
+    expect(result.error).to eq(:unavailable)
+    expect(User.count).to eq(0)
+  end
+end

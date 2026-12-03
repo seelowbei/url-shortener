@@ -31,6 +31,7 @@ gem "sentry-ruby", "~> 7.3"
 gem "sentry-rails", "~> 7.3"
 
 gem "alba"
+gem "googleauth", "~> 1.17"
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
 # gem "rack-cors"
