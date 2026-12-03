@@ -10,6 +10,7 @@ module Users
       return failure(:invalid_token) unless user
       return failure(:invalid, user) unless change_password(user)
 
+      PasswordsMailer.with(user:).changed.deliver_later
       success(user)
     end
 
