@@ -47,5 +47,6 @@ module Api
     config.x.allowed_origins = ENV.fetch("ALLOWED_ORIGINS", "http://localhost:3001")
       .split(",").map(&:strip).compact_blank
     config.x.api_proxy_token = ENV.fetch("API_PROXY_TOKEN", nil)
+    config.x.session_cookie = "session_id"
   end
 end

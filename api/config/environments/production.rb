@@ -81,6 +81,9 @@ Rails.application.configure do
   config.x.short_url_base = "https://#{config.x.short_host}"
   config.x.allowed_origins = ENV.fetch("ALLOWED_ORIGINS").split(",").map(&:strip).compact_blank
 
+  # The __Host- prefix makes browsers require Secure, Path=/ and no Domain, so no subdomain can set it.
+  config.x.session_cookie = "__Host-session_id"
+
   # kamal-proxy's health check reaches the container by its internal address, not the short host.
   config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

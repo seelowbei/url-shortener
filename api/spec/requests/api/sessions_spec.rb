@@ -122,6 +122,16 @@ RSpec.describe "Sessions API", type: :request do
   end
 
   describe "DELETE /api/session" do
+    it "clears the production cookie with Secure, as the __Host- prefix requires" do
+      allow(Rails.configuration.x).to receive(:session_cookie).and_return("__Host-session_id")
+      https!
+
+      delete "/api/session", headers: { "Origin" => "http://localhost:3001", "Cookie" => "__Host-session_id=#{create(:session).token}" }
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.headers["Set-Cookie"]).to match(/\A__Host-session_id=;.*path=\/.*secure/i)
+    end
+
     it "checks the Origin before the session" do
       delete "/api/session", headers: { "Origin" => "https://evil.example" }
 

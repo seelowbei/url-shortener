@@ -15,7 +15,7 @@ RSpec.configure do |config|
         securitySchemes: {
           session_cookie: {
             type: :apiKey, in: :cookie, name: "session_id",
-            description: "Signed, HttpOnly cookie set by sign-up and login"
+            description: "HttpOnly cookie set by sign-up and login; named __Host-session_id in staging and production"
           }
         },
         schemas: {

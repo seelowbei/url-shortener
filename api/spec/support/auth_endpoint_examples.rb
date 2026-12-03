@@ -130,13 +130,32 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
       expect(Time.httpdate(attributes["expires"])).to eq(Session.sole.expires_at.floor)
     end
 
-    it "is Secure in production" do
-      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("production"))
-      https!
+    context "with the production cookie name" do
+      before do
+        allow(Rails.configuration.x).to receive(:session_cookie).and_return("__Host-session_id")
+        https!
+        cookie_request.call
+      end
 
-      cookie_request.call
+      let(:host_cookie_line) do
+        Array(response.headers["Set-Cookie"]).flat_map { |value| value.split("\n") }
+          .find { |line| line.start_with?("__Host-session_id=") }
+      end
 
-      expect(attributes).to include("secure")
+      it "meets the __Host- prefix rules: Secure, Path=/ and no Domain" do
+        attributes = host_cookie_line.split("; ").drop(1).map { |attribute| attribute.split("=").first.downcase }
+
+        expect(attributes).to include("secure", "path", "httponly")
+        expect(attributes).not_to include("domain")
+        expect(host_cookie_line).to include("path=/;")
+        expect(session_cookie_line).to be_nil
+      end
+
+      it "authenticates with that cookie" do
+        get "/api/me"
+
+        expect(response).to have_http_status(:ok)
+      end
     end
 
     it "holds a random token whose digest is all the database keeps" do

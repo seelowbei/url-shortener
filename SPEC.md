@@ -51,7 +51,7 @@ Repo layout (monorepo):
 release-please-config.json, .release-please-manifest.json, version.txt, CHANGELOG.md
 ```
 
-Rails serves the short domain directly, so redirects never go through Next.js. The frontend reaches Rails only through Next.js rewrites (`/api/:path*` → `https://go.cellow.space/api/:path*`). That means the browser only ever talks to `console.cellow.space`. The Rails session cookie is first-party there (`SameSite=Lax`, `Secure`, no `Domain` attribute, so it's host-only and never sent to `go.cellow.space` directly), and no CORS setup is needed.
+Rails serves the short domain directly, so redirects never go through Next.js. The frontend reaches Rails only through Next.js rewrites (`/api/:path*` → `https://go.cellow.space/api/:path*`). That means the browser only ever talks to `console.cellow.space`. The Rails session cookie is first-party there (`SameSite=Lax`, `Secure`, no `Domain` attribute, so it's host-only and never sent to `go.cellow.space` directly). It's named `__Host-session_id`, a prefix that makes browsers enforce `Secure`, `Path=/` and no `Domain`, so no other `cellow.space` subdomain can set or overwrite it, and no CORS setup is needed.
 
 ## Build order
 
