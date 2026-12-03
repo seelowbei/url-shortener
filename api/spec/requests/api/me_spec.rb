@@ -66,11 +66,28 @@ RSpec.describe "Me API", type: :request do
       end
     end
 
+    shared_examples "stale cookie" do
+      it "deletes the cookie" do
+        expect(session_cookie_line).to match(/\Asession_id=;.*path=\/.*expires=Thu, 01 Jan 1970/i)
+      end
+    end
+
     context "with the session's token" do
       before { get_me(valid_cookie) }
 
-      it "accepts it" do
+      it "accepts it without setting the cookie again" do
         expect(response).to have_http_status(:ok)
+        expect(session_cookie_line).to be_nil
+      end
+    end
+
+    context "without a cookie" do
+      before { get "/api/me" }
+
+      include_examples "unauthenticated"
+
+      it "sets no cookie" do
+        expect(session_cookie_line).to be_nil
       end
     end
 
@@ -96,6 +113,7 @@ RSpec.describe "Me API", type: :request do
       before { get_me(valid_cookie.succ) }
 
       include_examples "unauthenticated"
+      include_examples "stale cookie"
     end
 
     [ "junk", "", "%FF", "%00", "%", "\xFF".b, "a--#{"0" * 64}" ].each do |value|
@@ -114,6 +132,7 @@ RSpec.describe "Me API", type: :request do
       end
 
       include_examples "unauthenticated"
+      include_examples "stale cookie"
     end
   end
 
@@ -136,6 +155,7 @@ RSpec.describe "Me API", type: :request do
       travel_to(Time.utc(2026, 1, 1) + 30.days) { get_me }
 
       expect(response).to have_http_status(:unauthorized)
+      expect(session_cookie_line).to match(/\Asession_id=;.*expires=Thu, 01 Jan 1970/i)
     end
 
     it "isn't renewed by use" do
@@ -143,6 +163,18 @@ RSpec.describe "Me API", type: :request do
 
       expect(user_session.reload.created_at).to eq(Time.utc(2026, 1, 1))
       expect(session_cookie_line).to be_nil
+    end
+  end
+
+  describe "stale production cookie" do
+    it "is deleted with Secure, as the __Host- prefix requires" do
+      allow(Rails.configuration.x).to receive(:session_cookie).and_return("__Host-session_id")
+      https!
+
+      get "/api/me", headers: { "Cookie" => "__Host-session_id=junk" }
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.headers["Set-Cookie"]).to match(/\A__Host-session_id=;.*path=\/.*secure/i)
     end
   end
 
