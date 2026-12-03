@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
+import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
 import { useMe } from "@/lib/api/hooks";
+import { forgotPasswordPath } from "@/lib/auth-next";
 
 export function AccountDetails() {
   const { data: user } = useMe();
@@ -13,6 +17,28 @@ export function AccountDetails() {
         <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
         <p className="text-muted-foreground">{user.email}</p>
       </div>
+      <section
+        aria-labelledby="change-password-heading"
+        className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10"
+      >
+        <h2 id="change-password-heading" className="font-medium">
+          Change password
+        </h2>
+        {user.has_password ? (
+          <ChangePasswordForm />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            You sign in with Google.{" "}
+            <Link
+              href={forgotPasswordPath(user.email)}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Set a password
+            </Link>{" "}
+            to log in with your email too.
+          </p>
+        )}
+      </section>
       <section
         aria-labelledby="delete-account-heading"
         className="flex flex-col items-start gap-3 rounded-xl p-4 ring-1 ring-destructive/30"
