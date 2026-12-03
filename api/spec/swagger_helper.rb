@@ -91,6 +91,24 @@ RSpec.configure do |config|
               }
             }
           },
+          AccountDelete: {
+            type: :object,
+            required: %w[account],
+            properties: {
+              account: {
+                type: :object,
+                properties: {
+                  password: {
+                    type: :string, format: :password, description: "The current password, when has_password is true"
+                  },
+                  google_credential: {
+                    type: :string,
+                    description: "A Google ID token for the account's Google login, when has_password is false"
+                  }
+                }
+              }
+            }
+          },
           SessionCreate: {
             type: :object,
             required: %w[session],

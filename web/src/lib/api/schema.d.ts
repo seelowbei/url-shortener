@@ -55,7 +55,11 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete the account
+         * @description Permanently deletes the user and their sessions, soft-deletes and detaches their links (their codes stay taken and answer 404), and clears the session cookie. Confirm with the current password, or with google_credential for an account without a password. The demo account can't be deleted. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -187,6 +191,17 @@ export interface components {
                  * @description At most 72 bytes
                  */
                 password: string;
+            };
+        };
+        AccountDelete: {
+            account: {
+                /**
+                 * Format: password
+                 * @description The current password, when has_password is true
+                 */
+                password?: string;
+                /** @description A Google ID token for the account's Google login, when has_password is false */
+                google_credential?: string;
             };
         };
         SessionCreate: {
@@ -403,6 +418,85 @@ export interface operations {
             };
             /** @description missing, invalid or expired session (unauthenticated) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description account deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description missing or invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description missing, invalid or expired session (unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed (invalid_origin), or the demo account (demo_account) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description wrong password or Google account (confirmation_failed) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Google's signing keys couldn't be fetched (google_unavailable) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
