@@ -15,6 +15,7 @@ import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
 import {
+  useChangePassword,
   useDeleteAccount,
   useGoogleLogin,
   useLogin,
@@ -285,6 +286,36 @@ describe("useDeleteAccount", () => {
     await expect(
       result.current.mutateAsync({ password: "wrong" }),
     ).rejects.toMatchObject({ status: 422, code: "confirmation_failed" });
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+});
+
+describe("useChangePassword", () => {
+  it("sends both passwords and keeps me", async () => {
+    let body: unknown;
+    server.use(
+      http.patch(apiPath("/api/me/password"), async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    const { result } = renderWithClient(() => useChangePassword(), client);
+
+    await act(() =>
+      result.current.mutateAsync({
+        current_password: testPassword,
+        password: "brand new password",
+      }),
+    );
+
+    expect(body).toEqual({
+      password_change: {
+        current_password: testPassword,
+        password: "brand new password",
+      },
+    });
     expect(client.getQueryData(meQueryKey)).toEqual(testUser);
   });
 });
