@@ -50,6 +50,7 @@ module Api
     config.x.session_cookie = "session_id"
     config.x.app_origin = ENV.fetch("APP_ORIGIN", "http://localhost:3001")
     config.x.mail_from = ENV.fetch("MAIL_FROM", "no-reply@localhost")
+    config.x.google_client_id = ENV["GOOGLE_CLIENT_ID"].presence
 
     config.action_mailer.deliver_later_queue_name = "mailers"
   end
