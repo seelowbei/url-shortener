@@ -28,7 +28,7 @@ RSpec.describe "Sessions API", type: :request do
         schema "$ref" => "#/components/schemas/User"
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email" => "user@example.com")
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true)
         end
       end
 
@@ -235,7 +235,8 @@ RSpec.describe "Sessions API", type: :request do
     it "doesn't expose the password or its digest" do
       log_in
 
-      expect(response.body).not_to match(/password|digest|\$2a/)
+      expect(response.parsed_body.keys).to eq(%w[email has_password])
+      expect(response.body).not_to match(/digest|\$2a/)
     end
 
     it "responds identically to an unknown email address and a wrong password" do

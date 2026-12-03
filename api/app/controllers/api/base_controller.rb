@@ -48,6 +48,9 @@ class Api::BaseController < ApplicationController
       when :invalid then render_invalid(result.value)
       when :alias_taken then render_invalid(result.value, code: :alias_taken)
       when :invalid_token then render_error :unprocessable_content, :invalid_token
+      when :confirmation_failed then render_error :unprocessable_content, :confirmation_failed
+      when :demo_account then render_error :forbidden, :demo_account
+      when :unavailable then render_error :service_unavailable, :google_unavailable
       else raise ArgumentError, "unhandled Result error: #{result.error.inspect}"
       end
     end

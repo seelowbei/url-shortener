@@ -21,7 +21,7 @@ RSpec.describe "Me API", type: :request do
         before { sign_in_as(user_session) }
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email" => "user@example.com")
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true)
         end
       end
 
@@ -34,6 +34,264 @@ RSpec.describe "Me API", type: :request do
           )
         end
       end
+    end
+
+    delete "Delete the account" do
+      tags "Auth"
+      operationId "deleteMe"
+      description "Permanently deletes the user and their sessions, soft-deletes and detaches their links (their codes " \
+        "stay taken and answer 404), and clears the session cookie. Confirm with the current password, or with " \
+        "google_credential for an account without a password. The demo account can't be deleted. Rate limited to " \
+        "10 requests an hour per user. Must send an allowed Origin header."
+      consumes "application/json"
+      produces "application/json"
+      security [ session_cookie: [] ]
+      parameter name: :Origin, in: :header, required: false, schema: { type: :string },
+        description: "Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403"
+      parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/AccountDelete" }
+
+      let(:Origin) { "http://localhost:3001" }
+      let(:body) { { account: { password: "correct-horse-battery" } } }
+
+      before { sign_in_as(user_session) }
+
+      response "204", "account deleted" do
+        run_test! "deletes the user and clears the cookie" do
+          expect(User).not_to exist(user.id)
+          expect(session_cookie_line).to match(/\Asession_id=;.*expires=Thu, 01 Jan 1970/i)
+        end
+      end
+
+      response "400", "missing or invalid parameter" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:body) { { account: { password: 123 } } }
+
+        run_test! "names the parameter" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "bad_request", "message" => "Missing or invalid parameter: password", "fields" => nil
+          )
+        end
+      end
+
+      response "401", "missing, invalid or expired session (unauthenticated)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        before { cookies[:session_id] = "junk" }
+
+        run_test! "deletes nothing" do
+          expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
+          expect(User).to exist(user.id)
+        end
+      end
+
+      response "403", "Origin not allowed (invalid_origin), or the demo account (demo_account)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:user) { create(:user, email: User::DEMO_EMAIL) }
+
+        run_test! "returns demo_account" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "demo_account", "message" => "The demo account can't be changed or deleted", "fields" => nil
+          )
+          expect(User).to exist(user.id)
+        end
+      end
+
+      response "422", "wrong password or Google account (confirmation_failed)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:body) { { account: { password: "wrong-password-123" } } }
+
+        run_test! "deletes nothing" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "confirmation_failed", "message" => "Wrong password or Google account", "fields" => nil
+          )
+          expect(User).to exist(user.id)
+          expect(session_cookie_line).to be_nil
+        end
+      end
+
+      response "429", "rate limited" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        before { allow(Rails.cache).to receive(:increment).and_return(11) }
+
+        run_test! "returns rate_limited" do
+          expect(response.parsed_body.dig("error", "code")).to eq("rate_limited")
+          expect(User).to exist(user.id)
+        end
+      end
+
+      response "503", "Google's signing keys couldn't be fetched (google_unavailable)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:user) { create(:user, email: "user@example.com", google_uid: "google-sub", password: nil) }
+        let(:body) { { account: { google_credential: "id-token" } } }
+
+        before { allow(Google::IdTokenVerifier).to receive(:call).and_return(Result.failure(:unavailable)) }
+
+        run_test! "returns google_unavailable" do
+          expect(response.parsed_body.dig("error", "code")).to eq("google_unavailable")
+          expect(User).to exist(user.id)
+        end
+      end
+    end
+  end
+
+  describe "DELETE /api/me" do
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+
+    def delete_account(body: { account: { password: "correct-horse-battery" } }, origin: headers["Origin"])
+      delete "/api/me", params: body, headers: { "Origin" => origin }, as: :json
+    end
+
+    before { sign_in_as(user_session) }
+
+    it "deletes the user, their sessions and their links' destinations, and keeps the codes taken" do
+      other_session = create(:session, user:)
+      link = create(:link, user:, code: "shared-alias")
+
+      delete_account
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.body).to be_empty
+      expect(User).not_to exist(user.id)
+      expect(Session).not_to exist(other_session.id)
+      expect(link.reload).to have_attributes(user_id: nil, destination_url: "", deleted_at: be_present)
+
+      get "/shared-alias"
+      expect(response).to have_http_status(:not_found)
+
+      post "/api/links", params: { link: { url: "https://example.com/new", alias: "shared-alias" } }, headers:, as: :json
+      expect(response.parsed_body.dig("error", "code")).to eq("alias_taken")
+    end
+
+    it "logs the user out, and logging in again fails" do
+      delete_account
+
+      get "/api/me"
+      expect(response).to have_http_status(:unauthorized)
+
+      post "/api/session", params: { session: { email: "user@example.com", password: "correct-horse-battery" } },
+        headers:, as: :json
+      expect(response.parsed_body.dig("error", "code")).to eq("invalid_credentials")
+    end
+
+    it "forbids storing the response" do
+      delete_account
+
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "clears the production cookie with Secure" do
+      allow(Rails.configuration.x).to receive(:session_cookie).and_return("__Host-session_id")
+      https!
+
+      delete "/api/me", params: { account: { password: "correct-horse-battery" } },
+        headers: headers.merge("Cookie" => "__Host-session_id=#{user_session.token}"), as: :json
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.headers["Set-Cookie"]).to match(/\A__Host-session_id=;.*path=\/.*secure/i)
+    end
+
+    it "rejects a disallowed origin and deletes nothing" do
+      delete_account(origin: "https://evil.example")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body.dig("error", "code")).to eq("invalid_origin")
+      expect(User).to exist(user.id)
+    end
+
+    context "with a Google account without a password" do
+      let(:user) { create(:user, email: "user@example.com", google_uid: "google-sub", password: nil) }
+      let(:uid) { "google-sub" }
+
+      before do
+        identity = Google::IdTokenVerifier::Identity.new(uid:, email: "user@example.com")
+        allow(Google::IdTokenVerifier).to receive(:call).and_return(Result.success(identity))
+      end
+
+      it "deletes the account with a token for the same Google account" do
+        delete_account(body: { account: { google_credential: "id-token" } })
+
+        expect(response).to have_http_status(:no_content)
+        expect(User).not_to exist(user.id)
+        expect(Google::IdTokenVerifier).to have_received(:call).with("id-token")
+      end
+
+      context "when the token is for another Google account" do
+        let(:uid) { "other-sub" }
+
+        it "responds with 422 and deletes nothing" do
+          delete_account(body: { account: { google_credential: "id-token" } })
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body.dig("error", "code")).to eq("confirmation_failed")
+          expect(User).to exist(user.id)
+        end
+      end
+    end
+
+    [
+      [ "a number", { password: 123 }, "password" ], [ "a null byte", { password: "a\0b" }, "password" ],
+      [ "an array", [ "a" ], "account" ], [ "empty", {}, "account" ], [ "missing", nil, "account" ],
+      [ "only an unknown key", { email: "user@example.com" }, "account" ]
+    ].each do |description, account, param|
+      it "responds with 400 when account is #{description}" do
+        delete_account(body: { account: }.compact)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body.dig("error", "message")).to eq("Missing or invalid parameter: #{param}")
+        expect(User).to exist(user.id)
+      end
+    end
+
+    describe "rate limit" do
+      let(:store) { ActiveSupport::Cache::MemoryStore.new }
+      let(:rate_limit_keys) { [] }
+      let(:wrong_password) { { account: { password: "wrong-password-123" } } }
+
+      before do
+        allow(Rails.cache).to receive(:increment) do |cache_key, *args, **options|
+          rate_limit_keys << cache_key
+          store.increment(cache_key, *args, **options)
+        end
+        10.times { delete_account(body: wrong_password) }
+      end
+
+      it "allows 10 requests an hour" do
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.hour).exactly(10).times
+      end
+
+      it "rejects the 11th request, even with the right password" do
+        delete_account
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(User).to exist(user.id)
+      end
+
+      it "counts other users separately" do
+        sign_in_as(create(:session))
+        delete_account(body: wrong_password)
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "keys the counter by an HMAC of the user, not the IP" do
+        expect(rate_limit_keys.uniq).to contain_exactly(match(%r{\Arate-limit:api/me:\h{64}\z}))
+      end
+    end
+  end
+
+  describe "GET /api/me" do
+    it "returns has_password false for a Google account without a password" do
+      sign_in_as(create(:session, user: create(:user, email: "google@example.com", google_uid: "google-sub", password: nil)))
+
+      get "/api/me"
+
+      expect(response.parsed_body).to eq("email" => "google@example.com", "has_password" => false)
     end
   end
 
@@ -187,7 +445,7 @@ RSpec.describe "Me API", type: :request do
     it "logs in at sign-up" do
       get "/api/me"
 
-      expect(response.parsed_body).to eq("email" => "new@example.com")
+      expect(response.parsed_body).to eq("email" => "new@example.com", "has_password" => true)
     end
 
     it "responds with 401 after logging out, also to the old cookie" do

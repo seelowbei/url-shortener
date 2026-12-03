@@ -68,9 +68,13 @@ RSpec.configure do |config|
           },
           User: {
             type: :object,
-            required: %w[email],
+            required: %w[email has_password],
             properties: {
-              email: { type: :string, format: :email, example: "user@example.com" }
+              email: { type: :string, format: :email, example: "user@example.com" },
+              has_password: {
+                type: :boolean,
+                description: "False for an account that only signs in with Google; it confirms with Google instead"
+              }
             }
           },
           UserCreate: {
@@ -83,6 +87,24 @@ RSpec.configure do |config|
                 properties: {
                   email: { type: :string, format: :email, maxLength: 254, example: "user@example.com" },
                   password: { type: :string, format: :password, minLength: 12, description: "At most 72 bytes" }
+                }
+              }
+            }
+          },
+          AccountDelete: {
+            type: :object,
+            required: %w[account],
+            properties: {
+              account: {
+                type: :object,
+                properties: {
+                  password: {
+                    type: :string, format: :password, description: "The current password, when has_password is true"
+                  },
+                  google_credential: {
+                    type: :string,
+                    description: "A Google ID token for the account's Google login, when has_password is false"
+                  }
                 }
               }
             }
@@ -103,9 +125,10 @@ RSpec.configure do |config|
           },
           GoogleSession: {
             type: :object,
-            required: %w[email password_removed],
+            required: %w[email has_password password_removed],
             properties: {
               email: { type: :string, format: :email, example: "user@example.com" },
+              has_password: { type: :boolean },
               password_removed: {
                 type: :boolean,
                 description: "True only when this login linked Google to an account and removed its password"

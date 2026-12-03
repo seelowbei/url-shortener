@@ -6,7 +6,7 @@ Rails.application.routes.draw do
     get "health", to: "/health#show"
     resource :session, only: %i[create destroy]
     resource :registration, path: "registrations", only: :create
-    get "me", to: "me#show"
+    resource :me, controller: "me", only: %i[show destroy]
     resource :password_reset, only: %i[create update]
     post "auth/google", to: "google_sessions#create"
     resources :links, param: :code, only: :create
