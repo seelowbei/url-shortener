@@ -70,3 +70,15 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
 **CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403.
+
+## Mobile clients (not built)
+
+Only the web app is built. When a native mobile app is needed, add bearer tokens alongside the cookie as their own build step. Sessions stay as they are: the same `sessions` row, random token, SHA-256 digest, 30-day expiry and instant revocation.
+
+- **Why the cookie isn't enough:** native HTTP clients handle cookies awkwardly, and the norm is a token in `Authorization: Bearer <token>`, kept in the iOS Keychain or Android Keystore. Native apps also send no `Origin`, so today every state-changing request from one, login included, gets 403. The app would call `https://go.cellow.space/api/*` directly, not through the Next.js rewrite.
+- **Login:** a mobile login (for example `POST /api/tokens`, or `POST /api/session` with a client flag) returns `{ "token": "...", "expires_at": "...", "user": { ... } }` and sets no cookie. Sign-up gets the same variant. Same credential rules, error codes and rate limits as the web endpoints.
+- **Requests:** the `Authentication` concern also reads `Authorization: Bearer <token>` and looks it up with `Session.find_active_by_token`. A request may carry the cookie or the header, not both (400).
+- **CSRF:** requests authenticated by the bearer header skip the Origin check, because browsers never send that header on their own. Cookie requests keep the check. The mobile login and sign-up must not set a cookie, or they would reopen login CSRF.
+- **Logout:** `DELETE /api/session` with the header deletes the row. The app then deletes its stored token.
+- **Rate limits:** unchanged, keyed by IP and by account. Without the Next.js proxy the client IP is the connecting address.
+- **Spec work when it's built:** OpenAPI security scheme for the bearer token, request specs for the header path (including that it skips the Origin check and that cookie requests don't), and updates to this section, [backend](backend.md) and [product](product.md).

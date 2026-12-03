@@ -23,7 +23,7 @@ Portfolio project: a Bitly-style URL shortener.
 
 - Show a clean, well-tested full-stack app that a reviewer can explore in under 2 minutes.
 - Keep the redirect path fast: it never waits on a third-party call.
-- Out of scope: teams, custom domains, billing, bulk import, link-in-bio, geo/device targeting.
+- Out of scope: teams, custom domains, billing, bulk import, link-in-bio, geo/device targeting, and native mobile apps for now (how to add them is in [api](docs/spec/api.md#mobile-clients-not-built)).
 
 ## Architecture
 
