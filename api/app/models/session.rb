@@ -13,6 +13,7 @@ class Session < ApplicationRecord
   validates :token_digest, presence: true
 
   scope :active, -> { where("sessions.created_at > ?", LIFETIME.ago) }
+  scope :expired, -> { where(created_at: ..LIFETIME.ago) }
 
   def self.find_active_by_token(token)
     return unless token.is_a?(String) && !token.empty?
