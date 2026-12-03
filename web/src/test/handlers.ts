@@ -8,6 +8,7 @@ type User = Schemas["User"];
 
 export const testUser: User = { email: "user@example.com" };
 export const testPassword = "correct horse battery staple";
+export const testResetToken = "reset-token--signed";
 
 export function apiPath<P extends keyof paths>(path: P): P {
   return path;
@@ -59,5 +60,27 @@ export const handlers = [
   http.delete(
     apiPath("/api/session"),
     () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.post(
+    apiPath("/api/password_reset"),
+    () =>
+      new HttpResponse(null, {
+        status: 202,
+        headers: { "Content-Type": "text/html", "Content-Length": "0" },
+      }),
+  ),
+  http.patch<PathParams, Schemas["PasswordResetUpdate"], null | ErrorBody>(
+    apiPath("/api/password_reset"),
+    async ({ request }) => {
+      const { password_reset } = await request.json();
+      if (password_reset.token !== testResetToken) {
+        return errorResponse(
+          422,
+          "invalid_token",
+          "This link is invalid or has expired",
+        );
+      }
+      return new HttpResponse(null, { status: 204 });
+    },
   ),
 ];

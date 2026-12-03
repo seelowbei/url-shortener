@@ -14,6 +14,9 @@ type Schemas = components["schemas"];
 export type User = Schemas["User"];
 export type Credentials = Schemas["SessionCreate"]["session"];
 export type SignupInput = Schemas["UserCreate"]["user"];
+export type PasswordResetRequest =
+  Schemas["PasswordResetCreate"]["password_reset"];
+export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
 
 export function useMe() {
   return useQuery({
@@ -57,5 +60,21 @@ export function useLogout() {
     onError: (error) => {
       if (isUnauthenticated(error)) clearSession(queryClient);
     },
+  });
+}
+
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (password_reset: PasswordResetRequest) =>
+      unwrap(api.POST("/api/password_reset", { body: { password_reset } })),
+  });
+}
+
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (password_reset: PasswordReset) =>
+      unwrap(api.PATCH("/api/password_reset", { body: { password_reset } })),
+    onSuccess: () => clearSession(queryClient),
   });
 }
