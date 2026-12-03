@@ -77,6 +77,20 @@ RSpec.describe "Sentry configuration" do
     expect(last_sentry_event.to_h[:user]).to be_blank
   end
 
+  it "drops the message of SMTP errors" do
+    Sentry.capture_exception(Net::SMTPFatalError.new("550 5.1.1 <someone@example.com>: recipient rejected"))
+
+    exception = last_sentry_event.to_h[:exception][:values].last
+    expect(exception[:type]).to eq("Net::SMTPFatalError")
+    expect(exception[:value]).to eq("[Filtered]")
+  end
+
+  it "keeps the message of other errors" do
+    Sentry.capture_exception(RuntimeError.new("boom"))
+
+    expect(last_sentry_event.to_h[:exception][:values].last[:value]).to include("boom")
+  end
+
   describe "jobs" do
     let(:job_class) do
       Class.new(ApplicationJob) do
