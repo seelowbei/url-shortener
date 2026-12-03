@@ -376,8 +376,12 @@ RSpec.describe "Links API", type: :request do
           expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.minute).exactly(60).times
         end
 
-        it "counts by user ID under its own name" do
-          expect(rate_limit_keys.uniq).to eq([ "rate-limit:api/links:user:#{user_session.user_id}" ])
+        it "counts by a digest of the user ID under its own name" do
+          expect(rate_limit_keys.uniq).to contain_exactly(%r{\Arate-limit:api/links:user:\h{64}\z})
+        end
+
+        it "doesn't use an unkeyed hash of the user ID" do
+          expect(rate_limit_keys.first).not_to include(Digest::SHA256.hexdigest(user_session.user_id.to_s))
         end
 
         it "counts the user's requests from any IP" do
