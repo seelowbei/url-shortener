@@ -1,5 +1,5 @@
 RSpec.shared_examples "a credentials endpoint" do |path, key|
-  let(:valid_body) { { key => { email_address: "user@example.com", password: "correct-horse-battery" } } }
+  let(:valid_body) { { key => { email: "user@example.com", password: "correct-horse-battery" } } }
   let(:json_headers) { { "Origin" => "http://localhost:3001", "Content-Type" => "application/json" } }
 
   def error
@@ -11,7 +11,7 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
       "a number" => 123_456_789_012, "a boolean" => true, "an array" => [ "a" ], "an object" => { a: 1 },
       "a null byte" => "correct-horse\0battery"
     }.each do |description, value|
-      %i[email_address password].each do |field|
+      %i[email password].each do |field|
         it "responds with 400 when #{field} is #{description}" do
           post path, params: { key => valid_body[key].merge(field => value) }, headers: json_headers, as: :json
 
@@ -34,8 +34,8 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
 
     {
       "malformed JSON" => "{",
-      "invalid UTF-8" => "{\"#{key}\":{\"email_address\":\"a\xFF@example.com\",\"password\":\"aaaaaaaaaaaa\"}}".b,
-      "a lone surrogate" => "{\"#{key}\":{\"email_address\":\"a\\ud800@example.com\",\"password\":\"aaaaaaaaaaaa\"}}"
+      "invalid UTF-8" => "{\"#{key}\":{\"email\":\"a\xFF@example.com\",\"password\":\"aaaaaaaaaaaa\"}}".b,
+      "a lone surrogate" => "{\"#{key}\":{\"email\":\"a\\ud800@example.com\",\"password\":\"aaaaaaaaaaaa\"}}"
     }.each do |description, body|
       it "responds with 400 to #{description}" do
         post path, params: body, headers: json_headers
@@ -46,7 +46,7 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
     end
 
     it "responds with 400 to a form body with invalid UTF-8" do
-      post path, params: "#{key}[email_address]=%FF",
+      post path, params: "#{key}[email]=%FF",
         headers: json_headers.merge("Content-Type" => "application/x-www-form-urlencoded")
 
       expect(response).to have_http_status(:bad_request)

@@ -1,5 +1,5 @@
 module CredentialParams
-  CREDENTIALS = %i[email_address password].freeze
+  CREDENTIALS = %i[email password].freeze
 
   private
     def credential_params(key)

@@ -6,7 +6,7 @@
 
 ```
 users
-  id, email_address (unique, citext), password_digest, timestamps
+  id, email (unique, citext), password_digest, timestamps
 
 sessions                      # Rails 8 auth generator
   id, user_id, user_agent, timestamps
@@ -55,13 +55,13 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 
 | Request | Body | Success | Errors |
 |---|---|---|---|
-| `POST /api/registrations` | `{ "user": { "email_address", "password" } }` | 201, user, sets the cookie | 400, 403, 422, 429 |
-| `POST /api/session` | `{ "session": { "email_address", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
+| `POST /api/registrations` | `{ "user": { "email", "password" } }` | 201, user, sets the cookie | 400, 403, 422, 429 |
+| `POST /api/session` | `{ "session": { "email", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
 | `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
 | `GET /api/me` | – | 200, user | 401 `unauthenticated` |
 
-- The user body is `{ "email_address": "user@example.com" }`.
-- A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email_address`.
+- The user body is `{ "email": "user@example.com" }`.
+- A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
 - Login always starts a new session, whatever cookie the request carries, and never ends another one.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 

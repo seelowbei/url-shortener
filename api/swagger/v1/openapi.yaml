@@ -295,9 +295,9 @@ components:
     User:
       type: object
       required:
-      - email_address
+      - email
       properties:
-        email_address:
+        email:
           type: string
           format: email
           example: user@example.com
@@ -309,10 +309,10 @@ components:
         user:
           type: object
           required:
-          - email_address
+          - email
           - password
           properties:
-            email_address:
+            email:
               type: string
               format: email
               maxLength: 254
@@ -330,10 +330,10 @@ components:
         session:
           type: object
           required:
-          - email_address
+          - email
           - password
           properties:
-            email_address:
+            email:
               type: string
               example: user@example.com
             password:

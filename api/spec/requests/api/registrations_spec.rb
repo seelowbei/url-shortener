@@ -19,20 +19,20 @@ RSpec.describe "Registrations API", type: :request do
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/UserCreate" }
 
       let(:Origin) { "http://localhost:3001" }
-      let(:body) { { user: { email_address: " User@Example.com ", password: "correct-horse-battery" } } }
+      let(:body) { { user: { email: " User@Example.com ", password: "correct-horse-battery" } } }
 
       response "201", "signed up and logged in" do
         schema "$ref" => "#/components/schemas/User"
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email_address" => "user@example.com")
+          expect(response.parsed_body).to eq("email" => "user@example.com")
         end
       end
 
       response "400", "missing or invalid parameter" do
         schema "$ref" => "#/components/schemas/Error"
 
-        let(:body) { { email_address: "user@example.com" } }
+        let(:body) { { email: "user@example.com" } }
 
         run_test! "names the parameter" do
           expect(response.parsed_body["error"]).to eq(
@@ -55,14 +55,14 @@ RSpec.describe "Registrations API", type: :request do
       response "422", "invalid email address or password" do
         schema "$ref" => "#/components/schemas/Error"
 
-        let(:body) { { user: { email_address: "user", password: "short" } } }
+        let(:body) { { user: { email: "user", password: "short" } } }
 
         run_test! "returns the errors by field" do
           expect(response.parsed_body["error"]).to eq(
             "code" => "validation_failed",
             "message" => "Validation failed",
             "fields" => {
-              "email_address" => [ "is invalid" ],
+              "email" => [ "is invalid" ],
               "password" => [ "is too short (minimum is 12 characters)" ]
             }
           )
@@ -86,7 +86,7 @@ RSpec.describe "Registrations API", type: :request do
   describe "POST /api/registrations" do
     subject(:sign_up) { post "/api/registrations", params: { user: }, headers:, as: :json }
 
-    let(:user) { { email_address: "user@example.com", password: "correct-horse-battery" } }
+    let(:user) { { email: "user@example.com", password: "correct-horse-battery" } }
     let(:headers) { { "Origin" => "http://localhost:3001" } }
 
     it "creates the user and a session" do
@@ -121,12 +121,12 @@ RSpec.describe "Registrations API", type: :request do
     end
 
     context "when the email address is taken" do
-      before { create(:user, email_address: "USER@example.com") }
+      before { create(:user, email: "USER@example.com") }
 
       it "responds with 422 and sets no cookie" do
         expect { sign_up }.not_to change(Session, :count)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.parsed_body.dig("error", "fields")).to eq("email_address" => [ "has already been taken" ])
+        expect(response.parsed_body.dig("error", "fields")).to eq("email" => [ "has already been taken" ])
         expect(session_cookie_line).to be_nil
       end
 
@@ -141,7 +141,7 @@ RSpec.describe "Registrations API", type: :request do
           expect(response).to have_http_status(:unprocessable_content)
           expect(response.parsed_body["error"]).to eq(
             "code" => "validation_failed", "message" => "Validation failed",
-            "fields" => { "email_address" => [ "has already been taken" ] }
+            "fields" => { "email" => [ "has already been taken" ] }
           )
         end
       end

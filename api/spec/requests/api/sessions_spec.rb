@@ -19,22 +19,22 @@ RSpec.describe "Sessions API", type: :request do
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/SessionCreate" }
 
       let(:Origin) { "http://localhost:3001" }
-      let(:body) { { session: { email_address: "user@example.com", password: "correct-horse-battery" } } }
+      let(:body) { { session: { email: "user@example.com", password: "correct-horse-battery" } } }
 
-      before { create(:user, email_address: "user@example.com") }
+      before { create(:user, email: "user@example.com") }
 
       response "201", "logged in" do
         schema "$ref" => "#/components/schemas/User"
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email_address" => "user@example.com")
+          expect(response.parsed_body).to eq("email" => "user@example.com")
         end
       end
 
       response "400", "missing or invalid parameter" do
         schema "$ref" => "#/components/schemas/Error"
 
-        let(:body) { { email_address: "user@example.com" } }
+        let(:body) { { email: "user@example.com" } }
 
         run_test! "names the parameter" do
           expect(response.parsed_body["error"]).to eq(
@@ -46,7 +46,7 @@ RSpec.describe "Sessions API", type: :request do
       response "401", "unknown email address or wrong password (invalid_credentials)" do
         schema "$ref" => "#/components/schemas/Error"
 
-        let(:body) { { session: { email_address: "user@example.com", password: "wrong" } } }
+        let(:body) { { session: { email: "user@example.com", password: "wrong" } } }
 
         run_test! "returns invalid_credentials" do
           expect(response.parsed_body["error"]).to eq(
@@ -130,27 +130,27 @@ RSpec.describe "Sessions API", type: :request do
   end
 
   describe "credentials" do
-    before { create(:user, email_address: "user@example.com") }
+    before { create(:user, email: "user@example.com") }
 
     it_behaves_like "a credentials endpoint", "/api/session", :session
   end
 
   describe "POST /api/session" do
-    let!(:user) { create(:user, email_address: "user@example.com") }
+    let!(:user) { create(:user, email: "user@example.com") }
     let(:headers) { { "Origin" => "http://localhost:3001" } }
 
-    def log_in(email_address: "user@example.com", password: "correct-horse-battery")
-      post "/api/session", params: { session: { email_address:, password: }.compact }, headers:, as: :json
+    def log_in(email: "user@example.com", password: "correct-horse-battery")
+      post "/api/session", params: { session: { email:, password: }.compact }, headers:, as: :json
     end
 
     it "ignores the case of the email address and surrounding spaces" do
-      log_in(email_address: " USER@example.com ")
+      log_in(email: " USER@example.com ")
 
       expect(response).to have_http_status(:created)
     end
 
     it "stores the user agent" do
-      post "/api/session", params: { session: { email_address: "user@example.com", password: "correct-horse-battery" } },
+      post "/api/session", params: { session: { email: "user@example.com", password: "correct-horse-battery" } },
         headers: headers.merge("User-Agent" => "Test/1.0"), as: :json
 
       expect(Session.sole).to have_attributes(user:, user_agent: "Test/1.0")
@@ -166,7 +166,7 @@ RSpec.describe "Sessions API", type: :request do
       log_in(password: "wrong")
       wrong_password = [ response.status, response.body, session_cookie_line ]
 
-      log_in(email_address: "unknown@example.com")
+      log_in(email: "unknown@example.com")
 
       expect([ response.status, response.body, session_cookie_line ]).to eq(wrong_password)
       expect(wrong_password).to match([ 401, include("invalid_credentials"), nil ])
@@ -174,7 +174,7 @@ RSpec.describe "Sessions API", type: :request do
 
     {
       "a missing password" => { password: nil }, "an empty password" => { password: "" },
-      "a missing email address" => { email_address: nil }, "an empty email address" => { email_address: "" }
+      "a missing email address" => { email: nil }, "an empty email address" => { email: "" }
     }.each do |description, credentials|
       it "responds with 401 to #{description}" do
         log_in(**credentials)
@@ -185,9 +185,9 @@ RSpec.describe "Sessions API", type: :request do
     end
 
     it "rejects a 72-byte password with extra bytes" do
-      create(:user, email_address: "long@example.com", password: "a" * 72)
+      create(:user, email: "long@example.com", password: "a" * 72)
 
-      log_in(email_address: "long@example.com", password: "a" * 73)
+      log_in(email: "long@example.com", password: "a" * 73)
 
       expect(response).to have_http_status(:unauthorized)
     end

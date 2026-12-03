@@ -5,7 +5,7 @@ RSpec.describe "Me API", type: :request do
   include ActiveSupport::Testing::TimeHelpers
   include SessionCookies
 
-  let(:user) { create(:user, email_address: "user@example.com") }
+  let(:user) { create(:user, email: "user@example.com") }
   let(:user_session) { create(:session, user:) }
 
   path "/api/me" do
@@ -21,7 +21,7 @@ RSpec.describe "Me API", type: :request do
         before { sign_in_as(user_session) }
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email_address" => "user@example.com")
+          expect(response.parsed_body).to eq("email" => "user@example.com")
         end
       end
 
@@ -126,14 +126,14 @@ RSpec.describe "Me API", type: :request do
 
   describe "sign up, log out, log in" do
     let(:headers) { { "Origin" => "http://localhost:3001" } }
-    let(:credentials) { { email_address: "new@example.com", password: "correct-horse-battery" } }
+    let(:credentials) { { email: "new@example.com", password: "correct-horse-battery" } }
 
     before { post "/api/registrations", params: { user: credentials }, headers:, as: :json }
 
     it "logs in at sign-up" do
       get "/api/me"
 
-      expect(response.parsed_body).to eq("email_address" => "new@example.com")
+      expect(response.parsed_body).to eq("email" => "new@example.com")
     end
 
     it "responds with 401 after logging out, also to the old cookie" do

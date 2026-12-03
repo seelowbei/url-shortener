@@ -68,9 +68,9 @@ RSpec.configure do |config|
           },
           User: {
             type: :object,
-            required: %w[email_address],
+            required: %w[email],
             properties: {
-              email_address: { type: :string, format: :email, example: "user@example.com" }
+              email: { type: :string, format: :email, example: "user@example.com" }
             }
           },
           UserCreate: {
@@ -79,9 +79,9 @@ RSpec.configure do |config|
             properties: {
               user: {
                 type: :object,
-                required: %w[email_address password],
+                required: %w[email password],
                 properties: {
-                  email_address: { type: :string, format: :email, maxLength: 254, example: "user@example.com" },
+                  email: { type: :string, format: :email, maxLength: 254, example: "user@example.com" },
                   password: { type: :string, format: :password, minLength: 12, description: "At most 72 bytes" }
                 }
               }
@@ -93,9 +93,9 @@ RSpec.configure do |config|
             properties: {
               session: {
                 type: :object,
-                required: %w[email_address password],
+                required: %w[email password],
                 properties: {
-                  email_address: { type: :string, example: "user@example.com" },
+                  email: { type: :string, example: "user@example.com" },
                   password: { type: :string, format: :password }
                 }
               }

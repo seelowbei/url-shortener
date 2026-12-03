@@ -5,61 +5,61 @@ RSpec.describe User do
 
   it { is_expected.to be_valid }
 
-  describe "#email_address" do
+  describe "#email" do
     it "strips surrounding whitespace and downcases" do
-      user.email_address = " User@Example.COM "
+      user.email = " User@Example.COM "
 
-      expect(user.email_address).to eq("user@example.com")
+      expect(user.email).to eq("user@example.com")
     end
 
-    [ nil, "", "  " ].each do |email_address|
-      it "requires a value instead of #{email_address.inspect}" do
-        user.email_address = email_address
+    [ nil, "", "  " ].each do |email|
+      it "requires a value instead of #{email.inspect}" do
+        user.email = email
 
         expect(user).to be_invalid
-        expect(user.errors.details[:email_address]).to eq([ { error: :blank } ])
+        expect(user.errors.details[:email]).to eq([ { error: :blank } ])
       end
     end
 
-    [ "user", "user@", "@example.com", "us er@example.com", "user@example.com\nx", "us\0er@example.com" ].each do |email_address|
-      it "rejects #{email_address.inspect}" do
-        user.email_address = email_address
+    [ "user", "user@", "@example.com", "us er@example.com", "user@example.com\nx", "us\0er@example.com" ].each do |email|
+      it "rejects #{email.inspect}" do
+        user.email = email
 
         expect(user).to be_invalid
-        expect(user.errors).to be_of_kind(:email_address, :invalid)
+        expect(user.errors).to be_of_kind(:email, :invalid)
       end
     end
 
     it "accepts 254 characters" do
-      user.email_address = "#{"a" * 242}@example.com"
+      user.email = "#{"a" * 242}@example.com"
 
       expect(user).to be_valid
     end
 
     it "rejects 255 characters" do
-      user.email_address = "#{"a" * 243}@example.com"
+      user.email = "#{"a" * 243}@example.com"
 
       expect(user).to be_invalid
-      expect(user.errors).to be_of_kind(:email_address, :too_long)
+      expect(user.errors).to be_of_kind(:email, :too_long)
     end
 
     context "when another user has the same address" do
-      before { create(:user, email_address: "user@example.com") }
+      before { create(:user, email: "user@example.com") }
 
       it "rejects it in a different case" do
-        user.email_address = "USER@example.com"
+        user.email = "USER@example.com"
 
         expect(user).to be_invalid
-        expect(user.errors).to be_of_kind(:email_address, :taken)
+        expect(user.errors).to be_of_kind(:email, :taken)
       end
 
       it "violates the unique index in a different case" do
-        attributes = { email_address: "other@example.com", password_digest: "digest" }
+        attributes = { email: "other@example.com", password_digest: "digest" }
         other = described_class.insert!(attributes, returning: :id).first["id"]
 
         expect do
           described_class.connection.execute(
-            "UPDATE users SET email_address = 'USER@EXAMPLE.COM' WHERE id = #{Integer(other)}"
+            "UPDATE users SET email = 'USER@EXAMPLE.COM' WHERE id = #{Integer(other)}"
           )
         end.to raise_error(ActiveRecord::RecordNotUnique)
       end
@@ -118,7 +118,7 @@ RSpec.describe User do
     it "isn't needed to update a saved user" do
       user.save!
 
-      expect(described_class.find(user.id).update(email_address: "new@example.com")).to be(true)
+      expect(described_class.find(user.id).update(email: "new@example.com")).to be(true)
     end
 
     it "has no reset token" do
