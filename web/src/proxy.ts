@@ -1,8 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-export const config = { matcher: "/:prefix([aA][pP][iI])/:path*" };
+import { isAppPath, loginPath } from "@/lib/auth-redirect";
 
-export function proxy(request: NextRequest) {
+const SESSION_COOKIE = "session_id";
+
+export const config = {
+  matcher: [
+    "/:prefix([aA][pP][iI])/:path*",
+    "/dashboard/:path*",
+    "/links/:path+",
+  ],
+};
+
+function requireSessionCookie(request: NextRequest) {
+  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.redirect(
+    new URL(loginPath(`${pathname}${search}`), request.url),
+  );
+}
+
+function forwardClientIp(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete("x-client-ip");
   headers.delete("x-proxy-token");
@@ -16,4 +34,11 @@ export function proxy(request: NextRequest) {
   }
 
   return NextResponse.next({ request: { headers } });
+}
+
+export function proxy(request: NextRequest) {
+  if (isAppPath(request.nextUrl.pathname)) {
+    return requireSessionCookie(request);
+  }
+  return forwardClientIp(request);
 }

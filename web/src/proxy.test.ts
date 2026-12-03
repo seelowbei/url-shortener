@@ -111,10 +111,65 @@ describe("matcher", () => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });
 
-  it.each(["/", "/apix", "/apix/links", "/x/api", "/links/api/x"])(
+  it.each(["/", "/apix", "/apix/links", "/x/api"])(
     "doesn't cover %s",
     (url) => {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
     },
   );
+});
+
+describe("session check on (app) routes", () => {
+  function run(url: string, cookie?: string) {
+    const request = new NextRequest(`https://console.example.com${url}`, {
+      headers: cookie ? { cookie } : {},
+    });
+    return proxy(request);
+  }
+
+  it.each(["/dashboard", "/dashboard/settings", "/links/abc", "/links/api/x"])(
+    "covers %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+    },
+  );
+
+  it.each(["/login", "/signup", "/links", "/dashboards", "/stats/abc"])(
+    "doesn't cover %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    },
+  );
+
+  it.each([
+    ["/dashboard", "/login?next=%2Fdashboard"],
+    ["/dashboard?page=2", "/login?next=%2Fdashboard%3Fpage%3D2"],
+    ["/links/abc?range=30d", "/login?next=%2Flinks%2Fabc%3Frange%3D30d"],
+  ])("redirects %s without a session cookie to %s", (url, location) => {
+    const response = run(url, "other=1");
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      `https://console.example.com${location}`,
+    );
+  });
+
+  it("lets the request through with a session cookie", () => {
+    const response = run("/dashboard", "session_id=signed-value");
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("doesn't forward the visitor's IP on page requests", () => {
+    vi.stubEnv("API_PROXY_TOKEN", "test-proxy-token");
+    const request = new NextRequest("https://console.example.com/dashboard", {
+      headers: { cookie: "session_id=x", "x-forwarded-for": "203.0.113.7" },
+    });
+
+    const response = proxy(request);
+
+    expect(response.headers.get("x-middleware-override-headers")).toBeNull();
+    vi.unstubAllEnvs();
+  });
 });
