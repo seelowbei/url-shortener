@@ -1,9 +1,10 @@
 class Api::LinksController < Api::BaseController
-  allow_unauthenticated_access only: :create
-  rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest
+  allow_optional_authentication only: :create
+  rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest, unless: :authenticated?
+  rate_limit to: 60, within: 1.minute, only: :create, by: -> { rate_limit_digest(Current.user.id.to_s) }, name: "user", if: :authenticated?
 
   def create
-    result = Links::Create.call(url: link_params[:url], custom_alias: link_params[:alias])
+    result = Links::Create.call(url: link_params[:url], user: Current.user, custom_alias: link_params[:alias])
 
     if result.success?
       render json: LinkResource.new(result.value).serialize, status: :created
