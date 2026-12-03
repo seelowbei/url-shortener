@@ -73,7 +73,7 @@ What the app does and how each feature is accepted.
 - A "your password was changed" email goes to the account's address, with a pointer to [password reset](#password-reset) if it wasn't them.
 - A Google-only account has no current password, so the form is replaced by a link to the forgot-password flow, which sets a first password after proving the inbox.
 - The demo user can't change the password (403 `demo_account`), since everyone shares it.
-- Rate limit: 10 attempts an hour per user, shared with account deletion, so neither endpoint can be used to guess the password.
+- Rate limit: 10 attempts an hour per user, so the endpoint can't be used to guess the password. Account deletion has its own counter of the same size, so a stolen session gets at most 20 guesses an hour across both.
 
 **Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing; the demo user gets 403.
 
@@ -85,7 +85,7 @@ What the app does and how each feature is accepted.
   - every session of the user is deleted, then the user row (email, password digest, Google ID).
 - Data kept elsewhere: PostHog click events stay (they carry link IDs and daily visitor hashes, nothing tied to the user), nightly database backups age out after 14 days, and Mailjet keeps its own sent-mail logs. No goodbye email is sent, since the address is gone.
 - The seeded demo user can't be deleted (403 `demo_account`), since everyone shares it.
-- Rate limit: 10 attempts an hour per user, shared with [change password](#change-password).
+- Rate limit: 10 attempts an hour per user, counted separately from [change password](#change-password).
 
 **Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing; the demo user gets 403.
 

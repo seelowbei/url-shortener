@@ -105,7 +105,7 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
 4. **Auth:**
    1. **Email and password:** the generator, sign-up, login, logout, `me`, the first-party cookie through the Next.js `/api` rewrite, and the login and sign-up pages.
       Done when: on staging, signing up, logging out and logging back in work, and `(app)` routes send a logged-out visitor to `/login`.
-   2. **Mail and the welcome email:** a Mailjet account with tracking off and a staging sub-account key pair, the sender domain verified through the prod stack's mail DNS records (you run `pulumi up`), `MAILJET_*` secrets in both GitHub environments, Action Mailer over SMTP with `deliver_later`, `letter_opener_web` in dev, and the welcome email on sign-up.
+   2. **Mail and the welcome email:** a Mailjet account with tracking off and a staging sub-account key pair, `cellow.space` verified as a sender domain (its SPF, DKIM and DMARC records are kept by hand in Cloudflare), `MAILJET_*` secrets in both GitHub environments, Action Mailer over SMTP with `deliver_later`, `letter_opener_web` in dev, and the welcome email on sign-up.
       Done when: signing up on staging delivers the welcome email to a real inbox, and its headers show SPF, DKIM and DMARC passing.
    3. **Password reset:** `POST` / `PATCH /api/password_reset`, the reset email, and the forgot-password and reset-password pages, with the "Forgot password?" link on login.
       Done when: on staging, the emailed link sets a new password, after which the old password, the used link and the earlier sessions are all rejected.

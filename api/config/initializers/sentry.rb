@@ -8,6 +8,8 @@
 # No personal data leaves the app (AGENTS.md hard constraints): no IP, user, cookies, bodies,
 # query strings or job arguments (ClickJob carries the visitor's IP and user agent), and only
 # an allow-list of harmless request headers.
+require "net/smtp"
+
 Sentry.init do |config|
   config.dsn = ENV["SENTRY_DSN"].presence
   # One image runs in staging and production: the release is the product version from
@@ -38,8 +40,12 @@ Sentry.init do |config|
   )
 
   git_sha = Rails.configuration.x.git_sha
-  config.before_send = lambda do |event, _hint|
+  config.before_send = lambda do |event, hint|
     event.tags = event.tags.merge(git_sha: git_sha)
+    # SMTP replies can quote the recipient's email address.
+    if hint[:exception].is_a?(Net::SMTPError)
+      event.exception&.values&.each { |exception| exception.value = "[Filtered]" }
+    end
     event
   end
 end

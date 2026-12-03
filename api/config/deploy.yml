@@ -55,6 +55,8 @@ env:
   secret:
     - SECRET_KEY_BASE
     - POSTGRES_PASSWORD
+    - MAILJET_API_KEY
+    - MAILJET_SECRET_KEY
     - SENTRY_DSN
     - API_PROXY_TOKEN
 

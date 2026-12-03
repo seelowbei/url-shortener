@@ -47,21 +47,18 @@ Rails.application.configure do
   config.active_job.queue_adapter = :solid_queue
   config.solid_queue.connects_to = { database: { writing: :queue } }
 
-  # Ignore bad email addresses and do not raise email delivery errors.
-  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
-  # config.action_mailer.raise_delivery_errors = false
-
-  # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
-
-  # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
-  # config.action_mailer.smtp_settings = {
-  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
-  #   password: Rails.application.credentials.dig(:smtp, :password),
-  #   address: "smtp.example.com",
-  #   port: 587,
-  #   authentication: :plain
-  # }
+  config.action_mailer.delivery_method = :smtp
+  config.action_mailer.raise_delivery_errors = true
+  config.action_mailer.smtp_settings = {
+    address: "in-v3.mailjet.com",
+    port: 587,
+    user_name: ENV.fetch("MAILJET_API_KEY"),
+    password: ENV.fetch("MAILJET_SECRET_KEY"),
+    authentication: :plain,
+    enable_starttls: true,
+    open_timeout: 5,
+    read_timeout: 10
+  }
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
@@ -80,6 +77,8 @@ Rails.application.configure do
   config.hosts = [ config.x.short_host ]
   config.x.short_url_base = "https://#{config.x.short_host}"
   config.x.allowed_origins = ENV.fetch("ALLOWED_ORIGINS").split(",").map(&:strip).compact_blank
+  config.x.app_origin = ENV.fetch("APP_ORIGIN")
+  config.x.mail_from = ENV.fetch("MAIL_FROM")
 
   # The __Host- prefix makes browsers require Secure, Path=/ and no Domain, so no subdomain can set it.
   config.x.session_cookie = "__Host-session_id"
