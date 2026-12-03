@@ -40,6 +40,7 @@ links
 | POST | `/api/session` | – | Log in |
 | DELETE | `/api/session` | user | Log out |
 | GET | `/api/me` | user | Current user |
+| DELETE | `/api/me` | user | Delete the account |
 | POST | `/api/password_reset` | – | Email a password reset link |
 | PATCH | `/api/password_reset` | – | Set a new password with the emailed token |
 | POST | `/api/auth/google` | – | Log in or sign up with a Google ID token |
@@ -55,7 +56,7 @@ links
 | GET | `/:code+` | – | Redirect to public stats page |
 | GET | `/up` | – | Health check |
 
-Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched).
+Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `confirmation_failed` (422, wrong password or Google account when deleting the account; `fields` is null), `invalid_origin` (403), `demo_account` (403, the demo user can't be deleted), `not_found` (404), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched).
 
 **Auth endpoints:**
 
@@ -65,11 +66,12 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 | `POST /api/session` | `{ "session": { "email", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
 | `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
 | `GET /api/me` | – | 200, user | 401 `unauthenticated` |
+| `DELETE /api/me` | `{ "account": { "password" } }`, or `{ "account": { "google_credential" } }` for an account without a password | 204, no body, deletes the account and clears the cookie | 400, 401 `unauthenticated`, 403 `invalid_origin` or `demo_account`, 422 `confirmation_failed`, 429, 503 `google_unavailable` |
 | `POST /api/password_reset` | `{ "password_reset": { "email" } }` | 202, no body, the same for unknown emails | 400, 403, 429 |
 | `PATCH /api/password_reset` | `{ "password_reset": { "token", "password" } }` | 204, no body, deletes every session of the user | 400, 403, 422 `invalid_token` or `validation_failed` on `password`, 429 |
 | `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user, sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 429, 503 `google_unavailable` |
 
-- The user body is `{ "email": "user@example.com" }`.
+- The user body is `{ "email": "user@example.com", "has_password": true }`. `has_password` tells the Account page which confirmation to ask for.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
 - The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
 - Every response from these endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.

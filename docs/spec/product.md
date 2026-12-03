@@ -27,7 +27,7 @@ What the app does and how each feature is accepted.
 
 ## Auth
 - Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
-- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`.
+- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `DELETE /api/me`.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
@@ -65,6 +65,18 @@ What the app does and how each feature is accepted.
 - Rate limit: 10 requests per 3 minutes per IP, like login.
 
 **Accept:** a new Google user is created and gets one welcome email; a returning one is logged in by `sub`; a matching password account is linked, loses its password and its other sessions; a token with the wrong `aud`, a bad signature, an expired `exp` or `email_verified: false` gets 401 `invalid_google_credential` (request specs with a stubbed verifier, no calls to Google).
+
+### Delete account
+- An Account page (`/account`, from the user menu) shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
+- The user confirms again before anything is deleted: with their current password, or, for a Google-only account (no password), by signing in with Google again (an ID token whose `sub` is the account's `google_uid`). A stolen session cookie alone can't delete an account.
+- What happens, in one transaction:
+  - every link of the user is soft-deleted and detached: `deleted_at` is set, `user_id` and the destination become empty. The codes stay taken, so nobody can take over an alias that's already been shared, and they answer with the 404 page.
+  - every session of the user is deleted, then the user row (email, password digest, Google ID).
+- Data kept elsewhere: PostHog click events stay (they carry link IDs and daily visitor hashes, nothing tied to the user), nightly database backups age out after 14 days, and Mailjet keeps its own sent-mail logs. No goodbye email is sent, since the address is gone.
+- The seeded demo user can't be deleted (403 `demo_account`), since everyone shares it.
+- Rate limit: 10 attempts an hour per user, so the endpoint can't be used to guess the password.
+
+**Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing; the demo user gets 403.
 
 ## Link management (owner only)
 - Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
@@ -123,6 +135,6 @@ PostHog project settings: enable GeoIP and "discard client IP data". Check that 
 
 ## Demo seed
 
-- `bin/rails db:seed` creates the demo user (credentials in `db/seeds.rb`, demo use only) with about 15 links of varied age and popularity, including one custom alias and one disabled link.
+- `bin/rails db:seed` creates the demo user (credentials in `db/seeds.rb`, demo use only; its address is `User::DEMO_EMAIL`, which `User#demo?` checks so the account can't be deleted) with about 15 links of varied age and popularity, including one custom alias and one disabled link.
 - `bin/rails demo:backfill_clicks` sends about 5,000 backdated `link_clicked` events over 90 days to PostHog (posthog-ruby supports a `timestamp`), with realistic referrer, country and device distributions, and sets `clicks_count` to match. It runs once against the demo PostHog project.
 - With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the dashboard looks populated without PostHog.
