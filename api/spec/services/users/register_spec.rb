@@ -8,6 +8,20 @@ RSpec.describe Users::Register do
     expect(result.value).to be_persisted.and have_attributes(email: "user@example.com")
   end
 
+  it "enqueues the welcome email" do
+    expect { result }.to have_enqueued_mail(UserMailer, :welcome).with(params: { user: an_instance_of(User) }, args: [])
+  end
+
+  it "enqueues no email when the user is invalid" do
+    expect { described_class.call(email: "user", password: "short") }.not_to have_enqueued_mail
+  end
+
+  it "enqueues no email when a concurrent sign-up takes the address" do
+    allow_any_instance_of(User).to receive(:save).and_raise(ActiveRecord::RecordNotUnique, User::EMAIL_INDEX)
+
+    expect { result }.not_to have_enqueued_mail
+  end
+
   it "re-raises a violation of another unique index" do
     allow_any_instance_of(User).to receive(:save).and_raise(ActiveRecord::RecordNotUnique, "other_index")
 

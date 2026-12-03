@@ -94,6 +94,17 @@ RSpec.describe "Registrations API", type: :request do
       expect(Session.sole.user).to eq(User.sole)
     end
 
+    it "enqueues one welcome email to the new address" do
+      expect { sign_up }.to have_enqueued_mail(UserMailer, :welcome)
+        .with(params: { user: have_attributes(email: "user@example.com") }, args: []).once
+    end
+
+    it "enqueues no welcome email when the sign-up fails" do
+      expect {
+        post "/api/registrations", params: { user: user.except(:password) }, headers:, as: :json
+      }.not_to have_enqueued_mail
+    end
+
     it "doesn't expose the password or its digest" do
       sign_up
 
