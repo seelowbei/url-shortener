@@ -1,4 +1,4 @@
-# Product: features and demo
+# Product: features
 
 [← Spec overview](../../SPEC.md)
 
@@ -33,14 +33,13 @@ What the app does and how each feature is accepted.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
 - A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
 - Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
-- The login page has a "Try the demo" button that logs in as the seeded demo user.
 - Email addresses aren't verified at sign-up. Proving ownership of the address happens only through a password reset link or a Google login.
 
 ### Emails (Mailjet)
 - Transactional mail only, sent through Mailjet's SMTP relay on its free plan (6,000 emails a month, at most 200 a day), from `MAIL_FROM` on `cellow.space`. No newsletters or marketing mail, so no unsubscribe flow.
 - Every email is sent by a background job, never inside the request, so a slow or failing Mailjet never fails sign-up or a reset request.
 - Mailjet's open and click tracking stay off: click tracking would rewrite the reset link through Mailjet's servers.
-- **Welcome email:** sent once when an account is created, by sign-up or by a first Google login. It greets the user and links to the dashboard. The seeded demo user gets none.
+- **Welcome email:** sent once when an account is created, by sign-up or by a first Google login. It greets the user and links to the dashboard.
 
 **Accept:** a sign-up enqueues exactly one welcome email to the new address, a failed sign-up enqueues none (mailer and request specs), and on staging the email reaches a real inbox with SPF and DKIM passing.
 
@@ -72,10 +71,9 @@ What the app does and how each feature is accepted.
 - Success ends every other session of the user and keeps the one making the change, so the user stays logged in on this device. It also stops any reset link that was already sent, since reset tokens are tied to the password.
 - A "your password was changed" email goes to the account's address, with a pointer to [password reset](#password-reset) if it wasn't them.
 - A Google-only account has no current password, so the form is replaced by a link to the forgot-password flow, which sets a first password after proving the inbox.
-- The demo user can't change the password (403 `demo_account`), since everyone shares it.
 - Rate limit: 10 attempts an hour per user, so the endpoint can't be used to guess the password. Account deletion has its own counter of the same size, so a stolen session gets at most 20 guesses an hour across both.
 
-**Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing; the demo user gets 403.
+**Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing.
 
 ### Delete account
 - The Account page also shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
@@ -84,10 +82,9 @@ What the app does and how each feature is accepted.
   - every link of the user is soft-deleted and detached: `deleted_at` is set, `user_id` and the destination become empty. The codes stay taken, so nobody can take over an alias that's already been shared, and they answer with the 404 page.
   - every session of the user is deleted, then the user row (email, password digest, Google ID).
 - Data kept elsewhere: PostHog click events stay (they carry link IDs and daily visitor hashes, nothing tied to the user), nightly database backups age out after 14 days, and Mailjet keeps its own sent-mail logs. No goodbye email is sent, since the address is gone.
-- The seeded demo user can't be deleted (403 `demo_account`), since everyone shares it.
 - Rate limit: 10 attempts an hour per user, counted separately from [change password](#change-password).
 
-**Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing; the demo user gets 403.
+**Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing.
 
 ## Link management (owner only)
 - Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
@@ -126,7 +123,7 @@ PostHog project settings: enable GeoIP and "discard client IP data". Check that 
 
 - The total in the dashboard list comes from `clicks_count`, not PostHog, because it updates almost instantly (via `ClickJob`) and needs no API call.
 - If PostHog is unavailable, the stats endpoint returns 503 and the UI shows a retry state. Redirects are unaffected.
-- `Analytics` adapter interface (`capture`, `link_stats`) with `PosthogAdapter` and `FakeAdapter`, so tests and offline dev don't need PostHog.
+- `Analytics` adapter interface (`capture`, `link_stats`) with `PosthogAdapter` and `FakeAdapter`, so tests and offline dev don't need PostHog. With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the dashboard looks populated without PostHog.
 
 **UI:** a per-link page with a range picker, a clicks-over-time line chart, top referrers, countries, devices and browsers.
 
@@ -143,9 +140,3 @@ PostHog project settings: enable GeoIP and "discard client IP data". Check that 
 - The Next.js page `/stats/:code` calls `GET /api/public/links/:code/stats`, which returns the same shape as [analytics](#analytics) but without referrer paths (domains only).
 - Visible only when `stats_public = true` (default true; the owner can turn it off). Otherwise → 404.
 - Shows the short URL, the destination domain, the created date and the charts.
-
-## Demo seed
-
-- `bin/rails db:seed` creates the demo user (credentials in `db/seeds.rb`, demo use only; its address is `User::DEMO_EMAIL`, which `User#demo?` checks so the account can't be deleted) with about 15 links of varied age and popularity, including one custom alias and one disabled link.
-- `bin/rails demo:backfill_clicks` sends about 5,000 backdated `link_clicked` events over 90 days to PostHog (posthog-ruby supports a `timestamp`), with realistic referrer, country and device distributions, and sets `clicks_count` to match. It runs once against the demo PostHog project.
-- With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the dashboard looks populated without PostHog.

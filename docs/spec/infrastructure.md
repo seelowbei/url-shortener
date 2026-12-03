@@ -103,7 +103,7 @@ Created by Pulumi ([infrastructure](#infrastructure-pulumi)). Operational notes:
 - **Not exposed publicly:** no published port (or bound to `127.0.0.1` only). The app reaches it by container name on the Kamal Docker network. Port 5432 stays closed in the security group.
 - One database server holds the primary, Solid Queue and Solid Cache databases (Rails 8.1 multi-database config). Solid Cache is capped (`max_size: 256.megabytes`), and Solid Queue clears finished jobs.
 - Tuning for a VM shared with Rails: `max_connections=40` (each app container can open up to 15 connections, across 3 pools of 5, and a deploy briefly runs two), plus `shared_buffers=256MB` on prod (2 GB) and `128MB` on staging (1 GB).
-- **Local access:** an SSH tunnel (`ssh -L 5433:127.0.0.1:5432 …`, with the port bound to localhost on the VM) for seeds, the click backfill and debugging from your laptop.
+- **Local access:** an SSH tunnel (`ssh -L 5433:127.0.0.1:5432 …`, with the port bound to localhost on the VM) for debugging from your laptop.
 - Upgrades: pin the major version and change it on purpose, with dump → restore. Never `latest`.
 - **Changing `POSTGRES_PASSWORD`:** Postgres stores the password on first start only. Change it inside the database first (`ALTER USER url_shortener PASSWORD '…'`), then update the GitHub secret and redeploy.
 

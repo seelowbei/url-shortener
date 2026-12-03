@@ -32,7 +32,7 @@
 | Postgres | `docker compose up db` (`postgres:17`) | Kamal accessory | Kamal accessory |
 | `RAILS_ENV` | `development` | `production` | `production` |
 | Analytics | `ANALYTICS_ADAPTER=fake` (PostHog optional) | PostHog, staging project | PostHog, prod project |
-| Data | Seeds | Seeds + backfill, reset any time | Seeds + backfill (demo account), never reset |
+| Data | Local test data | Test data, reset any time | Real users, never reset |
 | Backups | – | – | Nightly to S3 |
 | Deployed by | – | Every merge to `main` while it's running, or a manual pipeline run | A merged release PR: release-please tags it, then the production job deploys after your approval |
 

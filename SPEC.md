@@ -11,7 +11,7 @@ Portfolio project: a Bitly-style URL shortener.
 
 | Doc | Covers |
 |---|---|
-| [Product](docs/spec/product.md) | Features, acceptance criteria, demo seed |
+| [Product](docs/spec/product.md) | Features, acceptance criteria |
 | [API and data model](docs/spec/api.md) | Tables, endpoints, error shape, OpenAPI, CSRF |
 | [Backend](docs/spec/backend.md) | Rails structure, services, routes, redirect path, jobs, analytics query |
 | [Frontend](docs/spec/frontend.md) | Next.js routes, rendering, API client, UI, auth |
@@ -112,7 +112,7 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
    4. **Google login:** a Google Cloud project with an OAuth consent screen (`openid email profile`, published) and two web clients (development + staging origins, production origin), `GOOGLE_CLIENT_ID` in both apps' config, `POST /api/auth/google`, and the Google button on login and sign-up.
       Done when: on staging, a new Google user lands on the dashboard and gets the welcome email, and a Google login with the email of an existing password account links to it.
    5. **Delete account:** `DELETE /api/me` with password or Google confirmation, `has_password` in the user body, and the Account page.
-      Done when: on staging, deleting a test account logs it out, its short links return 404, and logging in with it fails; the demo user can't be deleted.
+      Done when: on staging, deleting a test account logs it out, its short links return 404, and logging in with it fails.
    6. **Change password:** `PATCH /api/me/password`, the "password changed" email, and the form on the Account page.
       Done when: on staging, changing the password keeps this browser logged in, logs out another browser, sends the email, and only the new password logs in.
 5. Dashboard: list / edit / disable / delete / QR, the landing page shorten form, and the Playwright e2e (shorten → sign up → dashboard)
@@ -120,5 +120,4 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
 8. Safe Browsing check, rescan job, interstitial
 9. Public stats page (`/:code+`)
-10. Demo seed + backfill, "Try the demo" button
-11. Polish: 404/interstitial pages, README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)
+10. Polish: 404/interstitial pages, README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)
