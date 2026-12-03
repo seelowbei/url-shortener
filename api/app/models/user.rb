@@ -4,7 +4,7 @@ class User < ApplicationRecord
   PASSWORD_MIN_LENGTH = 12
   RESET_TOKEN_LIFETIME = 15.minutes
 
-  has_secure_password reset_token: { expires_in: RESET_TOKEN_LIFETIME }
+  has_secure_password validations: false, reset_token: { expires_in: RESET_TOKEN_LIFETIME }
 
   has_many :sessions, dependent: :destroy
   has_many :links
@@ -15,6 +15,9 @@ class User < ApplicationRecord
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP, allow_blank: true }
   validates :email, uniqueness: true, unless: -> { errors.include?(:email) }
   validates :password, length: { minimum: PASSWORD_MIN_LENGTH }, allow_nil: true
+  validates :password, confirmation: { allow_nil: true }
+  validate :password_digest_present, unless: :google_uid?
+  validate :password_within_bcrypt_limit
 
   def self.find_by_credentials(email: nil, password: nil)
     return if password.to_s.bytesize > ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
@@ -24,5 +27,17 @@ class User < ApplicationRecord
 
   def self.email_taken?(error)
     error.message.include?(EMAIL_INDEX)
+  end
+
+  private
+
+  def password_digest_present
+    errors.add(:password, :blank) if password_digest.blank?
+  end
+
+  def password_within_bcrypt_limit
+    if password.present? && password.bytesize > ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
+      errors.add(:password, :password_too_long)
+    end
   end
 end
