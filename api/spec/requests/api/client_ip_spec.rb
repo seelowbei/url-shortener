@@ -16,8 +16,8 @@ RSpec.describe "API client IP", type: :request do
     end
   end
 
-  def post_link(from:, client_ip: nil, token: nil)
-    headers = { "Origin" => "http://localhost:3001", "X-Client-Ip" => client_ip, "X-Proxy-Token" => token }.compact
+  def post_link(from:, client_ip: nil, token: nil, headers: {})
+    headers = { "Origin" => "http://localhost:3001", "X-Client-Ip" => client_ip, "X-Proxy-Token" => token }.compact.merge(headers)
     post "/api/links",
       params: { link: { url: "https://example.com/page" } },
       headers: headers.merge("REMOTE_ADDR" => from),
@@ -83,6 +83,27 @@ RSpec.describe "API client IP", type: :request do
           end
         end
       end
+    end
+  end
+
+  describe "behind kamal-proxy" do
+    let(:kamal_proxy_ip) { "172.18.0.2" }
+
+    def key_for_direct_request(headers)
+      rate_limit_key_for(from: kamal_proxy_ip, headers: { "X-Forwarded-For" => visitor_ip }.merge(headers))
+    end
+
+    it "ignores a Forwarded header sent by the client" do
+      expect(key_for_direct_request("Forwarded" => "for=192.0.2.9")).to eq(key_for_direct_request({}))
+    end
+
+    it "ignores a Client-Ip header sent by the client" do
+      expect(key_for_direct_request("Client-Ip" => "192.0.2.9")).to eq(key_for_direct_request({}))
+      expect(response).to have_http_status(:created)
+    end
+
+    it "tells visitors apart by X-Forwarded-For" do
+      expect(key_for_direct_request({})).not_to eq(rate_limit_key_for(from: kamal_proxy_ip, headers: { "X-Forwarded-For" => "203.0.113.8" }))
     end
   end
 

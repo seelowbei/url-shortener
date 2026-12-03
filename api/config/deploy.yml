@@ -33,6 +33,11 @@ builder:
 # Thruster listens on port 80 inside the container and forwards to Puma.
 proxy:
   ssl: true
+  run:
+    # Docker's "none" log driver rejects --log-opt, so log_max_size must stay empty.
+    log_max_size: ""
+    options:
+      log-driver: none
   app_port: 80
   healthcheck:
     path: /up
@@ -44,6 +49,7 @@ env:
     SOLID_QUEUE_IN_PUMA: true
     WEB_CONCURRENCY: 1
     RAILS_MAX_THREADS: 3
+    THRUSTER_LOG_REQUESTS: false
   # Every secret is a per-environment env var (GitHub environment secrets), never a credentials
   # file: SECRET_KEY_BASE differs between staging and production.
   secret:
