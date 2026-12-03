@@ -12,6 +12,10 @@ export function apiErrorMessage(error: unknown): string {
   if (error.status === 429) return SLOW_DOWN_MESSAGE;
   if (error.code === "network_error") return NETWORK_ERROR_MESSAGE;
   if (error.code === "invalid_credentials") return "Wrong email or password.";
+  if (error.code === "invalid_google_credential")
+    return "Google sign-in failed. Try again.";
+  if (error.code === "google_unavailable")
+    return "Google sign-in is unavailable right now. Use your email and password.";
   return GENERIC_ERROR_MESSAGE;
 }
 

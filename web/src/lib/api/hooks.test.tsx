@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -14,6 +14,7 @@ import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
 import {
+  useGoogleLogin,
   useLogin,
   useLogout,
   useMe,
@@ -225,6 +226,25 @@ describe("useResetPassword", () => {
         password: "brand new password",
       }),
     ).rejects.toMatchObject({ status: 422, code: "invalid_token" });
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+});
+
+describe("useGoogleLogin", () => {
+  it("sets me to the user without password_removed", async () => {
+    server.use(
+      http.post(apiPath("/api/auth/google"), () =>
+        HttpResponse.json(
+          { email: testUser.email, password_removed: true },
+          { status: 201 },
+        ),
+      ),
+    );
+    const { client, result } = renderWithClient(() => useGoogleLogin());
+
+    const session = await act(() => result.current.mutateAsync("id-token"));
+
+    expect(session.password_removed).toBe(true);
     expect(client.getQueryData(meQueryKey)).toEqual(testUser);
   });
 });
