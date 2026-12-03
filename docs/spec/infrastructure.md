@@ -35,7 +35,6 @@ Each stack creates its own copy. Names below carry the stack suffix (`-staging` 
 | Start/stop (staging) | `running: false` stops the VM: only its disk is billed, and the short-host record is removed. `running: true` starts it and points the record at the new IP. Prod always runs. `Pulumi.staging.yaml` commits `running: "false"`, so a plain `pulumi up` leaves staging stopped. The environment variable `STAGING_RUNNING=true\|false` overrides it (staging stack only), which is how `pnpm staging:start` / `staging:stop` switch it without editing a committed file. |
 | Backup bucket | **prod only** (`backups: true`): S3 bucket `url-shortener-backups-<account-id>`, private (public access blocked, ACLs disabled, non-TLS requests denied), encrypted (SSE-S3), with a lifecycle rule deleting objects after 14 days and aborting unfinished multipart uploads after 1 day. The instance role may only put/list/get objects in it, never delete them (the lifecycle rule does that). Staging data is disposable seed data, so it has no backups. |
 | DNS records | Cloudflare provider, in the `cellow.space` zone (`cloudflareZoneId`): an A record for `shortHost` → the public IP (TTL 60 s, since staging's changes), and a CNAME for `appHost` → the target Vercel shows for that domain (`vercelCname`). Both are DNS only (not proxied), so kamal-proxy gets its own Let's Encrypt certificate and redirects never pass through Cloudflare. |
-| Mail DNS records | **prod only** (`mailDns: true`), for sending as `@cellow.space` through Mailjet: SPF `TXT cellow.space "v=spf1 include:spf.mailjet.com ~all"`, DKIM `TXT mailjet._domainkey.cellow.space` (`mailjetDkimKey`), Mailjet's domain-ownership TXT (`mailjetOwnershipRecord`) and DMARC `TXT _dmarc.cellow.space "v=DMARC1; p=none"` (reports off; tighten to `quarantine` once mail is seen passing). Staging sends from the same domain, so it needs no records of its own. |
 
 **Stack outputs:** `publicIp`, `shortHost`, `instanceId`, `tailscaleHost` (`url-shortener-<stack>`), and in prod `bucketName`.
 
@@ -91,9 +90,13 @@ Created by Pulumi ([infrastructure](#infrastructure-pulumi)). Operational notes:
 | staging | `go-staging.cellow.space` | `console-staging.cellow.space` |
 | production | `go.cellow.space` | `console.cellow.space` |
 
-- Each Pulumi stack owns its two records ([resources](#resources-infraindexts)), and the prod stack also owns the mail records. Nothing is set by hand in the Cloudflare dashboard.
+- Each Pulumi stack owns its two records ([resources](#resources-infraindexts)). Nothing for those hosts is set by hand in the Cloudflare dashboard.
 - Records stay **DNS only** (grey cloud). Proxying through Cloudflare would put a third party in the redirect path and break kamal-proxy's Let's Encrypt HTTP challenge.
-- The bare `cellow.space` has no A record. It only carries the mail TXT records, and `no-reply@cellow.space` receives no mail (no MX).
+- The bare `cellow.space` has no A record and isn't managed by Pulumi. Its records are kept by hand in Cloudflare, because they serve more than this project:
+  - the registrar's email forwarding (MX `eforward*.registrar-servers.com`);
+  - Mailjet sending for both environments: one SPF record covering forwarding and Mailjet (`v=spf1 include:spf.efwd.registrar-servers.com include:spf.mailjet.com ~all`), DKIM at `mailjet._domainkey`, and DMARC at `_dmarc` (`p=none`, reports to Cloudflare's DMARC management);
+  - a `google-site-verification` TXT record.
+  A domain may have only one SPF record, so any new sender is added to the existing one.
 
 ### Postgres (Kamal accessory on the same VM)
 - `postgres:17` accessory in `config/deploy.yml`, data on a host directory on the VM's root volume (`~deploy/url-shortener-db/data`). It's under the deploy user's home because Kamal creates the directory as `deploy`, which can't write to `/var/lib`.
