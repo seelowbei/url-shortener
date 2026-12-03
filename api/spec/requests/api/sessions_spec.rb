@@ -123,6 +123,13 @@ RSpec.describe "Sessions API", type: :request do
   end
 
   describe "DELETE /api/session" do
+    it "forbids storing the response" do
+      delete "/api/session", headers: { "Origin" => "http://localhost:3001", "Cookie" => "session_id=#{create(:session).token}" }
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
     it "clears the production cookie with Secure, as the __Host- prefix requires" do
       allow(Rails.configuration.x).to receive(:session_cookie).and_return("__Host-session_id")
       https!

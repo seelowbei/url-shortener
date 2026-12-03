@@ -1,6 +1,7 @@
 class Api::RegistrationsController < Api::BaseController
   include CredentialParams
 
+  prepend_before_action :no_store
   allow_unauthenticated_access only: :create
   rate_limit to: 10, within: 3.minutes, only: :create, by: :client_ip_digest
 

@@ -63,6 +63,7 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 - The user body is `{ "email": "user@example.com" }`.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
 - The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
+- Every response from these four endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
 - Login always starts a new session, whatever cookie the request carries, and never ends another one.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 

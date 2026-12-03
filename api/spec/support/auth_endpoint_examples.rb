@@ -54,6 +54,21 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
     end
   end
 
+  describe "caching" do
+    it "forbids storing a success" do
+      post path, params: valid_body, headers: json_headers, as: :json
+
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "forbids storing an error" do
+      post path, params: "{}", headers: json_headers
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+  end
+
   describe "rate limit" do
     let(:store) { ActiveSupport::Cache::MemoryStore.new }
     let(:rate_limit_keys) { [] }

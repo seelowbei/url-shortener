@@ -1,6 +1,7 @@
 class Api::SessionsController < Api::BaseController
   include CredentialParams
 
+  prepend_before_action :no_store
   allow_unauthenticated_access only: :create
   rate_limit to: 10, within: 3.minutes, only: :create, by: :client_ip_digest
   rate_limit to: 10, within: 1.hour, only: :create, by: :login_email_digest, name: "email", if: :login_email

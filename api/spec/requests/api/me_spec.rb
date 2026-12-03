@@ -37,6 +37,21 @@ RSpec.describe "Me API", type: :request do
     end
   end
 
+  describe "caching" do
+    it "forbids storing the user" do
+      sign_in_as(user_session)
+      get "/api/me"
+
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "forbids storing a 401" do
+      get "/api/me"
+
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+  end
+
   describe "session cookie" do
     let(:valid_cookie) { user_session.token }
 
