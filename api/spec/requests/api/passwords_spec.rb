@@ -12,8 +12,8 @@ RSpec.describe "Passwords API", type: :request do
     patch "Change the password" do
       tags "Auth"
       operationId "changePassword"
-      description "Checks the current password, then sets the new one, deletes every other session of the user and " \
-        "emails a notice. The current session stays. Rate limited to 10 requests an hour per user. " \
+      description "Checks the current password, then sets the new one, deletes every session of the user and " \
+        "emails a notice. This device gets a new session and session_id cookie. Rate limited to 10 requests an hour per user. " \
         "Must send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
@@ -27,9 +27,10 @@ RSpec.describe "Passwords API", type: :request do
 
       before { sign_in_as(user_session) }
 
-      response "204", "password changed, other sessions deleted" do
-        run_test! "keeps the current session" do
-          expect(Session).to exist(user_session.id)
+      response "204", "password changed, every session replaced by a new one for this device" do
+        run_test! "replaces the current session" do
+          expect(Session).not_to exist(user_session.id)
+          expect(Session.sole.user).to eq(user)
           expect(response.headers["Cache-Control"]).to eq("no-store")
         end
       end
@@ -99,7 +100,7 @@ RSpec.describe "Passwords API", type: :request do
 
     before { sign_in_as(user_session) }
 
-    it "logs out other devices, keeps this one and accepts only the new password" do
+    it "logs out other devices, keeps this one logged in and accepts only the new password" do
       other_session = create(:session, user:)
 
       expect { change_password }.to have_enqueued_mail(PasswordsMailer, :changed).once
@@ -112,10 +113,25 @@ RSpec.describe "Passwords API", type: :request do
       expect(User.find_by_credentials(email: "user@example.com", password: "correct-horse-battery")).to be_nil
     end
 
-    it "doesn't send the session cookie back" do
+    it "gives this device a new session cookie and rejects the old one" do
+      old_token = user_session.token
+
       change_password
 
-      expect(session_cookie_line).to be_nil
+      expect(session_cookie_line).to match(/\Asession_id=[^;]+;.*httponly/i)
+      expect(cookies[:session_id]).not_to eq(old_token)
+      get "/api/me", headers: { "Cookie" => "session_id=#{old_token}" }
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "responds with 422 validation_failed when the new password is the current one" do
+      patch "/api/me/password",
+        params: { password_change: { current_password: "correct-horse-battery", password: "correct-horse-battery" } },
+        headers: origin_header, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "fields")).to eq("password" => [ "must be different from your current password" ])
+      expect(Session).to exist(user_session.id)
     end
 
     it "responds with 422 validation_failed on password to a short new password" do

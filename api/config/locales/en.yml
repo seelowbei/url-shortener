@@ -20,6 +20,10 @@ en:
   activerecord:
     errors:
       models:
+        user:
+          attributes:
+            password:
+              same_as_current: "must be different from your current password"
         link:
           attributes:
             code:

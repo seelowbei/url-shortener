@@ -104,7 +104,7 @@ export interface paths {
         head?: never;
         /**
          * Change the password
-         * @description Checks the current password, then sets the new one, deletes every other session of the user and emails a notice. The current session stays. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
+         * @description Checks the current password, then sets the new one, deletes every session of the user and emails a notice. This device gets a new session and session_id cookie. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
          */
         patch: operations["changePassword"];
         trace?: never;
@@ -675,7 +675,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description password changed, other sessions deleted */
+            /** @description password changed, every session replaced by a new one for this device */
             204: {
                 headers: {
                     [name: string]: unknown;

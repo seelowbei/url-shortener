@@ -1,8 +1,7 @@
 module Users
   class ChangePassword < ApplicationService
-    def initialize(user:, session:, current_password: nil, password: nil)
+    def initialize(user:, current_password: nil, password: nil)
       @user = user
-      @session = session
       @current_password = current_password
       @password = password
     end
@@ -16,7 +15,7 @@ module Users
     end
 
     private
-      attr_reader :user, :session, :current_password, :password
+      attr_reader :user, :current_password, :password
 
       def current_password_matches?
         return false if user.password_digest.blank? || current_password.to_s.empty?
@@ -31,9 +30,14 @@ module Users
           return false
         end
 
+        if password == current_password
+          user.errors.add(:password, :same_as_current)
+          return false
+        end
+
         user.password = password
         User.transaction do
-          user.save && user.sessions.where.not(id: session.id).delete_all
+          user.save && user.sessions.delete_all
         end
       end
   end
