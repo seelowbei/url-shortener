@@ -24,9 +24,7 @@ class Api::SessionsController < Api::BaseController
 
   private
     def login_email
-      credentials = params[:session]
-      email = credentials[:email] if credentials.is_a?(ActionController::Parameters)
-      User.normalize_value_for(:email, email) if email.is_a?(String) && email.valid_encoding?
+      credential_email(:session)
     end
 
     def login_email_digest

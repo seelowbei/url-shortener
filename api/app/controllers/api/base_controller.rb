@@ -47,6 +47,7 @@ class Api::BaseController < ApplicationController
       case result.error
       when :invalid then render_invalid(result.value)
       when :alias_taken then render_invalid(result.value, code: :alias_taken)
+      when :invalid_token then render_error :unprocessable_content, :invalid_token
       else raise ArgumentError, "unhandled Result error: #{result.error.inspect}"
       end
     end
