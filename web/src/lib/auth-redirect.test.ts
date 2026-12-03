@@ -8,6 +8,7 @@ describe("isAppPath", () => {
     "/dashboard/",
     "/links/aZ3kP9q",
     "/links/aZ3kP9q/edit",
+    "/account",
   ])("is true for %s", (path) => {
     expect(isAppPath(path)).toBe(true);
   });
@@ -20,6 +21,8 @@ describe("isAppPath", () => {
     "/links",
     "/dashboards",
     "/linksy/x",
+    "/accounts",
+    "/account/x",
   ])("is false for %s", (path) => {
     expect(isAppPath(path)).toBe(false);
   });

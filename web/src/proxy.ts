@@ -9,6 +9,7 @@ export const config = {
     "/:prefix([aA][pP][iI])/:path*",
     "/dashboard/:path*",
     "/links/:path+",
+    "/account",
   ],
 };
 
