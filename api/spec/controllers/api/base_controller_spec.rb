@@ -202,7 +202,7 @@ RSpec.describe Api::BaseController, type: :controller do
 
         expect(response).to have_http_status(:too_many_requests)
         expect(json_error).to eq(
-          "code" => "rate_limited", "message" => "Too many requests, try again in a minute", "fields" => nil
+          "code" => "rate_limited", "message" => "Too many requests, try again later", "fields" => nil
         )
       end
     end

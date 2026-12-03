@@ -7,7 +7,7 @@ en:
       malformed_body: "Malformed request body"
       missing_parameter: "Missing or invalid parameter: %{param}"
       not_found: "Not found"
-      rate_limited: "Too many requests, try again in a minute"
+      rate_limited: "Too many requests, try again later"
       validation_failed: "Validation failed"
   activerecord:
     errors:
