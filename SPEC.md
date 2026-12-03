@@ -113,6 +113,8 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
       Done when: on staging, a new Google user lands on the dashboard and gets the welcome email, and a Google login with the email of an existing password account links to it.
    5. **Delete account:** `DELETE /api/me` with password or Google confirmation, `has_password` in the user body, and the Account page.
       Done when: on staging, deleting a test account logs it out, its short links return 404, and logging in with it fails; the demo user can't be deleted.
+   6. **Change password:** `PATCH /api/me/password`, the "password changed" email, and the form on the Account page.
+      Done when: on staging, changing the password keeps this browser logged in, logs out another browser, sends the email, and only the new password logs in.
 5. Dashboard: list / edit / disable / delete / QR, the landing page shorten form, and the Playwright e2e (shorten → sign up → dashboard)
 6. Analytics adapter, `ClickJob`, PostHog capture
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
