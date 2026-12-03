@@ -21,6 +21,8 @@ controllers/
   api/stats_controller.rb         GET /api/links/:code/stats
   api/public_stats_controller.rb  GET /api/public/links/:code/stats
   api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb
+  concerns/authentication.rb      session cookie, 401 JSON, allow_unauthenticated_access
+  concerns/credential_params.rb   email and password params, 400 if they aren't text
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
   redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
 models/
@@ -35,6 +37,7 @@ services/
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
+  users/register.rb               save the user, duplicate-email race → :invalid
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
   analytics/adapter.rb            interface: capture(event), link_stats(link, range)
   analytics/posthog_adapter.rb    posthog-ruby for capture, Faraday for the Query API
@@ -67,7 +70,7 @@ end
 | **Authorization** | Owner scoping only: `Current.user.links.live.find_by!(code:)`. A miss → `RecordNotFound` → 404 (other users' links stay hidden). No Pundit. |
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
-| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing` or malformed JSON → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
+| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
 | **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes). Logged-in `links#create` is keyed by user ID. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
@@ -77,7 +80,7 @@ end
 ```ruby
 namespace :api do
   resource  :session, only: %i[create destroy]
-  resource  :registration, only: :create
+  resource  :registration, path: "registrations", only: :create
   get "me", to: "me#show"
   resources :links, param: :code, only: %i[index show create update destroy] do
     get :stats, on: :member, to: "stats#show"

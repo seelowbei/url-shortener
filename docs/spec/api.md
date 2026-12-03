@@ -51,6 +51,20 @@ links
 
 Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500).
 
+**Auth endpoints:**
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/registrations` | `{ "user": { "email_address", "password" } }` | 201, user, sets the cookie | 400, 403, 422, 429 |
+| `POST /api/session` | `{ "session": { "email_address", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
+| `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
+| `GET /api/me` | – | 200, user | 401 `unauthenticated` |
+
+- The user body is `{ "email_address": "user@example.com" }`.
+- A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email_address`.
+- Login always starts a new session, whatever cookie the request carries, and never ends another one.
+- The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
+
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
 **CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403.
