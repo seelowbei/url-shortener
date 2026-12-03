@@ -15,6 +15,7 @@ en:
       not_found: "Not found"
       rate_limited: "Too many requests, try again later"
       unauthenticated: "Log in to continue"
+      unsupported_media_type: "Send the request body as application/json"
       validation_failed: "Validation failed"
   activerecord:
     errors:

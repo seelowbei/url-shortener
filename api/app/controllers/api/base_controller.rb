@@ -15,6 +15,7 @@ class Api::BaseController < ApplicationController
   rescue_from ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
 
+  prepend_before_action :verify_json_body, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
   prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
@@ -26,6 +27,12 @@ class Api::BaseController < ApplicationController
 
     def verify_origin
       render_error :forbidden, :invalid_origin unless allowed_origin?
+    end
+
+    def verify_json_body
+      return if request.media_type == "application/json" || request.raw_post.empty?
+
+      render_error :unsupported_media_type, :unsupported_media_type
     end
 
     def allowed_origin?
