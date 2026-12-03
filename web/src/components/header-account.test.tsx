@@ -84,6 +84,8 @@ describe("HeaderAccount", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
     expect(onLogout).toHaveBeenCalledOnce();
     expect(client.getQueryData(["me"])).toBeNull();
+    expect(await screen.findByRole("link", { name: "Log in" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: testUser.email })).toBeNull();
   });
 
   it("still goes to the login page when the session had already ended", async () => {
