@@ -89,6 +89,26 @@ export interface paths {
         patch: operations["resetPassword"];
         trace?: never;
     };
+    "/api/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the password
+         * @description Checks the current password, then sets the new one, deletes every other session of the user and emails a notice. The current session stays. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
+         */
+        patch: operations["changePassword"];
+        trace?: never;
+    };
     "/api/registrations": {
         parameters: {
             query?: never;
@@ -202,6 +222,17 @@ export interface components {
                 password?: string;
                 /** @description A Google ID token for the account's Google login, when has_password is false */
                 google_credential?: string;
+            };
+        };
+        PasswordChange: {
+            password_change: {
+                /** Format: password */
+                current_password: string;
+                /**
+                 * Format: password
+                 * @description At most 72 bytes
+                 */
+                password: string;
             };
         };
         SessionCreate: {
@@ -600,6 +631,76 @@ export interface operations {
                 };
             };
             /** @description invalid or expired token (invalid_token), or invalid password (validation_failed) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description password changed, other sessions deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description missing or invalid parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description missing, invalid or expired session (unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed (invalid_origin) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description wrong current password (confirmation_failed), or invalid new password (validation_failed) */
             422: {
                 headers: {
                     [name: string]: unknown;
