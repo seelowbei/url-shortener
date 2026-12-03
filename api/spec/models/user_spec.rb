@@ -121,8 +121,84 @@ RSpec.describe User do
       expect(described_class.find(user.id).update(email: "new@example.com")).to be(true)
     end
 
-    it "has no reset token" do
-      expect(user).not_to respond_to(:password_reset_token)
+    it "rejects a mismatched confirmation" do
+      user.password_confirmation = "other-horse-battery"
+
+      expect(user).to be_invalid
+      expect(user.errors).to be_of_kind(:password_confirmation, :confirmation)
+    end
+
+    context "with a Google account" do
+      subject(:user) { build(:user, password: nil, google_uid: "google-sub") }
+
+      it "isn't required" do
+        expect(user).to be_valid
+      end
+
+      it "still rejects 11 characters" do
+        user.password = "a" * 11
+
+        expect(user).to be_invalid
+        expect(user.errors).to be_of_kind(:password, :too_short)
+      end
+    end
+  end
+
+  describe "#google_uid" do
+    it "is unique" do
+      create(:user, google_uid: "google-sub")
+
+      expect { create(:user, google_uid: "google-sub") }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  describe ".find_by_credentials" do
+    let!(:user) { create(:user, email: "user@example.com") }
+
+    it "returns the user for the right password" do
+      expect(described_class.find_by_credentials(email: "user@example.com", password: "correct-horse-battery")).to eq(user)
+    end
+
+    it "returns nil for a wrong password" do
+      expect(described_class.find_by_credentials(email: "user@example.com", password: "wrong-horse-battery")).to be_nil
+    end
+
+    it "returns nil for a user without a password" do
+      create(:user, email: "google@example.com", password: nil, google_uid: "google-sub")
+
+      expect(described_class.find_by_credentials(email: "google@example.com", password: "correct-horse-battery")).to be_nil
+    end
+  end
+
+  describe "#password_reset_token" do
+    let(:user) { create(:user) }
+
+    it "finds the user" do
+      expect(described_class.find_by_password_reset_token(user.password_reset_token)).to eq(user)
+    end
+
+    it "stops working once the password changes" do
+      token = user.password_reset_token
+
+      user.update!(password: "new-correct-horse-battery")
+
+      expect(described_class.find_by_password_reset_token(token)).to be_nil
+    end
+
+    context "with a Google account without a password" do
+      let(:user) { create(:user, password: nil, google_uid: "google-sub") }
+
+      it "finds the user" do
+        expect(described_class.find_by_password_reset_token(user.password_reset_token)).to eq(user)
+      end
+
+      it "stops working once a password is set" do
+        token = user.password_reset_token
+
+        user.update!(password: "new-correct-horse-battery")
+
+        expect(described_class.find_by_password_reset_token(token)).to be_nil
+      end
     end
   end
 
