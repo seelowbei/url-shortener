@@ -73,6 +73,20 @@ describe("LoginForm", () => {
     ).toHaveAttribute("href", "/signup?next=%2Fdashboard%3Fpage%3D2");
   });
 
+  it("links to forgot password, keeping the typed email", async () => {
+    const { user, email } = renderForm();
+    const link = screen.getByRole("link", { name: "Forgot password?" });
+
+    expect(link).toHaveAttribute("href", "/forgot-password");
+
+    await user.type(email, " user+1@example.com");
+
+    expect(link).toHaveAttribute(
+      "href",
+      "/forgot-password?email=user%2B1%40example.com",
+    );
+  });
+
   it("requires both fields before calling the API", async () => {
     const onRequest = vi.fn();
     server.events.on("request:start", ({ request }) => {
