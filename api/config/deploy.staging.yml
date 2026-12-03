@@ -14,6 +14,7 @@ env:
     ALLOWED_ORIGINS: https://console-staging.cellow.space,https://url-shortener-*-seelowbeis-projects.vercel.app
     APP_ORIGIN: https://console-staging.cellow.space
     MAIL_FROM: cellow.space staging <no-reply-staging@cellow.space>
+    GOOGLE_CLIENT_ID: 504267670734-thaki3bg0p67ostqlqtk7c7h63j00kjs.apps.googleusercontent.com
 
 accessories:
   db:

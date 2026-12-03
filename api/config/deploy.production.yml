@@ -14,6 +14,7 @@ env:
     ALLOWED_ORIGINS: https://console.cellow.space
     APP_ORIGIN: https://console.cellow.space
     MAIL_FROM: cellow.space <no-reply@cellow.space>
+    GOOGLE_CLIENT_ID: 896287851946-pj61jladfus71abt70kmpp5ohgrfjs4o.apps.googleusercontent.com
 
 accessories:
   db:
