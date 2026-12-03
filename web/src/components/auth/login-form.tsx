@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import {
   AuthCard,
@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useLogin } from "@/lib/api/hooks";
-import { withNext } from "@/lib/auth-next";
+import { forgotPasswordPath, withNext } from "@/lib/auth-next";
 import { applyApiError } from "@/lib/form-errors";
 import { loginSchema, type LoginValues } from "@/lib/validation";
 
@@ -24,11 +24,14 @@ export function LoginForm({ next }: { next: string | null }) {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
+
+  const email = useWatch({ control, name: "email" });
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -75,6 +78,12 @@ export function LoginForm({ next }: { next: string | null }) {
             error={errors.password?.message}
             {...register("password")}
           />
+          <Link
+            href={forgotPasswordPath(email)}
+            className="-mt-3 self-end text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Forgot password?
+          </Link>
           <Button type="submit" disabled={isSubmitting || loggedIn}>
             {isSubmitting ? "Logging in…" : "Log in"}
           </Button>
