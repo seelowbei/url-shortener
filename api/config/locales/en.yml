@@ -3,6 +3,7 @@ en:
     errors:
       alias_taken: "Alias is already taken"
       internal_error: "Something went wrong"
+      invalid_credentials: "Wrong email address or password"
       invalid_origin: "Origin not allowed"
       malformed_body: "Malformed request body"
       missing_parameter: "Missing or invalid parameter: %{param}"

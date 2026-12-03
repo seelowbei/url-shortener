@@ -11,12 +11,19 @@ class Api::BaseController < ApplicationController
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: ->(error) { render_invalid(error.record) }
   rescue_from ActionController::ParameterMissing, with: :render_missing_parameter
-  rescue_from ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
+  rescue_from ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
 
   prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
+    # Rails raises BadRequest for undecodable parameters before rescue_from applies.
+    def process_action(*args)
+      super
+    rescue ActionController::BadRequest
+      render_malformed_body
+    end
+
     def verify_origin
       render_error :forbidden, :invalid_origin unless allowed_origin?
     end

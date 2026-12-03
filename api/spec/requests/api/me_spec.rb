@@ -1,0 +1,195 @@
+require "swagger_helper"
+require "support/session_cookies"
+
+RSpec.describe "Me API", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+  include SessionCookies
+
+  let(:user) { create(:user, email_address: "user@example.com") }
+  let(:user_session) { create(:session, user:) }
+
+  path "/api/me" do
+    get "Current user" do
+      tags "Auth"
+      operationId "getMe"
+      produces "application/json"
+      security [ session_cookie: [] ]
+
+      response "200", "the logged-in user" do
+        schema "$ref" => "#/components/schemas/User"
+
+        before { sign_in_as(user_session) }
+
+        run_test! "returns the user" do
+          expect(response.parsed_body).to eq("email_address" => "user@example.com")
+        end
+      end
+
+      response "401", "missing, invalid or expired session (unauthenticated)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        run_test! "returns unauthenticated" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "unauthenticated", "message" => "Log in to continue", "fields" => nil
+          )
+        end
+      end
+    end
+  end
+
+  describe "session cookie" do
+    let(:valid_cookie) { signed_session_cookie(user_session.id) }
+
+    def get_me(cookie)
+      get "/api/me", headers: { "Cookie" => "session_id=#{cookie}" }
+    end
+
+    shared_examples "unauthenticated" do
+      it "responds with 401" do
+        expect(response).to have_http_status(:unauthorized)
+        expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
+      end
+    end
+
+    context "with the session's signed id" do
+      before { get_me(valid_cookie) }
+
+      it "accepts it" do
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "with another id under the same signature" do
+      before do
+        payload, signature = CGI.unescape(valid_cookie).split("--")
+        other = CGI.unescape(signed_session_cookie(create(:session).id)).split("--").first
+        expect(other).not_to eq(payload)
+        get_me(CGI.escape("#{other}--#{signature}"))
+      end
+
+      include_examples "unauthenticated"
+    end
+
+    context "with the unsigned session id" do
+      before { get_me(user_session.id) }
+
+      include_examples "unauthenticated"
+    end
+
+    [ "junk", "", "%FF", "%00", "%", "\xFF".b, "a--#{"0" * 64}" ].each do |value|
+      context "with #{value.inspect}" do
+        before { get_me(value) }
+
+        include_examples "unauthenticated"
+      end
+    end
+
+    context "with a session that no longer exists" do
+      before do
+        cookie = valid_cookie
+        user_session.destroy!
+        get_me(cookie)
+      end
+
+      include_examples "unauthenticated"
+    end
+  end
+
+  describe "session expiry" do
+    let(:cookie_without_expiry) { signed_session_cookie(user_session.id) }
+
+    before { user_session.update_columns(created_at: Time.utc(2026, 1, 1)) }
+
+    def get_me
+      get "/api/me", headers: { "Cookie" => "session_id=#{cookie_without_expiry}" }
+    end
+
+    it "accepts a session one second before 30 days" do
+      travel_to(Time.utc(2026, 1, 1) + 30.days - 1.second) { get_me }
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "rejects a session at exactly 30 days, even with a cookie that has no expiry" do
+      travel_to(Time.utc(2026, 1, 1) + 30.days) { get_me }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "isn't renewed by use" do
+      travel_to(Time.utc(2026, 1, 1) + 29.days) { get_me }
+
+      expect(user_session.reload.created_at).to eq(Time.utc(2026, 1, 1))
+      expect(session_cookie_line).to be_nil
+    end
+  end
+
+  describe "sign up, log out, log in" do
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+    let(:credentials) { { email_address: "new@example.com", password: "correct-horse-battery" } }
+
+    before { post "/api/registrations", params: { user: credentials }, headers:, as: :json }
+
+    it "logs in at sign-up" do
+      get "/api/me"
+
+      expect(response.parsed_body).to eq("email_address" => "new@example.com")
+    end
+
+    it "responds with 401 after logging out, also to the old cookie" do
+      old_cookie = cookies[:session_id]
+      delete "/api/session", headers: headers
+
+      get "/api/me"
+      expect(response).to have_http_status(:unauthorized)
+
+      get "/api/me", headers: { "Cookie" => "session_id=#{old_cookie}" }
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "can log in again" do
+      delete "/api/session", headers: headers
+      post "/api/session", params: { session: credentials }, headers:, as: :json
+
+      get "/api/me"
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "leaves other sessions of the user logged in" do
+      other = create(:session, user: User.sole)
+      delete "/api/session", headers: headers
+
+      expect(Session.all).to contain_exactly(other)
+    end
+  end
+
+  describe "endpoints without authentication" do
+    let(:queries) { [] }
+
+    def record_queries(&)
+      subscriber = ->(event) { queries << event.payload[:sql] }
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record", &)
+    end
+
+    before { sign_in_as(user_session) }
+
+    [ "/up", "/api/health", "/missing" ].each do |path|
+      it "do no session or cookie work on #{path}" do
+        record_queries { get path }
+
+        expect(queries.grep(/"sessions"|"users"/)).to be_empty
+        expect(session_cookie_line).to be_nil
+      end
+    end
+
+    it "create anonymous links without looking at the session" do
+      record_queries do
+        post "/api/links", params: { link: { url: "https://example.com" } },
+          headers: { "Origin" => "http://localhost:3001" }, as: :json
+      end
+
+      expect(response).to have_http_status(:created)
+      expect(queries.grep(/"sessions"|"users"/)).to be_empty
+    end
+  end
+end

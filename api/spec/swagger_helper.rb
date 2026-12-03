@@ -12,6 +12,12 @@ RSpec.configure do |config|
       servers: [ { url: "/" } ],
       paths: {},
       components: {
+        securitySchemes: {
+          session_cookie: {
+            type: :apiKey, in: :cookie, name: "session_id",
+            description: "Signed, HttpOnly cookie set by sign-up and login"
+          }
+        },
         schemas: {
           Error: {
             type: :object,
@@ -56,6 +62,41 @@ RSpec.configure do |config|
                     pattern: "^[A-Za-z0-9_-]{3,30}$",
                     description: "Optional custom code: unique (case-sensitive) and not a reserved word in any case"
                   }
+                }
+              }
+            }
+          },
+          User: {
+            type: :object,
+            required: %w[email_address],
+            properties: {
+              email_address: { type: :string, format: :email, example: "user@example.com" }
+            }
+          },
+          UserCreate: {
+            type: :object,
+            required: %w[user],
+            properties: {
+              user: {
+                type: :object,
+                required: %w[email_address password],
+                properties: {
+                  email_address: { type: :string, format: :email, maxLength: 254, example: "user@example.com" },
+                  password: { type: :string, format: :password, minLength: 12, description: "At most 72 bytes" }
+                }
+              }
+            }
+          },
+          SessionCreate: {
+            type: :object,
+            required: %w[session],
+            properties: {
+              session: {
+                type: :object,
+                required: %w[email_address password],
+                properties: {
+                  email_address: { type: :string, example: "user@example.com" },
+                  password: { type: :string, format: :password }
                 }
               }
             }

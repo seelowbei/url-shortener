@@ -1,0 +1,148 @@
+RSpec.shared_examples "a credentials endpoint" do |path, key|
+  let(:valid_body) { { key => { email_address: "user@example.com", password: "correct-horse-battery" } } }
+  let(:json_headers) { { "Origin" => "http://localhost:3001", "Content-Type" => "application/json" } }
+
+  def error
+    response.parsed_body.fetch("error")
+  end
+
+  describe "malformed parameters" do
+    {
+      "a number" => 123_456_789_012, "a boolean" => true, "an array" => [ "a" ], "an object" => { a: 1 },
+      "a null byte" => "correct-horse\0battery"
+    }.each do |description, value|
+      %i[email_address password].each do |field|
+        it "responds with 400 when #{field} is #{description}" do
+          post path, params: { key => valid_body[key].merge(field => value) }, headers: json_headers, as: :json
+
+          expect(response).to have_http_status(:bad_request)
+          expect(error).to eq(
+            "code" => "bad_request", "message" => "Missing or invalid parameter: #{field}", "fields" => nil
+          )
+        end
+      end
+    end
+
+    [ "x", [ "x" ], nil, {} ].each do |value|
+      it "responds with 400 when #{key} is #{value.inspect}" do
+        post path, params: { key => value }, headers: json_headers, as: :json
+
+        expect(response).to have_http_status(:bad_request)
+        expect(error["message"]).to eq("Missing or invalid parameter: #{key}")
+      end
+    end
+
+    {
+      "malformed JSON" => "{",
+      "invalid UTF-8" => "{\"#{key}\":{\"email_address\":\"a\xFF@example.com\",\"password\":\"aaaaaaaaaaaa\"}}".b,
+      "a lone surrogate" => "{\"#{key}\":{\"email_address\":\"a\\ud800@example.com\",\"password\":\"aaaaaaaaaaaa\"}}"
+    }.each do |description, body|
+      it "responds with 400 to #{description}" do
+        post path, params: body, headers: json_headers
+
+        expect(response).to have_http_status(:bad_request)
+        expect(error).to eq("code" => "bad_request", "message" => "Malformed request body", "fields" => nil)
+      end
+    end
+
+    it "responds with 400 to a form body with invalid UTF-8" do
+      post path, params: "#{key}[email_address]=%FF",
+        headers: json_headers.merge("Content-Type" => "application/x-www-form-urlencoded")
+
+      expect(response).to have_http_status(:bad_request)
+      expect(error["code"]).to eq("bad_request")
+    end
+  end
+
+  describe "rate limit" do
+    let(:store) { ActiveSupport::Cache::MemoryStore.new }
+    let(:rate_limit_keys) { [] }
+
+    def post_empty(to: endpoint, from: "203.0.113.7")
+      post to, params: "{}", headers: json_headers.merge("REMOTE_ADDR" => from)
+    end
+
+    let(:endpoint) { path }
+
+    before do
+      allow(Rails.cache).to receive(:increment) do |cache_key, *args, **options|
+        rate_limit_keys << cache_key
+        store.increment(cache_key, *args, **options)
+      end
+      10.times { post_empty }
+    end
+
+    it "allows 10 requests" do
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it "rejects the 11th request, even with valid parameters" do
+      post path, params: valid_body, headers: json_headers.merge("REMOTE_ADDR" => "203.0.113.7"), as: :json
+
+      expect(response).to have_http_status(:too_many_requests)
+      expect(error["code"]).to eq("rate_limited")
+      expect(session_cookie_line).to be_nil
+    end
+
+    it "counts requests per 3 minutes" do
+      expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 3.minutes).exactly(10).times
+    end
+
+    it "counts other clients separately" do
+      post_empty(from: "203.0.113.8")
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    (%w[/api/registrations /api/session /api/links] - [ path ]).each do |other_path|
+      it "counts #{other_path} separately" do
+        post_empty(to: other_path)
+
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
+
+    it "doesn't put the IP in the key" do
+      expect(rate_limit_keys.uniq).to contain_exactly(match(%r{\Arate-limit:api/(sessions|registrations):\h{64}\z}))
+    end
+  end
+
+  describe "the session cookie" do
+    subject(:attributes) do
+      session_cookie_line.split("; ").drop(1).to_h do |attribute|
+        name, value = attribute.split("=", 2)
+        [ name.downcase, value ]
+      end
+    end
+
+    let(:cookie_request) { -> { post path, params: valid_body, headers: json_headers, as: :json } }
+
+    it "is HttpOnly, SameSite=Lax, for every path, without a Domain, and not Secure outside production" do
+      cookie_request.call
+
+      expect(attributes.keys).to contain_exactly("path", "expires", "httponly", "samesite")
+      expect(attributes).to include("path" => "/", "samesite" => match(/\Alax\z/i))
+    end
+
+    it "expires with the session" do
+      cookie_request.call
+
+      expect(Time.httpdate(attributes["expires"])).to eq(Session.sole.expires_at.floor)
+    end
+
+    it "is Secure in production" do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("production"))
+      https!
+
+      cookie_request.call
+
+      expect(attributes).to include("secure")
+    end
+
+    it "is signed, not the bare session id" do
+      cookie_request.call
+
+      expect(cookies[:session_id]).not_to eq(Session.sole.id.to_s)
+    end
+  end
+end
