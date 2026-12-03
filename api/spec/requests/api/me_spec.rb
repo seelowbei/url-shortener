@@ -203,15 +203,5 @@ RSpec.describe "Me API", type: :request do
         expect(session_cookie_line).to be_nil
       end
     end
-
-    it "create anonymous links without looking at the session" do
-      record_queries do
-        post "/api/links", params: { link: { url: "https://example.com" } },
-          headers: { "Origin" => "http://localhost:3001" }, as: :json
-      end
-
-      expect(response).to have_http_status(:created)
-      expect(queries.grep(/"sessions"|"users"/)).to be_empty
-    end
   end
 end

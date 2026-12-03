@@ -1,5 +1,5 @@
 class Api::LinksController < Api::BaseController
-  allow_unauthenticated_access only: :create
+  allow_optional_authentication only: :create
   rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest
 
   def create

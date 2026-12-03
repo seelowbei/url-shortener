@@ -1,14 +1,21 @@
 require "swagger_helper"
+require "support/session_cookies"
 
 RSpec.describe "Links API", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+  include SessionCookies
+
   path "/api/links" do
     post "Shorten a URL" do
       tags "Links"
       operationId "createLink"
-      description "Anonymous for now. Rate limited to 10 creates a minute per client. " \
+      description "Open to anonymous users; a logged-in user's link belongs to their account. " \
+        "Rate limited to 10 creates a minute per client. " \
+        "An invalid or expired session cookie is treated as anonymous. " \
         "State-changing requests must send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
+      security [ {}, { session_cookie: [] } ]
       parameter name: :Origin, in: :header, required: false, schema: { type: :string },
         description: "Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403"
       parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/LinkCreate" }
@@ -87,9 +94,86 @@ RSpec.describe "Links API", type: :request do
     let(:params) { { link: { url: "https://example.com/page" } } }
     let(:headers) { { "Origin" => "http://localhost:3001" } }
 
+    let(:user_session) { create(:session) }
+    let(:queries) { [] }
+
+    def record_queries(&)
+      subscriber = ->(event) { queries << event.payload[:sql] }
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record", &)
+    end
+
     it "creates an anonymous link" do
       expect { create_link }.to change(Link, :count).by(1)
       expect(Link.sole.user_id).to be_nil
+    end
+
+    it "doesn't look up a session without a cookie" do
+      record_queries { create_link }
+
+      expect(response).to have_http_status(:created)
+      expect(queries.grep(/"sessions"|"users"/)).to be_empty
+    end
+
+    context "when logged in" do
+      before { sign_in_as(user_session) }
+
+      it "creates a link owned by the user" do
+        create_link
+
+        expect(response).to have_http_status(:created)
+        expect(Link.sole.user).to eq(user_session.user)
+      end
+
+      context "with an alias" do
+        let(:params) { { link: { url: "https://example.com/page", alias: "my-docs" } } }
+
+        it "creates the aliased link owned by the user" do
+          create_link
+
+          expect(Link.sole).to have_attributes(code: "my-docs", user: user_session.user)
+        end
+      end
+
+      it "returns the same body as for an anonymous link" do
+        create_link
+
+        expect(response.parsed_body.keys).to contain_exactly("code", "short_url", "destination_url")
+      end
+    end
+
+    context "with an expired session cookie" do
+      before do
+        travel_to(Time.utc(2026, 1, 1)) { sign_in_as(user_session) }
+      end
+
+      it "creates an anonymous link" do
+        travel_to(Time.utc(2026, 1, 1) + 30.days) { create_link }
+
+        expect(response).to have_http_status(:created)
+        expect(Link.sole.user_id).to be_nil
+      end
+    end
+
+    context "with a tampered session cookie" do
+      let(:headers) { super().merge("Cookie" => "session_id=#{user_session.token.succ}") }
+
+      it "creates an anonymous link" do
+        create_link
+
+        expect(response).to have_http_status(:created)
+        expect(Link.sole.user_id).to be_nil
+      end
+    end
+
+    context "with a session cookie that isn't a token" do
+      let(:headers) { super().merge("Cookie" => "session_id=#{user_session.id}") }
+
+      it "creates an anonymous link" do
+        create_link
+
+        expect(response).to have_http_status(:created)
+        expect(Link.sole.user_id).to be_nil
+      end
     end
 
     context "with an alias" do
