@@ -2,6 +2,8 @@ require "rails_helper"
 
 RSpec.describe Api::BaseController, type: :controller do
   controller(described_class) do
+    allow_unauthenticated_access
+
     def index
       head :ok
     end
@@ -202,7 +204,7 @@ RSpec.describe Api::BaseController, type: :controller do
 
         expect(response).to have_http_status(:too_many_requests)
         expect(json_error).to eq(
-          "code" => "rate_limited", "message" => "Too many requests, try again in a minute", "fields" => nil
+          "code" => "rate_limited", "message" => "Too many requests, try again later", "fields" => nil
         )
       end
     end
@@ -228,6 +230,8 @@ RSpec.describe Api::BaseController, type: :controller do
 
   describe "an unknown Result error" do
     controller(described_class) do
+      allow_unauthenticated_access
+
       def index
         render_failure(Result.failure(:unknown))
       end

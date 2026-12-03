@@ -6,10 +6,10 @@
 
 ```
 users
-  id, email_address (unique, citext), password_digest, timestamps
+  id, email (unique, citext), password_digest, timestamps
 
-sessions                      # Rails 8 auth generator
-  id, user_id, user_agent, timestamps
+sessions                      # Rails 8 auth generator, plus a hashed token
+  id, user_id, user_agent, token_digest (unique), timestamps
 
 links
   id               bigint pk
@@ -51,6 +51,34 @@ links
 
 Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500).
 
+**Auth endpoints:**
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/registrations` | `{ "user": { "email", "password" } }` | 201, user, sets the cookie | 400, 403, 422, 429 |
+| `POST /api/session` | `{ "session": { "email", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
+| `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
+| `GET /api/me` | – | 200, user | 401 `unauthenticated` |
+
+- The user body is `{ "email": "user@example.com" }`.
+- A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
+- The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
+- Every response from these four endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
+- Login always starts a new session, whatever cookie the request carries, and never ends another one.
+- The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
+
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
 **CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403.
+
+## Mobile clients (not built)
+
+Only the web app is built. When a native mobile app is needed, add bearer tokens alongside the cookie as their own build step. Sessions stay as they are: the same `sessions` row, random token, SHA-256 digest, 30-day expiry and instant revocation.
+
+- **Why the cookie isn't enough:** native HTTP clients handle cookies awkwardly, and the norm is a token in `Authorization: Bearer <token>`, kept in the iOS Keychain or Android Keystore. Native apps also send no `Origin`, so today every state-changing request from one, login included, gets 403. The app would call `https://go.cellow.space/api/*` directly, not through the Next.js rewrite.
+- **Login:** a mobile login (for example `POST /api/tokens`, or `POST /api/session` with a client flag) returns `{ "token": "...", "expires_at": "...", "user": { ... } }` and sets no cookie. Sign-up gets the same variant. Same credential rules, error codes and rate limits as the web endpoints.
+- **Requests:** the `Authentication` concern also reads `Authorization: Bearer <token>` and looks it up with `Session.find_active_by_token`. A request may carry the cookie or the header, not both (400).
+- **CSRF:** requests authenticated by the bearer header skip the Origin check, because browsers never send that header on their own. Cookie requests keep the check. The mobile login and sign-up must not set a cookie, or they would reopen login CSRF.
+- **Logout:** `DELETE /api/session` with the header deletes the row. The app then deletes its stored token.
+- **Rate limits:** unchanged, keyed by IP and by account. Without the Next.js proxy the client IP is the connecting address.
+- **Spec work when it's built:** OpenAPI security scheme for the bearer token, request specs for the header path (including that it skips the Origin check and that cookie requests don't), and updates to this section, [backend](backend.md) and [product](product.md).

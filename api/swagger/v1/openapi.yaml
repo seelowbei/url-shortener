@@ -59,7 +59,177 @@ paths:
             schema:
               "$ref": "#/components/schemas/LinkCreate"
         required: true
+  "/api/me":
+    get:
+      summary: Current user
+      tags:
+      - Auth
+      operationId: getMe
+      security:
+      - session_cookie: []
+      responses:
+        '200':
+          description: the logged-in user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/registrations":
+    post:
+      summary: Sign up
+      tags:
+      - Auth
+      operationId: signUp
+      description: Creates the user, logs them in and sets the session_id cookie.
+        Rate limited to 10 requests per 3 minutes per client. Must send an allowed
+        Origin header.
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '201':
+          description: signed up and logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '400':
+          description: missing or invalid parameter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: invalid email address or password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: rate limited
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserCreate"
+        required: true
+  "/api/session":
+    post:
+      summary: Log in
+      tags:
+      - Auth
+      operationId: logIn
+      description: Starts a new session and sets the session_id cookie, which expires
+        30 days later. Rate limited to 10 requests per 3 minutes per client and 10
+        attempts an hour per account. Must send an allowed Origin header.
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '201':
+          description: logged in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/User"
+        '400':
+          description: missing or invalid parameter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unknown email address or wrong password (invalid_credentials)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: rate limited
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SessionCreate"
+        required: true
+    delete:
+      summary: Log out
+      tags:
+      - Auth
+      operationId: logOut
+      description: Deletes the session and clears the session_id cookie. Must send
+        an allowed Origin header.
+      security:
+      - session_cookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '204':
+          description: logged out
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
 components:
+  securitySchemes:
+    session_cookie:
+      type: apiKey
+      in: cookie
+      name: session_id
+      description: HttpOnly cookie set by sign-up and login; named __Host-session_id
+        in staging and production
   schemas:
     Error:
       type: object
@@ -123,3 +293,50 @@ components:
               pattern: "^[A-Za-z0-9_-]{3,30}$"
               description: 'Optional custom code: unique (case-sensitive) and not
                 a reserved word in any case'
+    User:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+    UserCreate:
+      type: object
+      required:
+      - user
+      properties:
+        user:
+          type: object
+          required:
+          - email
+          - password
+          properties:
+            email:
+              type: string
+              format: email
+              maxLength: 254
+              example: user@example.com
+            password:
+              type: string
+              format: password
+              minLength: 12
+              description: At most 72 bytes
+    SessionCreate:
+      type: object
+      required:
+      - session
+      properties:
+        session:
+          type: object
+          required:
+          - email
+          - password
+          properties:
+            email:
+              type: string
+              example: user@example.com
+            password:
+              type: string
+              format: password
