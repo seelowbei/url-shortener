@@ -63,6 +63,10 @@ describe("HeaderAccount", () => {
     expect(
       await screen.findByText(`Signed in as ${testUser.email}`),
     ).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Account" })).toHaveAttribute(
+      "href",
+      "/account",
+    );
     expect(screen.getByRole("menuitem", { name: "Log out" })).toBeVisible();
   });
 
