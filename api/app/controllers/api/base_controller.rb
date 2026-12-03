@@ -38,6 +38,11 @@ class Api::BaseController < ApplicationController
       rate_limit_digest(client_ip)
     end
 
+    def account_rate_limit_digest(email)
+      user = User.find_by(email:)
+      rate_limit_digest(known_device_for?(user) ? "#{email}:#{known_device_id}" : email)
+    end
+
     def rate_limit_digest(value)
       key = Rails.application.key_generator.generate_key(RATE_LIMIT_SALT, 32)
       OpenSSL::HMAC.hexdigest("SHA256", key, value)

@@ -82,6 +82,7 @@ Rails.application.configure do
 
   # The __Host- prefix makes browsers require Secure, Path=/ and no Domain, so no subdomain can set it.
   config.x.session_cookie = "__Host-session_id"
+  config.x.device_cookie = "__Host-device_id"
 
   # kamal-proxy's health check reaches the container by its internal address, not the short host.
   config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
