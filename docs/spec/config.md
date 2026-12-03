@@ -31,7 +31,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | api (query, never sent to the browser) |
 | `SAFE_BROWSING_API_KEY` | api |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (SMTP user name and password; a separate key pair per environment, from a Mailjet sub-account API key for staging, so staging never holds production's; both environments share the account's 200-a-day free quota; required in production) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
-| `MAIL_FROM` (sender address and name: production `cellow.space <no-reply@cellow.space>`, staging `cellow.space staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |
+| `MAIL_FROM` (sender address and name: production `Cellow URL Shortener <no-reply@cellow.space>`, staging `Cellow URL Shortener Staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |
 | `GOOGLE_CLIENT_ID` (OAuth web client ID, public by design: one client for development and staging, another for production; optional: Google login is off when it's unset) | api (clear value in `config/deploy.<destination>.yml`; dev reads it from the environment) |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the same value as the API's `GOOGLE_CLIENT_ID` for that environment; the Google button is hidden when it's unset) | web (Vercel Preview and Production; set locally to try Google login in dev) |
 | `ANALYTICS_ADAPTER` (`posthog`/`fake`) | api |
