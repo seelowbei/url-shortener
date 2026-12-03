@@ -1,0 +1,178 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { http } from "msw";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  apiPath,
+  errorResponse,
+  testPassword,
+  testUser,
+  unauthenticated,
+} from "@/test/handlers";
+import { createTestQueryClient, queryWrapper } from "@/test/query";
+import { server } from "@/test/server";
+
+import { useLogin, useLogout, useMe, useSignup } from "./hooks";
+import { meQueryKey } from "./query-client";
+
+function renderWithClient<T>(hook: () => T, client = createTestQueryClient()) {
+  return { client, ...renderHook(hook, { wrapper: queryWrapper(client) }) };
+}
+
+describe("useMe", () => {
+  it("loads the current user", async () => {
+    const { result } = renderWithClient(() => useMe());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual(testUser);
+  });
+
+  it("becomes null when logged out, and redirects on app routes", async () => {
+    server.use(http.get(apiPath("/api/me"), unauthenticated));
+    const navigate = vi.fn();
+    const client = createTestQueryClient({
+      location: () => ({ pathname: "/dashboard", search: "?page=2" }),
+      navigate,
+    });
+
+    const { result } = renderWithClient(() => useMe(), client);
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(navigate).toHaveBeenCalledWith(
+      "/login?next=%2Fdashboard%3Fpage%3D2",
+    );
+    await waitFor(() => expect(result.current.data).toBeNull());
+  });
+
+  it("does not redirect on public pages", async () => {
+    server.use(http.get(apiPath("/api/me"), unauthenticated));
+    const navigate = vi.fn();
+    const client = createTestQueryClient({
+      location: () => ({ pathname: "/", search: "" }),
+      navigate,
+    });
+
+    const { result } = renderWithClient(() => useMe(), client);
+
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("useLogin", () => {
+  it("logs in and sets me", async () => {
+    const { result, client } = renderWithClient(() => useLogin());
+
+    await act(() =>
+      result.current.mutateAsync({
+        email: testUser.email,
+        password: testPassword,
+      }),
+    );
+
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+
+  it("surfaces invalid_credentials without redirecting or clearing me", async () => {
+    const navigate = vi.fn();
+    const client = createTestQueryClient({
+      location: () => ({ pathname: "/dashboard", search: "" }),
+      navigate,
+    });
+    client.setQueryData(meQueryKey, null);
+    const { result } = renderWithClient(() => useLogin(), client);
+
+    act(() =>
+      result.current.mutate({ email: testUser.email, password: "wrong" }),
+    );
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({
+      status: 401,
+      code: "invalid_credentials",
+    });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("useSignup", () => {
+  it("signs up and sets me", async () => {
+    const { result, client } = renderWithClient(() => useSignup());
+
+    await act(() =>
+      result.current.mutateAsync({
+        email: "new@example.com",
+        password: testPassword,
+      }),
+    );
+
+    expect(client.getQueryData(meQueryKey)).toEqual({
+      email: "new@example.com",
+    });
+  });
+
+  it("exposes validation fields", async () => {
+    server.use(
+      http.post(apiPath("/api/registrations"), () =>
+        errorResponse(422, "validation_failed", "Validation failed", {
+          email: ["has already been taken"],
+        }),
+      ),
+    );
+    const { result, client } = renderWithClient(() => useSignup());
+
+    act(() =>
+      result.current.mutate({ email: testUser.email, password: testPassword }),
+    );
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({
+      fields: { email: ["has already been taken"] },
+    });
+    expect(client.getQueryData(meQueryKey)).toBeUndefined();
+  });
+});
+
+describe("useLogout", () => {
+  it("logs out and clears the cache", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    client.setQueryData(["links", 1], { links: [] });
+    const { result } = renderWithClient(() => useLogout(), client);
+
+    await act(() => result.current.mutateAsync());
+
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+    expect(client.getQueryData(["links", 1])).toBeUndefined();
+  });
+
+  it("clears the cache when the session had already expired", async () => {
+    server.use(http.delete(apiPath("/api/session"), unauthenticated));
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    client.setQueryData(["links", 1], { links: [] });
+    const { result } = renderWithClient(() => useLogout(), client);
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+    expect(client.getQueryData(["links", 1])).toBeUndefined();
+  });
+
+  it("keeps the cache when logout fails for another reason", async () => {
+    server.use(
+      http.delete(apiPath("/api/session"), () =>
+        errorResponse(403, "forbidden_origin", "Origin not allowed"),
+      ),
+    );
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    const { result } = renderWithClient(() => useLogout(), client);
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+});

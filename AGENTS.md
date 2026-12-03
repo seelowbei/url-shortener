@@ -56,6 +56,7 @@ pnpm lint                               # ESLint
 pnpm typecheck                          # route types + tsc --noEmit
 pnpm test                               # Vitest
 pnpm format:check                       # Prettier; `pnpm format` to fix
+pnpm gen:api                            # regenerate src/lib/api/schema.d.ts from openapi.yaml (committed)
 pnpm build                              # production build
 
 cd infra
