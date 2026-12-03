@@ -20,7 +20,7 @@ controllers/
   api/links_controller.rb         index, show, create, update, destroy, qr
   api/stats_controller.rb         GET /api/links/:code/stats
   api/public_stats_controller.rb  GET /api/public/links/:code/stats
-  api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb
+  api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb   (me: show, destroy)
   api/password_resets_controller.rb   POST (request the email), PATCH (set the new password)
   api/google_sessions_controller.rb   POST /api/auth/google
   concerns/authentication.rb      session cookie, 401 JSON, allow_unauthenticated_access
@@ -41,6 +41,9 @@ services/
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   users/register.rb               save the user, duplicate-email race → :invalid, enqueue the welcome email
   users/reset_password.rb         token → user, set the password, delete all sessions → :invalid_token | :invalid
+  users/destroy.rb                confirm (password or Google sub) → lock the user, detach and soft-delete
+                                  their links (update_all: deleted_at, user_id nil, destination ""), delete
+                                  sessions and the user → :confirmation_failed | :demo_account | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email / create (+ welcome email)
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable
@@ -82,7 +85,7 @@ end
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
 | **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
-| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update` and `google_sessions#create`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
+| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. `me#destroy` is keyed by the user ID HMAC instead of the IP (10 an hour). Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
 | **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. Google's ID-token signing keys are fetched and cached by `googleauth` (they rotate rarely), so most Google logins make no outbound call. Mail is never sent during a request. |
@@ -92,7 +95,7 @@ end
 namespace :api do
   resource  :session, only: %i[create destroy]
   resource  :registration, path: "registrations", only: :create
-  get "me", to: "me#show"
+  resource  :me, controller: "me", only: %i[show destroy]
   resource  :password_reset, only: %i[create update]
   post "auth/google", to: "google_sessions#create"
   resources :links, param: :code, only: %i[index show create update destroy] do
