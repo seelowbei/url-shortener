@@ -4,6 +4,9 @@ Rails.application.routes.draw do
 
   namespace :api do
     get "health", to: "/health#show"
+    resource :session, only: %i[create destroy]
+    resource :registration, path: "registrations", only: :create
+    get "me", to: "me#show"
     resources :links, param: :code, only: :create
   end
 

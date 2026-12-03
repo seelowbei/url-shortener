@@ -1,20 +1,28 @@
 class Api::BaseController < ApplicationController
+  include ActionController::Cookies
+  include Authentication
   include ClientIp
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
-  IP_DIGEST_SALT = "rate limit client ip"
+  RATE_LIMIT_SALT = "rate limit"
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: ->(error) { render_invalid(error.record) }
   rescue_from ActionController::ParameterMissing, with: :render_missing_parameter
-  rescue_from ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
+  rescue_from ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
 
-  before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
+  prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
+    def process_action(*args)
+      super
+    rescue ActionController::BadRequest
+      render_malformed_body
+    end
+
     def verify_origin
       render_error :forbidden, :invalid_origin unless allowed_origin?
     end
@@ -27,8 +35,12 @@ class Api::BaseController < ApplicationController
     end
 
     def client_ip_digest
-      key = Rails.application.key_generator.generate_key(IP_DIGEST_SALT, 32)
-      OpenSSL::HMAC.hexdigest("SHA256", key, client_ip)
+      rate_limit_digest(client_ip)
+    end
+
+    def rate_limit_digest(value)
+      key = Rails.application.key_generator.generate_key(RATE_LIMIT_SALT, 32)
+      OpenSSL::HMAC.hexdigest("SHA256", key, value)
     end
 
     def render_failure(result)

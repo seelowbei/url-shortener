@@ -13,7 +13,36 @@ RSpec.describe Session do
   end
 
   it "doesn't store an IP address" do
-    expect(described_class.column_names).to contain_exactly("id", "user_id", "user_agent", "created_at", "updated_at")
+    expect(described_class.column_names).to contain_exactly("id", "user_id", "user_agent", "token_digest", "created_at", "updated_at")
+  end
+
+  describe "token" do
+    it "is random and kept only as a SHA-256 digest" do
+      other = create(:session)
+
+      expect(session.token).to match(/\A[A-Za-z0-9_-]{43}\z/)
+      expect(session.token).not_to eq(other.token)
+      expect(described_class.find(session.id).attributes.values).not_to include(session.token)
+      expect(session.token_digest).to eq(Digest::SHA256.hexdigest(session.token))
+    end
+
+    it "finds the active session" do
+      expect(described_class.find_active_by_token(session.token)).to eq(session)
+    end
+
+    [ nil, "", 123, [ "x" ], "\xFF".b ].each do |token|
+      it "finds nothing for #{token.inspect}" do
+        session
+
+        expect(described_class.find_active_by_token(token)).to be_nil
+      end
+    end
+
+    it "must be unique" do
+      other = create(:session)
+
+      expect { other.update_columns(token_digest: session.token_digest) }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
   end
 
   describe "expiry" do
