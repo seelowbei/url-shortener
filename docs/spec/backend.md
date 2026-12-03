@@ -53,7 +53,7 @@ Env vars are read once at boot into `Rails.application.config.x.*` (for example 
 
 ## Services and Result
 ```ruby
-result = Links::Create.call(url:, custom_alias:)   # user: Current.user comes with auth (step 4)
+result = Links::Create.call(url:, user: Current.user, custom_alias:)   # user is nil for anonymous links
 if result.success?
   render json: LinkResource.new(result.value).serialize, status: :created
 else
@@ -67,11 +67,11 @@ end
 
 | Concern | Implementation |
 |---|---|
-| **Authorization** | Owner scoping only: `Current.user.links.live.find_by!(code:)`. A miss → `RecordNotFound` → 404 (other users' links stay hidden). No Pundit. |
+| **Authorization** | Owner scoping only: `Current.user.links.live.find_by!(code:)`. A miss → `RecordNotFound` → 404 (other users' links stay hidden). No Pundit. `links#create` uses `allow_optional_authentication`: it resumes the session when there is one, and a missing, invalid or expired cookie makes the request anonymous instead of a 401. |
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
 | **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
-| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes). Logged-in `links#create` is keyed by user ID. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
+| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
 | **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. |

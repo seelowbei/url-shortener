@@ -2,9 +2,10 @@ require "rails_helper"
 
 RSpec.describe Links::Create do
   describe ".call" do
-    subject(:result) { described_class.call(url:, custom_alias:) }
+    subject(:result) { described_class.call(url:, user:, custom_alias:) }
 
     let(:url) { "https://example.com/page" }
+    let(:user) { nil }
     let(:custom_alias) { nil }
     let(:link) { result.value }
 
@@ -26,7 +27,25 @@ RSpec.describe Links::Create do
     end
 
     it "can be called without an alias" do
-      expect(described_class.call(url:)).to be_success
+      expect(described_class.call(url:, user:)).to be_success
+    end
+
+    context "with a user" do
+      let(:user) { create(:user) }
+
+      it "saves the link under a generated code for the user" do
+        expect(link).to be_persisted
+        expect(link.reload).to have_attributes(user:, custom_alias: false)
+      end
+
+      context "and an alias" do
+        let(:custom_alias) { "my-docs" }
+
+        it "saves the link under the alias for the user" do
+          expect(link).to be_persisted
+          expect(link.reload).to have_attributes(user:, code: "my-docs", custom_alias: true)
+        end
+      end
     end
 
     context "when the URL has surrounding whitespace" do
@@ -52,7 +71,7 @@ RSpec.describe Links::Create do
 
       it "saves the link under the alias" do
         expect(link).to be_persisted
-        expect(link).to have_attributes(code: "my-docs", custom_alias: true)
+        expect(link).to have_attributes(code: "my-docs", custom_alias: true, user_id: nil)
       end
 
       context "when the URL is invalid" do

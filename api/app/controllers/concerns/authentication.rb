@@ -9,9 +9,18 @@ module Authentication
     def allow_unauthenticated_access(**options)
       skip_before_action :require_authentication, **options
     end
+
+    def allow_optional_authentication(**options)
+      allow_unauthenticated_access(**options)
+      before_action :resume_session, **options
+    end
   end
 
   private
+    def authenticated?
+      Current.session.present?
+    end
+
     def require_authentication
       resume_session || request_authentication
     end
@@ -21,7 +30,10 @@ module Authentication
     end
 
     def find_session_by_cookie
-      Session.find_active_by_token(cookies[session_cookie])
+      token = cookies[session_cookie]
+      session = Session.find_active_by_token(token)
+      delete_session_cookie if session.nil? && !token.to_s.empty?
+      session
     end
 
     def request_authentication
@@ -41,6 +53,10 @@ module Authentication
 
     def terminate_session
       Current.session.destroy!
+      delete_session_cookie
+    end
+
+    def delete_session_cookie
       cookies.delete(session_cookie, secure: secure_session_cookie?)
     end
 
