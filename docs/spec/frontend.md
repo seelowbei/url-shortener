@@ -11,9 +11,10 @@
 ## Routes (`/web/src/app`)
 ```
 (marketing)/page.tsx          Landing + shorten form (anonymous OK)
+(auth)/layout.tsx             Centered card layout for login and sign-up
 (auth)/login/page.tsx         Login + "Try the demo"
 (auth)/signup/page.tsx        Sign up
-(app)/layout.tsx              Signed-in shell: nav, user menu, staging banner
+(app)/layout.tsx              Signed-in shell: waits for `me`, staging banner
 (app)/dashboard/page.tsx      Links table (paginated)
 (app)/links/[code]/page.tsx   Link detail: analytics, QR, edit / disable / delete / public toggle
 stats/[code]/page.tsx         Public stats
@@ -28,7 +29,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 | Page | Rendering | Data |
 |---|---|---|
 | Landing | Static shell + client-side form | `POST /api/links` via a TanStack mutation |
-| Login / signup | Client | `POST /api/session` / `/api/registrations`. On success, invalidate `me` and go to `?next=` or `/dashboard` |
+| Login / signup | Static shell + client form (the `?next=` read streams in) | `POST /api/session` / `/api/registrations`. On success, set `me` to the returned user and go to `?next=` or `/dashboard` |
 | Dashboard | Client | `GET /api/links?page=`, with `keepPreviousData` for smooth paging |
 | Link detail | Client | `GET /api/links/:code`, `GET /api/links/:code/stats?range=`, QR `<img src="/api/links/:code/qr.svg">` |
 | Public stats | **Server Component**, `revalidate: 60` | Fetched server-side from `${API_ORIGIN}/api/public/links/:code/stats`, no cookie. A 404 from Rails shows `notFound()`. |
@@ -48,18 +49,21 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
   - Mutations invalidate the affected keys. Disabling a link and toggling public stats update the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
 - `src/lib/api/query-client.ts`: one QueryClient per server render and one in the browser (`src/components/query-provider.tsx`, in the root layout). Queries don't retry 4xx errors.
-- **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login and sign-up set `me` to the returned user; logout clears the whole cache, and so does a logout that gets `unauthenticated`.
+- **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login and sign-up set `me` to the returned user. Logout, and a logout that gets `unauthenticated`, remove every other query and set `me` to `null` (not `queryClient.clear()`, which would leave mounted `useMe` observers showing the old user).
 
 ## Auth in the frontend
-- `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
-- `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded.
+- `proxy.ts` (Next.js 16's name for middleware) also matches the `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), besides `/api` ([rewrites](#rendering-and-data-fetching)). If the `session_id` cookie is missing, it redirects (307) to `/login?next=<path and query>`; on those routes it doesn't forward the visitor's IP. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
+- `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded, or an error with "Try again" if it fails for a reason other than 401. Because the page only renders in the browser, every `(app)` page sets `export const instant = false`; otherwise Next.js reports it as a dropped segment in instant-navigation validation.
+- The site header shows "Log in" and "Sign up" to logged-out visitors, and a "Dashboard" link plus the user menu (email, "Log out") to logged-in users. Logging out calls `useLogout`, then goes to `/login`; a failure other than 401 shows a toast and stays put.
+- Login and sign-up are client forms (`src/components/auth/`). A logged-in visitor is sent on to `?next=` or `/dashboard`, and that same redirect fires after a successful submit. They link to each other, keeping `?next=`.
+- Server errors on the forms (`src/lib/form-errors.ts`): `fields` go onto the matching inputs with `setError` (prefixed with the field name, e.g. "Email has already been taken."); `invalid_credentials` → "Wrong email or password."; 429 → "Slow down — try again later."; `network_error` → a "couldn't reach the server" message; anything else → "Something went wrong. Try again." Form-level messages use `role="alert"`.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
-- `?next=` only accepts same-origin relative paths, to prevent open redirects: `safeNextPath()` in `src/lib/auth-redirect.ts` rejects anything that isn't a single-slash path (`//host`, backslashes, control characters, absolute URLs) and returns it normalized. `isAppPath()` and `loginPath()` live there too.
+- `?next=` only accepts same-origin relative paths, to prevent open redirects: `safeNextPath()` in `src/lib/auth-redirect.ts` rejects anything that isn't a single-slash path (`//host`, backslashes, control characters, absolute URLs) and returns it normalized. `isAppPath()` and `loginPath()` live there too. The auth pages also drop a `next` that points at `/login` or `/signup` (`nextParam()` in `src/lib/auth-next.ts`).
 
 ## UI
 - **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
 - **Forms:** react-hook-form + zod.
-  - The zod schemas mirror the server's basic rules (URL format, alias pattern). The server stays the source of truth.
+  - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required). The server stays the source of truth.
   - An `ApiError.fields` from Rails is mapped onto the form with `setError`, so server validation messages appear next to the right input.
 - **Charts** (shadcn chart on Recharts):
   - clicks over time: area chart
@@ -71,6 +75,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - **Staging banner** when `NEXT_PUBLIC_APP_ENV=staging`. The footer shows `NEXT_PUBLIC_APP_VERSION`.
 - **Accessibility:**
   - Every input has a label, focus is visible, and dialogs trap focus (Radix behavior).
+  - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`).
   - Charts get a visually hidden data table or `aria-label` summary.
   - `@axe-core/playwright` runs in the e2e test.
 - **Responsive:** the dashboard table turns into cards below `md`, and charts stack vertically.
@@ -85,13 +90,16 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 ```
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
-components/          app components: ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
+components/auth/     LoginForm, SignupForm and their shared field, card and redirect parts
+components/          app components: AppShell, SiteHeader, HeaderAccount, UserMenu, ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
 lib/auth-redirect.ts (app) route check and safe ?next= paths
+lib/auth-next.ts     ?next= handling on the auth pages
+lib/form-errors.ts   ApiError → form errors and messages
 lib/validation.ts    zod schemas
 lib/utils.ts         cn(), formatters
-proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes (step 4)
-test/                MSW server and handlers (typed from schema.d.ts), QueryClient test utils
+proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes
+test/                MSW server and handlers (typed from schema.d.ts), QueryClient and render test utils
 e2e/                 Playwright specs
 ```
 
