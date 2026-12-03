@@ -65,6 +65,7 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 - The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
 - Every response from these four endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
 - Login always starts a new session, whatever cookie the request carries, and never ends another one.
+- Every endpoint that looks up the session deletes a non-empty session cookie that matches no active session, with the same attributes as logout, on its 401 or anonymous response. A valid cookie is never sent back, and endpoints that don't authenticate (`/up`, `/api/health`, redirects) never touch the cookie.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.

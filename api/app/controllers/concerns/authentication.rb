@@ -30,7 +30,10 @@ module Authentication
     end
 
     def find_session_by_cookie
-      Session.find_active_by_token(cookies[session_cookie])
+      token = cookies[session_cookie]
+      session = Session.find_active_by_token(token)
+      delete_session_cookie if session.nil? && !token.to_s.empty?
+      session
     end
 
     def request_authentication
@@ -50,6 +53,10 @@ module Authentication
 
     def terminate_session
       Current.session.destroy!
+      delete_session_cookie
+    end
+
+    def delete_session_cookie
       cookies.delete(session_cookie, secure: secure_session_cookie?)
     end
 
