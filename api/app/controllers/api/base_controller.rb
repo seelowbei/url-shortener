@@ -5,6 +5,7 @@ class Api::BaseController < ApplicationController
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
   RATE_LIMIT_SALT = "rate limit"
+  IPV6_RATE_LIMIT_PREFIX = 64
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
@@ -35,7 +36,14 @@ class Api::BaseController < ApplicationController
     end
 
     def client_ip_digest
-      rate_limit_digest(client_ip)
+      rate_limit_digest(rate_limit_network(client_ip))
+    end
+
+    def rate_limit_network(ip)
+      address = IPAddr.new(ip).native
+      address.ipv6? ? address.mask(IPV6_RATE_LIMIT_PREFIX).to_s : address.to_s
+    rescue IPAddr::Error, ArgumentError
+      ip.to_s
     end
 
     def account_rate_limit_digest(email)

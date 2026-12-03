@@ -128,4 +128,22 @@ RSpec.describe "API client IP", type: :request do
       expect(response).to have_http_status(:created)
     end
   end
+
+  describe "IPv6 networks" do
+    it "counts every address in one /64 as one client" do
+      expect(rate_limit_key_for(from: "2001:db8:1:2::7")).to eq(rate_limit_key_for(from: "2001:db8:1:2:ffff:1:2:3"))
+    end
+
+    it "counts different /64 networks separately" do
+      expect(rate_limit_key_for(from: "2001:db8:1:2::7")).not_to eq(rate_limit_key_for(from: "2001:db8:1:3::7"))
+    end
+
+    it "counts an IPv4-mapped address as the IPv4 address" do
+      expect(rate_limit_key_for(from: "::ffff:203.0.113.7")).to eq(rate_limit_key_for(from: "203.0.113.7"))
+    end
+
+    it "keeps IPv4 addresses apart" do
+      expect(rate_limit_key_for(from: "203.0.113.7")).not_to eq(rate_limit_key_for(from: "203.0.113.8"))
+    end
+  end
 end
