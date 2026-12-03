@@ -43,4 +43,29 @@ RSpec.describe PasswordsMailer do
       end
     end
   end
+
+  describe "#changed" do
+    subject(:message) { described_class.with(user:).changed }
+
+    let(:user) { build(:user, email: "user@example.com") }
+
+    it "goes to the user" do
+      expect(message.to).to eq([ "user@example.com" ])
+      expect(message.subject).to eq("Your Cellow URL Shortener password was changed")
+    end
+
+    it "points to password reset in both parts" do
+      forgot_password_url = "#{Rails.configuration.x.app_origin}/forgot-password"
+
+      expect(message.html_part.body.to_s).to include(%(href="#{forgot_password_url}"))
+      expect(message.text_part.body.to_s).to include(forgot_password_url)
+    end
+
+    it "keeps Mailjet tracking off and asks not to reply" do
+      expect(message["X-Mailjet-TrackClick"].value).to eq("0")
+      [ message.html_part, message.text_part ].each do |part|
+        expect(part.body.to_s).to include("please don't reply to it")
+      end
+    end
+  end
 end
