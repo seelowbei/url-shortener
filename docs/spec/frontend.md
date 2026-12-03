@@ -49,7 +49,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - **Global handling of 401:** on an `unauthenticated` error, a QueryClient `onError` clears the `me` query and, only on `(app)` routes, sends the user to `/login?next=<current path>`. `invalid_credentials` is shown on the login form.
 
 ## Auth in the frontend
-- `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions.
+- `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
 - `?next=` only accepts same-origin relative paths, to prevent open redirects.

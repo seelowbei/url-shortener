@@ -31,6 +31,7 @@ What the app does and how each feature is accepted.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
+- A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
 - Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
 - The login page has a "Try the demo" button that logs in as the seeded demo user.
 
