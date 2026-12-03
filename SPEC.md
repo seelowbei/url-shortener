@@ -39,7 +39,7 @@ Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rail
                                                            └──► Postgres 17 (Kamal accessory, same VM)
 ```
 
-Everything except the VMs runs on free tiers: Vercel Hobby, PostHog Free, Sentry Developer, UptimeRobot Free, Cloudflare DNS Free, Pulumi Cloud, Tailscale and GitHub Actions. The paid items are the `cellow.space` domain (yearly renewal) and AWS (two EC2 VMs in Singapore plus an S3 backup bucket). AWS is budgeted at about $20/month, with staging stopped when not in use.
+Everything except the VMs runs on free tiers: Vercel Hobby, PostHog Free, Mailjet Free (6,000 emails a month, 200 a day), Google Identity Services (Google login, free), Sentry Developer, UptimeRobot Free, Cloudflare DNS Free, Pulumi Cloud, Tailscale and GitHub Actions. The paid items are the `cellow.space` domain (yearly renewal) and AWS (two EC2 VMs in Singapore plus an S3 backup bucket). AWS is budgeted at about $20/month, with staging stopped when not in use.
 
 Repo layout (monorepo):
 
@@ -102,7 +102,15 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
    9. **Monitoring:** UptimeRobot on production `/up` (staging is stopped most of the time, so it isn't monitored), and Sentry projects for Rails and Next.js, tagged with release, environment and commit, without personal data.
       Done when: after the next release, a test exception from each app shows up in Sentry tagged with that version / `production`, and a temporary UptimeRobot monitor on staging's `/up` alerts when staging's Rails container is stopped (then the monitor is deleted).
 3. Links model, code generation, `POST /api/links`, redirect
-4. Auth (generator + first-party cookie through the Next.js `/api` rewrite)
+4. **Auth:**
+   1. **Email and password:** the generator, sign-up, login, logout, `me`, the first-party cookie through the Next.js `/api` rewrite, and the login and sign-up pages.
+      Done when: on staging, signing up, logging out and logging back in work, and `(app)` routes send a logged-out visitor to `/login`.
+   2. **Mail and the welcome email:** a Mailjet account with tracking off and a staging sub-account key pair, the sender domain verified through the prod stack's mail DNS records (you run `pulumi up`), `MAILJET_*` secrets in both GitHub environments, Action Mailer over SMTP with `deliver_later`, `letter_opener_web` in dev, and the welcome email on sign-up.
+      Done when: signing up on staging delivers the welcome email to a real inbox, and its headers show SPF, DKIM and DMARC passing.
+   3. **Password reset:** `POST` / `PATCH /api/password_reset`, the reset email, and the forgot-password and reset-password pages, with the "Forgot password?" link on login.
+      Done when: on staging, the emailed link sets a new password, after which the old password, the used link and the earlier sessions are all rejected.
+   4. **Google login:** a Google Cloud project with an OAuth consent screen (`openid email profile`, published) and two web clients (development + staging origins, production origin), `GOOGLE_CLIENT_ID` in both apps' config, `POST /api/auth/google`, and the Google button on login and sign-up.
+      Done when: on staging, a new Google user lands on the dashboard and gets the welcome email, and a Google login with the email of an existing password account links to it.
 5. Dashboard: list / edit / disable / delete / QR, the landing page shorten form, and the Playwright e2e (shorten → sign up → dashboard)
 6. Analytics adapter, `ClickJob`, PostHog capture
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
