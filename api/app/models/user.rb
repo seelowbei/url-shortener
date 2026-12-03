@@ -3,7 +3,6 @@ class User < ApplicationRecord
   EMAIL_INDEX = "index_users_on_email"
   PASSWORD_MIN_LENGTH = 12
   RESET_TOKEN_LIFETIME = 15.minutes
-  DEMO_EMAIL = "demo@cellow.space"
 
   has_secure_password validations: false, reset_token: { expires_in: RESET_TOKEN_LIFETIME }
 
@@ -28,10 +27,6 @@ class User < ApplicationRecord
 
   def self.email_taken?(error)
     error.message.include?(EMAIL_INDEX)
-  end
-
-  def demo?
-    email == DEMO_EMAIL
   end
 
   private

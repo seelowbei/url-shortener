@@ -57,7 +57,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Permanently deletes the user and their sessions, soft-deletes and detaches their links (their codes stay taken and answer 404), and clears the session cookie. Confirm with the current password, or with google_credential for an account without a password. The demo account can't be deleted. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
+         * @description Permanently deletes the user and their sessions, soft-deletes and detaches their links (their codes stay taken and answer 404), and clears the session cookie. Confirm with the current password, or with google_credential for an account without a password. Rate limited to 10 requests an hour per user. Must send an allowed Origin header.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -468,7 +468,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Origin not allowed (invalid_origin), or the demo account (demo_account) */
+            /** @description Origin not allowed (invalid_origin) */
             403: {
                 headers: {
                     [name: string]: unknown;

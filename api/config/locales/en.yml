@@ -3,7 +3,6 @@ en:
     errors:
       alias_taken: "Alias is already taken"
       confirmation_failed: "Wrong password or Google account"
-      demo_account: "The demo account can't be changed or deleted"
       google_unavailable: "Google login is unavailable right now, try again later"
       internal_error: "Something went wrong"
       invalid_credentials: "Wrong email address or password"

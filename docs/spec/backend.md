@@ -44,10 +44,10 @@ services/
   users/reset_password.rb         token → user, set the password, delete all sessions → :invalid_token | :invalid
   users/change_password.rb        authenticate the current password → set the new one, delete the other
                                   sessions, enqueue the "password changed" email
-                                  → :confirmation_failed | :demo_account | :invalid
+                                  → :confirmation_failed | :invalid
   users/destroy.rb                confirm (password or Google sub) → lock the user, detach and soft-delete
                                   their links (update_all: deleted_at, user_id nil, destination ""), delete
-                                  sessions and the user → :confirmation_failed | :demo_account | :unavailable
+                                  sessions and the user → :confirmation_failed | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email / create (+ welcome email)
                                   → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check

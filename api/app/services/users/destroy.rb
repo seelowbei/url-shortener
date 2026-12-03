@@ -7,8 +7,6 @@ module Users
     end
 
     def call
-      return failure(:demo_account) if user.demo?
-
       confirmation = confirm
       return confirmation if confirmation.failure?
 

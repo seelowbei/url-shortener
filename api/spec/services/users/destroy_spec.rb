@@ -89,18 +89,6 @@ RSpec.describe Users::Destroy do
     end
   end
 
-  context "with the demo user" do
-    let(:user) { create(:user, email: User::DEMO_EMAIL) }
-
-    subject(:call) { described_class.call(user:, password: "correct-horse-battery") }
-
-    it "fails with demo_account" do
-      expect(call.error).to eq(:demo_account)
-    end
-
-    include_examples "deletes nothing"
-  end
-
   context "with a Google account without a password" do
     let(:user) { create(:user, google_uid: "google-sub", password: nil) }
     let(:verification) { Result.success(Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: user.email)) }
