@@ -14,6 +14,23 @@ RSpec.describe Users::ResetPassword do
     expect(User.find_by_credentials(email: user.email, password: "correct-horse-battery")).to be_nil
   end
 
+  it "sets a first password for a Google account without one" do
+    google_user = create(:user, password: nil, google_uid: "google-sub")
+
+    result = described_class.call(token: google_user.password_reset_token, password: "brand-new-password")
+
+    expect(result).to be_success
+    expect(google_user.reload.authenticate("brand-new-password")).to eq(google_user)
+  end
+
+  it "rejects an empty password for a Google account without one" do
+    google_user = create(:user, password: nil, google_uid: "google-sub")
+
+    result = described_class.call(token: google_user.password_reset_token, password: "")
+
+    expect(result.value.errors).to be_of_kind(:password, :blank)
+  end
+
   it "deletes every session of the user and no one else's" do
     create_list(:session, 2, user:)
     other_session = create(:session)
