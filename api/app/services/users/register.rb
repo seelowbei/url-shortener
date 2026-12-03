@@ -6,7 +6,10 @@ module Users
 
     def call
       saved = User.transaction(requires_new: true) { user.save }
-      saved ? success(user) : failure(:invalid, user)
+      return failure(:invalid, user) unless saved
+
+      UserMailer.with(user:).welcome.deliver_later
+      success(user)
     rescue ActiveRecord::RecordNotUnique => error
       raise unless User.email_taken?(error)
 
