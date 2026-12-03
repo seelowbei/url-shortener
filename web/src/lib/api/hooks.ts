@@ -14,6 +14,7 @@ type Schemas = components["schemas"];
 export type User = Schemas["User"];
 export type Credentials = Schemas["SessionCreate"]["session"];
 export type SignupInput = Schemas["UserCreate"]["user"];
+export type GoogleSession = Schemas["GoogleSession"];
 export type PasswordResetRequest =
   Schemas["PasswordResetCreate"]["password_reset"];
 export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
@@ -41,6 +42,17 @@ export function useSignup() {
     mutationFn: (user: SignupInput) =>
       unwrap(api.POST("/api/registrations", { body: { user } })),
     onSuccess: (user) => queryClient.setQueryData(meQueryKey, user),
+  });
+}
+
+export function useGoogleLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (credential: string) =>
+      unwrap(
+        api.POST("/api/auth/google", { body: { google: { credential } } }),
+      ),
+    onSuccess: ({ email }) => queryClient.setQueryData(meQueryKey, { email }),
   });
 }
 

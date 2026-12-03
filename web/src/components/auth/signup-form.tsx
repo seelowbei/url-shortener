@@ -10,6 +10,7 @@ import {
   FormAlert,
   useRedirectWhenLoggedIn,
 } from "@/components/auth/form-parts";
+import { GoogleLogin } from "@/components/auth/google-login";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useSignup } from "@/lib/api/hooks";
@@ -58,34 +59,37 @@ export function SignupForm({ next }: { next: string | null }) {
         </p>
       }
     >
-      <form onSubmit={onSubmit} noValidate>
-        <FieldGroup>
-          <FormAlert message={errors.root?.server?.message} />
-          <AuthField
-            id="signup-email"
-            label="Email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            spellCheck={false}
-            error={errors.email?.message}
-            {...register("email")}
-          />
-          <AuthField
-            id="signup-password"
-            label="Password"
-            type="password"
-            autoComplete="new-password"
-            minLength={PASSWORD_MIN_LENGTH}
-            description={`At least ${PASSWORD_MIN_LENGTH} characters.`}
-            error={errors.password?.message}
-            {...register("password")}
-          />
-          <Button type="submit" disabled={isSubmitting || loggedIn}>
-            {isSubmitting ? "Creating account…" : "Create account"}
-          </Button>
-        </FieldGroup>
-      </form>
+      <div className="flex flex-col gap-4">
+        <GoogleLogin />
+        <form onSubmit={onSubmit} noValidate>
+          <FieldGroup>
+            <FormAlert message={errors.root?.server?.message} />
+            <AuthField
+              id="signup-email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              spellCheck={false}
+              error={errors.email?.message}
+              {...register("email")}
+            />
+            <AuthField
+              id="signup-password"
+              label="Password"
+              type="password"
+              autoComplete="new-password"
+              minLength={PASSWORD_MIN_LENGTH}
+              description={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+              error={errors.password?.message}
+              {...register("password")}
+            />
+            <Button type="submit" disabled={isSubmitting || loggedIn}>
+              {isSubmitting ? "Creating account…" : "Create account"}
+            </Button>
+          </FieldGroup>
+        </form>
+      </div>
     </AuthCard>
   );
 }
