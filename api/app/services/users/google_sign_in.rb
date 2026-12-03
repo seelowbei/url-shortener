@@ -11,9 +11,9 @@ module Users
       return verification if verification.failure?
 
       identity = verification.value
-      success(sign_in(identity))
+      sign_in(identity)
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
-      success(sign_in(identity))
+      sign_in(identity)
     end
 
     private
@@ -21,12 +21,13 @@ module Users
 
       def sign_in(identity)
         user = User.find_by(google_uid: identity.uid)
-        return SignIn.new(user:, password_removed: false) if user
+        return success(SignIn.new(user:, password_removed: false)) if user
 
         user = User.find_by(email: identity.email)
-        return link(user, identity) if user
+        return create(identity) unless user
+        return failure(:account_exists) unless identity.google_owns_email?
 
-        create(identity)
+        link(user, identity)
       end
 
       def link(user, identity)
@@ -35,13 +36,13 @@ module Users
           user.update!(google_uid: identity.uid, password_digest: nil)
           user.sessions.delete_all
         end
-        SignIn.new(user:, password_removed:)
+        success(SignIn.new(user:, password_removed:))
       end
 
       def create(identity)
         user = User.transaction(requires_new: true) { User.create!(email: identity.email, google_uid: identity.uid) }
         UserMailer.with(user:).welcome.deliver_later
-        SignIn.new(user:, password_removed: false)
+        success(SignIn.new(user:, password_removed: false))
       end
   end
 end

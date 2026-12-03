@@ -17,7 +17,8 @@ RSpec.describe "Google sessions API", type: :request do
       tags "Auth"
       operationId "logInWithGoogle"
       description "Verifies a Google ID token, then logs in the user with that Google account, links it to the " \
-        "account with the same email address (removing its password and ending its sessions), or creates a user. " \
+        "account with the same email address when Google owns that address (Gmail or a matching Google Workspace " \
+        "domain), removing its password and ending its sessions, or creates a user. " \
         "Starts a new session and sets the session_id cookie like a password login. Returns 404 when Google login " \
         "is off. Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header."
       consumes "application/json"
@@ -62,6 +63,17 @@ RSpec.describe "Google sessions API", type: :request do
             "code" => "invalid_google_credential", "message" => "Google login failed, try again", "fields" => nil
           )
           expect(session_cookie_line).to be_nil
+        end
+      end
+
+      response "409", "an account with this email address exists and Google doesn't own the address (google_account_exists)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        before { create(:user, email: "user@example.com") }
+
+        run_test! "returns google_account_exists and starts no session" do
+          expect(response.parsed_body.dig("error", "code")).to eq("google_account_exists")
+          expect(Session.count).to eq(0)
         end
       end
 
@@ -136,14 +148,17 @@ RSpec.describe "Google sessions API", type: :request do
       expect(Session.sole.user).to eq(user)
     end
 
-    it "links a password account, removes its password and ends its other sessions" do
-      user = create(:user, email: "user@example.com")
+    it "links a Gmail password account, removes its password and ends its other sessions" do
+      allow(Google::IdTokenVerifier).to receive(:call).and_return(
+        Result.success(Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@gmail.com"))
+      )
+      user = create(:user, email: "user@gmail.com")
       other_session = create(:session, user:)
 
       log_in_with_google
 
       expect(response).to have_http_status(:created)
-      expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => false, "password_removed" => true)
+      expect(response.parsed_body).to eq("email" => "user@gmail.com", "has_password" => false, "password_removed" => true)
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
       expect(Session.all).to contain_exactly(have_attributes(user:))
       expect(Session).not_to exist(other_session.id)

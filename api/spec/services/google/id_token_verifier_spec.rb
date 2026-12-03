@@ -12,6 +12,12 @@ RSpec.describe Google::IdTokenVerifier do
     expect(result.value).to eq(described_class::Identity.new(uid: "google-sub", email: "user@example.com"))
   end
 
+  it "returns the Google Workspace domain" do
+    payload["hd"] = "example.com"
+
+    expect(result.value.hosted_domain).to eq("example.com")
+  end
+
   it "checks the audience against the client ID" do
     result
 

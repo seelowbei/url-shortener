@@ -36,8 +36,9 @@ RSpec.describe Users::GoogleSignIn do
     end
   end
 
-  context "with a password account that has the same email address" do
-    let!(:user) { create(:user, email: "User@Example.com") }
+  context "with a password account that has the same Gmail address" do
+    let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@gmail.com") }
+    let!(:user) { create(:user, email: "User@Gmail.com") }
     let!(:session) { create(:session, user:) }
 
     it "links the Google account and removes the password" do
@@ -53,6 +54,43 @@ RSpec.describe Users::GoogleSignIn do
 
     it "sends no welcome email" do
       expect { result }.not_to have_enqueued_mail
+    end
+  end
+
+  context "with a Google Workspace account whose domain matches the email address" do
+    let(:identity) do
+      Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com", hosted_domain: "Example.com")
+    end
+    let!(:user) { create(:user, email: "user@example.com") }
+
+    it "links the Google account" do
+      expect(result.value).to have_attributes(user:, password_removed: true)
+    end
+  end
+
+  context "with an existing account whose email address Google doesn't own" do
+    let!(:user) { create(:user, email: "user@example.com") }
+    let!(:session) { create(:session, user:) }
+
+    it "fails with account_exists and changes nothing" do
+      expect(result.error).to eq(:account_exists)
+      expect(user.reload).to have_attributes(google_uid: nil, password_digest: be_present)
+      expect(Session).to exist(session.id)
+    end
+
+    it "doesn't trust a hosted domain for a different email domain" do
+      allow(Google::IdTokenVerifier).to receive(:call).and_return(
+        Result.success(identity.with(hosted_domain: "other.example"))
+      )
+
+      expect(result.error).to eq(:account_exists)
+    end
+
+    it "doesn't link over another Google account" do
+      user.update!(google_uid: "other-sub", password: nil)
+
+      expect(result.error).to eq(:account_exists)
+      expect(user.reload.google_uid).to eq("other-sub")
     end
   end
 
@@ -85,6 +123,15 @@ RSpec.describe Users::GoogleSignIn do
 
       expect { result }.to raise_error(ActiveRecord::RecordInvalid)
     end
+  end
+
+  it "doesn't treat a lookalike domain as Gmail" do
+    create(:user, email: "user@notgmail.com")
+    allow(Google::IdTokenVerifier).to receive(:call).and_return(
+      Result.success(Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@notgmail.com"))
+    )
+
+    expect(result.error).to eq(:account_exists)
   end
 
   it "passes on a verifier failure" do
