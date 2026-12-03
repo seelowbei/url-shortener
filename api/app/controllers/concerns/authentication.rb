@@ -17,6 +17,10 @@ module Authentication
   end
 
   private
+    def authenticated?
+      Current.session.present?
+    end
+
     def require_authentication
       resume_session || request_authentication
     end

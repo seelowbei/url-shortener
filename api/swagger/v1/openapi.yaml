@@ -13,9 +13,9 @@ paths:
       - Links
       operationId: createLink
       description: Open to anonymous users; a logged-in user's link belongs to their
-        account. Rate limited to 10 creates a minute per client. An invalid or expired
-        session cookie is treated as anonymous. State-changing requests must send
-        an allowed Origin header.
+        account. Rate limited to 10 creates a minute per client when anonymous and
+        60 per user when logged in. An invalid or expired session cookie is treated
+        as anonymous. State-changing requests must send an allowed Origin header.
       security:
       - {}
       - session_cookie: []

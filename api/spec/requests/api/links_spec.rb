@@ -10,7 +10,7 @@ RSpec.describe "Links API", type: :request do
       tags "Links"
       operationId "createLink"
       description "Open to anonymous users; a logged-in user's link belongs to their account. " \
-        "Rate limited to 10 creates a minute per client. " \
+        "Rate limited to 10 creates a minute per client when anonymous and 60 per user when logged in. " \
         "An invalid or expired session cookie is treated as anonymous. " \
         "State-changing requests must send an allowed Origin header."
       consumes "application/json"
@@ -301,42 +301,105 @@ RSpec.describe "Links API", type: :request do
           rate_limit_keys << key
           store.increment(key, *args, **options)
         end
-        10.times { post_link }
       end
 
-      it "allows 10 requests" do
-        expect(response).to have_http_status(:created)
+      context "when anonymous" do
+        before { 10.times { post_link } }
+
+        it "allows 10 requests" do
+          expect(response).to have_http_status(:created)
+        end
+
+        it "rejects the 11th request" do
+          expect { post_link }.not_to change(Link, :count)
+          expect(response).to have_http_status(:too_many_requests)
+        end
+
+        it "counts requests per minute" do
+          expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.minute).exactly(10).times
+        end
+
+        it "counts other clients separately" do
+          post_link(from: "203.0.113.8")
+
+          expect(response).to have_http_status(:created)
+        end
+
+        it "uses the same key for the same IP" do
+          expect(rate_limit_keys.uniq.size).to eq(1)
+        end
+
+        it "uses a SHA256-sized digest in the key" do
+          expect(rate_limit_keys).to all(match(%r{\Arate-limit:api/links:\h{64}\z}))
+        end
+
+        it "doesn't expose the IP in the key" do
+          expect(rate_limit_keys.first).not_to include(ip)
+        end
+
+        it "doesn't use an unkeyed hash of the IP" do
+          expect(rate_limit_keys.first).not_to include(Digest::SHA256.hexdigest(ip))
+        end
+
+        it "doesn't limit a logged-in user from the same IP" do
+          sign_in_as(user_session)
+          post_link
+
+          expect(response).to have_http_status(:created)
+          expect(Link.last.user).to eq(user_session.user)
+        end
+
+        it "treats an expired session as anonymous" do
+          sign_in_as(travel_to(Session::LIFETIME.ago) { create(:session) })
+          post_link
+
+          expect(response).to have_http_status(:too_many_requests)
+        end
       end
 
-      it "rejects the 11th request" do
-        expect { post_link }.not_to change(Link, :count)
-        expect(response).to have_http_status(:too_many_requests)
-      end
+      context "when logged in" do
+        before do
+          sign_in_as(user_session)
+          60.times { post_link }
+        end
 
-      it "counts requests per minute" do
-        expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.minute).exactly(10).times
-      end
+        it "allows 60 requests" do
+          expect(response).to have_http_status(:created)
+        end
 
-      it "counts other clients separately" do
-        post_link(from: "203.0.113.8")
+        it "rejects the 61st request" do
+          expect { post_link }.not_to change(Link, :count)
+          expect(response).to have_http_status(:too_many_requests)
+        end
 
-        expect(response).to have_http_status(:created)
-      end
+        it "counts requests per minute" do
+          expect(Rails.cache).to have_received(:increment).with(anything, 1, expires_in: 1.minute).exactly(60).times
+        end
 
-      it "uses the same key for the same IP" do
-        expect(rate_limit_keys.uniq.size).to eq(1)
-      end
+        it "counts by user ID under its own name" do
+          expect(rate_limit_keys.uniq).to eq([ "rate-limit:api/links:user:#{user_session.user_id}" ])
+        end
 
-      it "uses a SHA256-sized digest in the key" do
-        expect(rate_limit_keys).to all(match(%r{\Arate-limit:api/links:\h{64}\z}))
-      end
+        it "counts the user's requests from any IP" do
+          post_link(from: "203.0.113.8")
 
-      it "doesn't expose the IP in the key" do
-        expect(rate_limit_keys.first).not_to include(ip)
-      end
+          expect(response).to have_http_status(:too_many_requests)
+        end
 
-      it "doesn't use an unkeyed hash of the IP" do
-        expect(rate_limit_keys.first).not_to include(Digest::SHA256.hexdigest(ip))
+        it "counts other users separately" do
+          sign_in_as(create(:session))
+          post_link
+
+          expect(response).to have_http_status(:created)
+        end
+
+        it "leaves the anonymous counter for the IP untouched" do
+          cookies[:session_id] = ""
+          post_link
+
+          expect(response).to have_http_status(:created)
+          expect(Link.last.user_id).to be_nil
+        end
       end
     end
   end

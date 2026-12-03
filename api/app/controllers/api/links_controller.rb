@@ -1,6 +1,7 @@
 class Api::LinksController < Api::BaseController
   allow_optional_authentication only: :create
-  rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest
+  rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest, unless: :authenticated?
+  rate_limit to: 60, within: 1.minute, only: :create, by: -> { Current.user.id }, name: "user", if: :authenticated?
 
   def create
     result = Links::Create.call(url: link_params[:url], user: Current.user, custom_alias: link_params[:alias])
