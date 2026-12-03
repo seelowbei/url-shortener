@@ -146,7 +146,7 @@ describe("session check on (app) routes", () => {
     ["/dashboard?page=2", "/login?next=%2Fdashboard%3Fpage%3D2"],
     ["/links/abc?range=30d", "/login?next=%2Flinks%2Fabc%3Frange%3D30d"],
   ])("redirects %s without a session cookie to %s", (url, location) => {
-    const response = run(url, "other=1");
+    const response = run(url, "other=1; Host-session_id=x");
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
@@ -154,8 +154,12 @@ describe("session check on (app) routes", () => {
     );
   });
 
-  it("lets the request through with a session cookie", () => {
-    const response = run("/dashboard", "session_id=signed-value");
+  it.each([
+    "__Host-session_id=token",
+    "session_id=token",
+    "a=1; session_id=token",
+  ])("lets the request through with %s", (cookie) => {
+    const response = run("/dashboard", cookie);
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");

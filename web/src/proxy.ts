@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isAppPath, loginPath } from "@/lib/auth-redirect";
 
-const SESSION_COOKIE = "session_id";
+const SESSION_COOKIES = ["__Host-session_id", "session_id"];
 
 export const config = {
   matcher: [
@@ -13,7 +13,9 @@ export const config = {
 };
 
 function requireSessionCookie(request: NextRequest) {
-  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  if (SESSION_COOKIES.some((name) => request.cookies.has(name))) {
+    return NextResponse.next();
+  }
   const { pathname, search } = request.nextUrl;
   return NextResponse.redirect(
     new URL(loginPath(`${pathname}${search}`), request.url),
