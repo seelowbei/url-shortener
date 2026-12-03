@@ -6,13 +6,21 @@ import {
   apiPath,
   errorResponse,
   testPassword,
+  testResetToken,
   testUser,
   unauthenticated,
 } from "@/test/handlers";
 import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
-import { useLogin, useLogout, useMe, useSignup } from "./hooks";
+import {
+  useLogin,
+  useLogout,
+  useMe,
+  useRequestPasswordReset,
+  useResetPassword,
+  useSignup,
+} from "./hooks";
 import { meQueryKey } from "./query-client";
 
 function renderWithClient<T>(hook: () => T, client = createTestQueryClient()) {
@@ -173,6 +181,49 @@ describe("useLogout", () => {
     act(() => result.current.mutate());
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+});
+
+describe("useRequestPasswordReset", () => {
+  it("accepts the empty 202", async () => {
+    const { result } = renderWithClient(() => useRequestPasswordReset());
+
+    await expect(
+      result.current.mutateAsync({ email: testUser.email }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe("useResetPassword", () => {
+  it("removes every query and sets me to null", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    client.setQueryData(["links", 1], { data: [] });
+    const { result } = renderWithClient(() => useResetPassword(), client);
+
+    await act(() =>
+      result.current.mutateAsync({
+        token: testResetToken,
+        password: "brand new password",
+      }),
+    );
+
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+    expect(client.getQueryData(["links", 1])).toBeUndefined();
+  });
+
+  it("keeps the cache when the token is rejected", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(meQueryKey, testUser);
+    const { result } = renderWithClient(() => useResetPassword(), client);
+
+    await expect(
+      result.current.mutateAsync({
+        token: "expired",
+        password: "brand new password",
+      }),
+    ).rejects.toMatchObject({ status: 422, code: "invalid_token" });
     expect(client.getQueryData(meQueryKey)).toEqual(testUser);
   });
 });

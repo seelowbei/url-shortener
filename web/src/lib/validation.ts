@@ -15,25 +15,35 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 
+const validEmail = requiredEmail
+  .max(
+    EMAIL_MAX_LENGTH,
+    `Email address must be at most ${EMAIL_MAX_LENGTH} characters.`,
+  )
+  .pipe(z.email("Enter a valid email address."));
+
+const newPassword = z
+  .string()
+  .min(1, "Choose a password.")
+  .min(
+    PASSWORD_MIN_LENGTH,
+    `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
+  )
+  .refine(
+    (password) => byteLength(password) <= PASSWORD_MAX_BYTES,
+    "Password is too long.",
+  );
+
 export const signupSchema = z.object({
-  email: requiredEmail
-    .max(
-      EMAIL_MAX_LENGTH,
-      `Email address must be at most ${EMAIL_MAX_LENGTH} characters.`,
-    )
-    .pipe(z.email("Enter a valid email address.")),
-  password: z
-    .string()
-    .min(1, "Choose a password.")
-    .min(
-      PASSWORD_MIN_LENGTH,
-      `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
-    )
-    .refine(
-      (password) => byteLength(password) <= PASSWORD_MAX_BYTES,
-      "Password is too long.",
-    ),
+  email: validEmail,
+  password: newPassword,
 });
+
+export const forgotPasswordSchema = z.object({ email: validEmail });
+
+export const resetPasswordSchema = z.object({ password: newPassword });
 
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignupValues = z.infer<typeof signupSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
