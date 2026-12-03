@@ -44,6 +44,7 @@ env:
     SOLID_QUEUE_IN_PUMA: true
     WEB_CONCURRENCY: 1
     RAILS_MAX_THREADS: 3
+    THRUSTER_LOG_REQUESTS: false
   # Every secret is a per-environment env var (GitHub environment secrets), never a credentials
   # file: SECRET_KEY_BASE differs between staging and production.
   secret:
