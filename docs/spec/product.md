@@ -30,9 +30,10 @@ What the app does and how each feature is accepted.
 - `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `PATCH /api/me/password`, `DELETE /api/me`.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
-- Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
+- Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time. A daily Solid Queue recurring job deletes expired session rows.
 - A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
-- Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
+- Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. IPv6 addresses count per /64 network, since one connection usually gets a whole /64. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
+- **Known devices:** every login and sign-up sets a `device_id` cookie (`__Host-device_id` in staging and production, encrypted, `HttpOnly`, one year) holding the user ID and a random device ID. A device whose cookie names the account gets its own per-account counter for login and reset emails, so someone hammering an account from elsewhere can't lock its owner out on a device they've used before. Logging out keeps the cookie.
 - Email addresses aren't verified at sign-up. Proving ownership of the address happens only through a password reset link or a Google login.
 
 ### Emails (Mailjet)
@@ -49,14 +50,15 @@ What the app does and how each feature is accepted.
 - The token is Rails' `has_secure_password` reset token: signed, valid for 15 minutes, and tied to the current password, so it stops working once the password changes (one use only). Nothing is stored for it.
 - The reset page sets a new password (same rules as sign-up) with `PATCH /api/password_reset`. Success ends every session of that user, including the one on the device making the request, and sends the user to the login page.
 - A Google-only account (no password yet) can use the same flow to set a password.
-- Rate limit: 10 requests per 3 minutes per IP for each of the two endpoints, plus 3 reset emails per hour per account (the normalized email address), so nobody can flood an inbox or use up the daily Mailjet quota. Over either limit → 429.
+- Success also sends the "your password was changed" email ([change password](#change-password)).
+- Rate limit: 10 requests per 3 minutes per IP for each of the two endpoints, plus 3 reset emails per hour per account (the normalized email address, counted per device on a [known device](#auth)), so nobody can flood an inbox or use up the daily Mailjet quota. Over either limit → 429.
 
 **Accept:** an unknown and a known email get the same 202; the emailed token sets a new password; afterwards the old password, the used token and every earlier session are rejected; an expired or tampered token gets 422 `invalid_token`.
 
 ### Google login
 - A "Continue with Google" button on the login and sign-up pages, using Google Identity Services. The browser gets a signed Google ID token and posts it to `POST /api/auth/google`. Rails verifies it and starts a normal session with the same cookie as a password login. There's no OAuth redirect through Rails, and Next.js still has no auth library.
 - Rails accepts the token only if its signature checks out against Google's published keys, `aud` is this environment's `GOOGLE_CLIENT_ID`, `iss` is Google, it hasn't expired, and `email_verified` is true.
-- Matching, in order: the Google account ID (`sub`, stored as `users.google_uid`) → log in. Otherwise an existing user with the same email (ignoring case) → link the Google account to it and log in. Otherwise → create a user with that email and no password, send the welcome email, and log in.
+- Matching, in order: the Google account ID (`sub`, stored as `users.google_uid`) → log in. Otherwise an existing user with the same email (ignoring case) → link the Google account to it and log in, but only when Google owns the address: a `gmail.com` / `googlemail.com` address, or a Google Workspace account whose `hd` claim equals the email's domain. For any other address Google only checked the inbox once, when the Google account was made, so a recycled address or a lapsed domain could take over the account; those get 409 `google_account_exists` ("An account with this email address already exists. Log in with your password, or use Forgot password.") and nothing changes. Otherwise → create a user with that email and no password, send the welcome email, and log in.
 - **Linking an account that has a password** removes the password and ends that user's existing sessions. The app never verified that email, so whoever set that password may not own the address; Google has now proven who does. The owner can set a password again through [password reset](#password-reset). The login response says when this happened (`password_removed: true`), and the web app tells the user: "Your account is now linked to Google, and your old password was removed. To log in with a password again, use Forgot password."
 - The app's email stays as it was if the user's Google address changes later; the match is by `sub`.
 - Requested scopes: `openid email profile` only, so the Google consent screen needs no verification. Google login is off (endpoint 404, button hidden) when `GOOGLE_CLIENT_ID` is unset, as in development by default and in CI.
@@ -68,12 +70,13 @@ What the app does and how each feature is accepted.
 ### Change password
 - The Account page (`/account`, from the user menu) has a "Change password" form: the current password and a new one (same rules as sign-up) → `PATCH /api/me/password`.
 - The current password is required, so a stolen session cookie can't take over the account. A wrong one gets 422 `confirmation_failed`.
-- Success ends every other session of the user and keeps the one making the change, so the user stays logged in on this device. It also stops any reset link that was already sent, since reset tokens are tied to the password.
+- The new password must differ from the current one (422 `validation_failed` on `password`).
+- Success ends every session of the user, including the one making the change, and starts a new session for this device with a new cookie, so the user stays logged in here and a copy of the old cookie stops working. It also stops any reset link that was already sent, since reset tokens are tied to the password.
 - A "your password was changed" email goes to the account's address, with a pointer to [password reset](#password-reset) if it wasn't them.
 - A Google-only account has no current password, so the form is replaced by a link to the forgot-password flow, which sets a first password after proving the inbox.
 - Rate limit: 10 attempts an hour per user, so the endpoint can't be used to guess the password. Account deletion has its own counter of the same size, so a stolen session gets at most 20 guesses an hour across both.
 
-**Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing.
+**Accept:** with the right current password the new one works, the old one doesn't, every earlier session (the old cookie on this device included) is rejected while the new cookie works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing.
 
 ### Delete account
 - The Account page also shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
