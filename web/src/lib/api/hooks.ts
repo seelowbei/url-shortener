@@ -15,6 +15,7 @@ export type User = Schemas["User"];
 export type Credentials = Schemas["SessionCreate"]["session"];
 export type SignupInput = Schemas["UserCreate"]["user"];
 export type GoogleSession = Schemas["GoogleSession"];
+export type AccountConfirmation = Schemas["AccountDelete"]["account"];
 export type PasswordResetRequest =
   Schemas["PasswordResetCreate"]["password_reset"];
 export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
@@ -88,6 +89,15 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: (password_reset: PasswordReset) =>
       unwrap(api.PATCH("/api/password_reset", { body: { password_reset } })),
+    onSuccess: () => clearSession(queryClient),
+  });
+}
+
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (account: AccountConfirmation) =>
+      unwrap(api.DELETE("/api/me", { body: { account } })),
     onSuccess: () => clearSession(queryClient),
   });
 }

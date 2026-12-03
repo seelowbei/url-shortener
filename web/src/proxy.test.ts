@@ -127,24 +127,32 @@ describe("session check on (app) routes", () => {
     return proxy(request);
   }
 
-  it.each(["/dashboard", "/dashboard/settings", "/links/abc", "/links/api/x"])(
-    "covers %s",
-    (url) => {
-      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
-    },
-  );
+  it.each([
+    "/dashboard",
+    "/dashboard/settings",
+    "/links/abc",
+    "/links/api/x",
+    "/account",
+  ])("covers %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+  });
 
-  it.each(["/login", "/signup", "/links", "/dashboards", "/stats/abc"])(
-    "doesn't cover %s",
-    (url) => {
-      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
-    },
-  );
+  it.each([
+    "/login",
+    "/signup",
+    "/links",
+    "/dashboards",
+    "/stats/abc",
+    "/accounts",
+  ])("doesn't cover %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+  });
 
   it.each([
     ["/dashboard", "/login?next=%2Fdashboard"],
     ["/dashboard?page=2", "/login?next=%2Fdashboard%3Fpage%3D2"],
     ["/links/abc?range=30d", "/login?next=%2Flinks%2Fabc%3Frange%3D30d"],
+    ["/account", "/login?next=%2Faccount"],
   ])("redirects %s without a session cookie to %s", (url, location) => {
     const response = run(url, "other=1; Host-session_id=x");
 
