@@ -17,7 +17,6 @@ class Api::BaseController < ApplicationController
   prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
-    # Rails raises BadRequest for undecodable parameters before rescue_from applies.
     def process_action(*args)
       super
     rescue ActionController::BadRequest
