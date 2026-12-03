@@ -41,18 +41,20 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 
 ## API client
 - `pnpm gen:api` runs `openapi-typescript ../api/swagger/v1/openapi.yaml -o src/lib/api/schema.d.ts`. The output is committed, and CI checks it's up to date ([testing and CI](delivery.md#testing-and-ci)).
-- `src/lib/api/client.ts`: an `openapi-fetch` client with base URL `/api` in the browser and `${API_ORIGIN}/api` on the server, `credentials: "include"`, and response errors normalized into an `ApiError` (`status`, `code`, `message`, `fields`).
+- `src/lib/api/client.ts`: an `openapi-fetch` client with `credentials: "include"`. The contract's paths already start with `/api`, so the base URL is the page's own origin in the browser (same-origin `/api/*`, through the rewrite) and `API_ORIGIN` on the server. `unwrap()` returns the data or throws an `ApiError`.
+- `src/lib/api/errors.ts`: `ApiError` (`status`, `code`, `message`, `fields`). Bodies in the API error shape keep their code. A non-JSON or empty error, or a non-JSON success, becomes `unexpected_response` with the HTTP status; a network failure becomes `network_error` with status 0. Aborts are passed through unchanged.
 - `src/lib/api/hooks.ts`: TanStack Query hooks: `useMe`, `useLinks(page)`, `useLink(code)`, `useLinkStats(code, range)`, `useCreateLink`, `useUpdateLink`, `useDeleteLink`, `useLogin`, `useLogout`, `useSignup`.
   - Query keys: `["me"]`, `["links", page]`, `["link", code]`, `["stats", code, range]`.
   - Mutations invalidate the affected keys. Disabling a link and toggling public stats update the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
-- **Global handling of 401:** on an `unauthenticated` error, a QueryClient `onError` clears the `me` query and, only on `(app)` routes, sends the user to `/login?next=<current path>`. `invalid_credentials` is shown on the login form.
+- `src/lib/api/query-client.ts`: one QueryClient per server render and one in the browser (`src/components/query-provider.tsx`, in the root layout). Queries don't retry 4xx errors.
+- **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login and sign-up set `me` to the returned user; logout clears the whole cache, and so does a logout that gets `unauthenticated`.
 
 ## Auth in the frontend
 - `proxy.ts` (Next.js 16's name for middleware) will also match the `(app)` routes, besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie is missing, it redirects to `/login?next=…`. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
-- `?next=` only accepts same-origin relative paths, to prevent open redirects.
+- `?next=` only accepts same-origin relative paths, to prevent open redirects: `safeNextPath()` in `src/lib/auth-redirect.ts` rejects anything that isn't a single-slash path (`//host`, backslashes, control characters, absolute URLs) and returns it normalized. `isAppPath()` and `loginPath()` live there too.
 
 ## UI
 - **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
@@ -84,11 +86,12 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
 components/          app components: ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
-lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts
+lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
+lib/auth-redirect.ts (app) route check and safe ?next= paths
 lib/validation.ts    zod schemas
 lib/utils.ts         cn(), formatters
 proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes (step 4)
-test/                MSW handlers, test utils
+test/                MSW server and handlers (typed from schema.d.ts), QueryClient test utils
 e2e/                 Playwright specs
 ```
 
