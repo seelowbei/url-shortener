@@ -12,6 +12,8 @@ env:
     APP_ENV: staging
     SHORT_HOST: go-staging.cellow.space
     ALLOWED_ORIGINS: https://console-staging.cellow.space,https://url-shortener-*-seelowbeis-projects.vercel.app
+    APP_ORIGIN: https://console-staging.cellow.space
+    MAIL_FROM: cellow.space staging <no-reply-staging@cellow.space>
 
 accessories:
   db:

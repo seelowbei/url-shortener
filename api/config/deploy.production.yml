@@ -12,6 +12,8 @@ env:
     APP_ENV: production
     SHORT_HOST: go.cellow.space
     ALLOWED_ORIGINS: https://console.cellow.space
+    APP_ORIGIN: https://console.cellow.space
+    MAIL_FROM: cellow.space <no-reply@cellow.space>
 
 accessories:
   db:
