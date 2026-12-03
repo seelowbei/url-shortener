@@ -26,14 +26,68 @@ What the app does and how each feature is accepted.
 **Accept:** the redirect responds in under 20 ms p50 locally, and the job is enqueued with the correct payload (request spec).
 
 ## Auth
-- Rails 8 authentication generator: email + password, plus a sign-up endpoint. Password reset is removed from the generated code; it's out of scope because it needs a mailer.
-- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`.
+- Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
+- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `PATCH /api/me/password`, `DELETE /api/me`.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
 - A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
 - Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
 - The login page has a "Try the demo" button that logs in as the seeded demo user.
+- Email addresses aren't verified at sign-up. Proving ownership of the address happens only through a password reset link or a Google login.
+
+### Emails (Mailjet)
+- Transactional mail only, sent through Mailjet's SMTP relay on its free plan (6,000 emails a month, at most 200 a day), from `MAIL_FROM` on `cellow.space`. No newsletters or marketing mail, so no unsubscribe flow.
+- Every email is sent by a background job, never inside the request, so a slow or failing Mailjet never fails sign-up or a reset request.
+- Mailjet's open and click tracking stay off: click tracking would rewrite the reset link through Mailjet's servers.
+- **Welcome email:** sent once when an account is created, by sign-up or by a first Google login. It greets the user and links to the dashboard. The seeded demo user gets none.
+
+**Accept:** a sign-up enqueues exactly one welcome email to the new address, a failed sign-up enqueues none (mailer and request specs), and on staging the email reaches a real inbox with SPF and DKIM passing.
+
+### Password reset
+- "Forgot password?" on the login page → enter an email → `POST /api/password_reset`. The response is the same 202 whether or not an account exists, so the endpoint doesn't reveal which addresses have accounts.
+- If the account exists, it gets an email with a link to `${APP_ORIGIN}/reset-password#token=<token>`. The token rides in the URL fragment, which browsers never send to a server, so it stays out of Vercel's and Rails' request logs and `Referer` headers.
+- The token is Rails' `has_secure_password` reset token: signed, valid for 15 minutes, and tied to the current password, so it stops working once the password changes (one use only). Nothing is stored for it.
+- The reset page sets a new password (same rules as sign-up) with `PATCH /api/password_reset`. Success ends every session of that user, including the one on the device making the request, and sends the user to the login page.
+- A Google-only account (no password yet) can use the same flow to set a password.
+- Rate limit: 10 requests per 3 minutes per IP for each of the two endpoints, plus 3 reset emails per hour per account (the normalized email address), so nobody can flood an inbox or use up the daily Mailjet quota. Over either limit → 429.
+
+**Accept:** an unknown and a known email get the same 202; the emailed token sets a new password; afterwards the old password, the used token and every earlier session are rejected; an expired or tampered token gets 422 `invalid_token`.
+
+### Google login
+- A "Continue with Google" button on the login and sign-up pages, using Google Identity Services. The browser gets a signed Google ID token and posts it to `POST /api/auth/google`. Rails verifies it and starts a normal session with the same cookie as a password login. There's no OAuth redirect through Rails, and Next.js still has no auth library.
+- Rails accepts the token only if its signature checks out against Google's published keys, `aud` is this environment's `GOOGLE_CLIENT_ID`, `iss` is Google, it hasn't expired, and `email_verified` is true.
+- Matching, in order: the Google account ID (`sub`, stored as `users.google_uid`) → log in. Otherwise an existing user with the same email (ignoring case) → link the Google account to it and log in. Otherwise → create a user with that email and no password, send the welcome email, and log in.
+- **Linking an account that has a password** removes the password and ends that user's existing sessions. The app never verified that email, so whoever set that password may not own the address; Google has now proven who does. The owner can set a password again through [password reset](#password-reset). The login response says when this happened (`password_removed: true`), and the web app tells the user: "Your account is now linked to Google, and your old password was removed. To log in with a password again, use Forgot password."
+- The app's email stays as it was if the user's Google address changes later; the match is by `sub`.
+- Requested scopes: `openid email profile` only, so the Google consent screen needs no verification. Google login is off (endpoint 404, button hidden) when `GOOGLE_CLIENT_ID` is unset, as in development by default and in CI.
+- The OAuth clients list exact JavaScript origins (Google allows no wildcards): `http://localhost:3001` and `https://console-staging.cellow.space` on one client, `https://console.cellow.space` on the other. PR previews get a new domain on every deploy, so they show no Google button; password login works there.
+- Rate limit: 10 requests per 3 minutes per IP, like login.
+
+**Accept:** a new Google user is created and gets one welcome email; a returning one is logged in by `sub`; a matching password account is linked, loses its password and its other sessions, and the response has `password_removed: true` (false in every other case); a token with the wrong `aud`, a bad signature, an expired `exp` or `email_verified: false` gets 401 `invalid_google_credential` (request specs with a stubbed verifier, no calls to Google).
+
+### Change password
+- The Account page (`/account`, from the user menu) has a "Change password" form: the current password and a new one (same rules as sign-up) → `PATCH /api/me/password`.
+- The current password is required, so a stolen session cookie can't take over the account. A wrong one gets 422 `confirmation_failed`.
+- Success ends every other session of the user and keeps the one making the change, so the user stays logged in on this device. It also stops any reset link that was already sent, since reset tokens are tied to the password.
+- A "your password was changed" email goes to the account's address, with a pointer to [password reset](#password-reset) if it wasn't them.
+- A Google-only account has no current password, so the form is replaced by a link to the forgot-password flow, which sets a first password after proving the inbox.
+- The demo user can't change the password (403 `demo_account`), since everyone shares it.
+- Rate limit: 10 attempts an hour per user, shared with account deletion, so neither endpoint can be used to guess the password.
+
+**Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing; the demo user gets 403.
+
+### Delete account
+- The Account page also shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
+- The user confirms again before anything is deleted: with their current password, or, for a Google-only account (no password), by signing in with Google again (an ID token whose `sub` is the account's `google_uid`). A stolen session cookie alone can't delete an account.
+- What happens, in one transaction:
+  - every link of the user is soft-deleted and detached: `deleted_at` is set, `user_id` and the destination become empty. The codes stay taken, so nobody can take over an alias that's already been shared, and they answer with the 404 page.
+  - every session of the user is deleted, then the user row (email, password digest, Google ID).
+- Data kept elsewhere: PostHog click events stay (they carry link IDs and daily visitor hashes, nothing tied to the user), nightly database backups age out after 14 days, and Mailjet keeps its own sent-mail logs. No goodbye email is sent, since the address is gone.
+- The seeded demo user can't be deleted (403 `demo_account`), since everyone shares it.
+- Rate limit: 10 attempts an hour per user, shared with [change password](#change-password).
+
+**Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing; the demo user gets 403.
 
 ## Link management (owner only)
 - Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
@@ -92,6 +146,6 @@ PostHog project settings: enable GeoIP and "discard client IP data". Check that 
 
 ## Demo seed
 
-- `bin/rails db:seed` creates the demo user (credentials in `db/seeds.rb`, demo use only) with about 15 links of varied age and popularity, including one custom alias and one disabled link.
+- `bin/rails db:seed` creates the demo user (credentials in `db/seeds.rb`, demo use only; its address is `User::DEMO_EMAIL`, which `User#demo?` checks so the account can't be deleted) with about 15 links of varied age and popularity, including one custom alias and one disabled link.
 - `bin/rails demo:backfill_clicks` sends about 5,000 backdated `link_clicked` events over 90 days to PostHog (posthog-ruby supports a `timestamp`), with realistic referrer, country and device distributions, and sets `clicks_count` to match. It runs once against the demo PostHog project.
 - With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the dashboard looks populated without PostHog.

@@ -8,6 +8,8 @@
 - Model specs: code generation, collision retry, alias rules, URL validation.
 - Request specs: every endpoint in [API](api.md#api-endpoints), including auth, ownership (404), rate limit (429) and the Safe Browsing cases.
 - Job specs: `ClickJob` payload, `ScanLinkJob` / `RescanLinksJob`.
+- Mailer specs (welcome, reset, password changed): recipients, subject, the links in both parts, the tracking headers off, and the reset token working and expiring. Request specs check which emails are enqueued (`have_enqueued_mail`); nothing ever talks to Mailjet in tests.
+- Google login specs stub `Google::Auth::IDTokens.verify_oidc` (valid payload, each rejection case, key-fetch failure); nothing calls Google.
 - Adapter spec: HogQL query building and response mapping for PostHog (stubbed HTTP).
 
 **Web (`/web`):** ESLint, `tsc --noEmit`, Vitest + React Testing Library + MSW (mock handlers typed from the OpenAPI types) for components and hooks, and one Playwright happy path: shorten → sign up → dashboard → link stats.

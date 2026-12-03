@@ -4,14 +4,14 @@
 
 ## Principles
 - **Domain rules live in models** (validations, scopes, normalization). **POROs in `app/services`** only coordinate multi-step operations or wrap external services. No dry-rb, interactor or similar gems.
-- **The request path never waits on a third party** except the Safe Browsing check when a link is created or edited (2 s timeout, fails open).
+- **The request path never waits on a third party** except the Safe Browsing check when a link is created or edited (2 s timeout, fails open) and the occasional refresh of Google's signing keys on a Google login. Email always goes through a job.
 - **Thin controllers:** authenticate → call a model or service → serialize, with errors handled centrally.
 
 ## App setup
 - `rails new api --api --database=postgresql`, plus:
   - **Cookie middleware** (`ActionDispatch::Cookies`) and `ActionController::Cookies` in `Api::BaseController`, needed by the Rails 8 auth generator's signed `session_id` cookie.
   - **HTML pages:** `RedirectsController` includes `ActionView::Rendering` to render the branded 404 and the unsafe-link warning page (ERB + a small inline stylesheet).
-- Auth generator output kept: `User`, `Session`, `Current`, the `Authentication` concern (adapted to return 401 JSON instead of redirecting). Password reset is removed.
+- Auth generator output kept: `User`, `Session`, `Current`, the `Authentication` concern (adapted to return 401 JSON instead of redirecting), and password reset (`PasswordsMailer`, `has_secure_password` reset tokens), with the controller rewritten as the JSON `Api::PasswordResetsController`.
 
 ## Directory layout (`/api/app`)
 ```
@@ -20,7 +20,10 @@ controllers/
   api/links_controller.rb         index, show, create, update, destroy, qr
   api/stats_controller.rb         GET /api/links/:code/stats
   api/public_stats_controller.rb  GET /api/public/links/:code/stats
-  api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb
+  api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb   (me: show, destroy)
+  api/password_resets_controller.rb   POST (request the email), PATCH (set the new password)
+  api/google_sessions_controller.rb   POST /api/auth/google
+  api/passwords_controller.rb         PATCH /api/me/password
   concerns/authentication.rb      session cookie, 401 JSON, allow_unauthenticated_access
   concerns/credential_params.rb   email and password params, 400 if they aren't text
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
@@ -29,7 +32,7 @@ models/
   link.rb                         validations, scopes (live, flagged, needs_rescan), code and URL normalization
   url_normalizer.rb               percent-encodes non-ASCII characters after the host
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
-  user.rb, session.rb, current.rb
+  user.rb, session.rb, current.rb   User: password required unless google_uid is set; reset token (15 min)
 services/
   application_service.rb          base class: .call(*args, **kwargs), success / failure Result helpers
   result.rb                       Result = Data.define(:value, :error) { success? }
@@ -37,7 +40,18 @@ services/
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update_destination.rb     validate → safety check → save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
-  users/register.rb               save the user, duplicate-email race → :invalid
+  users/register.rb               save the user, duplicate-email race → :invalid, enqueue the welcome email
+  users/reset_password.rb         token → user, set the password, delete all sessions → :invalid_token | :invalid
+  users/change_password.rb        authenticate the current password → set the new one, delete the other
+                                  sessions, enqueue the "password changed" email
+                                  → :confirmation_failed | :demo_account | :invalid
+  users/destroy.rb                confirm (password or Google sub) → lock the user, detach and soft-delete
+                                  their links (update_all: deleted_at, user_id nil, destination ""), delete
+                                  sessions and the user → :confirmation_failed | :demo_account | :unavailable
+  users/google_sign_in.rb         verify → find by google_uid / link by email / create (+ welcome email)
+                                  → value: the user and whether linking removed a password
+  google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
+                                  → :invalid_credential | :unavailable
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
   analytics/adapter.rb            interface: capture(event), link_stats(link, range)
   analytics/posthog_adapter.rb    posthog-ruby for capture, Faraday for the Query API
@@ -45,9 +59,14 @@ services/
   analytics/stats_query.rb        HogQL builder + response mapper
   visitor.rb                      client IP, daily-salted visitor hash, bot detection, UA parsing (browser gem)
 serializers/                      Alba: LinkResource, StatsResource, UserResource
+mailers/
+  application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off
+  user_mailer.rb                  welcome
+  passwords_mailer.rb             reset (link to APP_ORIGIN/reset-password#token=…), changed
 jobs/
   click_job.rb, scan_link_job.rb, rescan_links_job.rb
 views/pages/                      not_found.html.erb, interstitial.html.erb
+views/user_mailer/, views/passwords_mailer/, views/layouts/mailer.*   HTML + text part for each email
 ```
 Env vars are read once at boot into `Rails.application.config.x.*` (for example `config.x.short_host`). `config/application.rb` (or an initializer) sets them with `ENV.fetch("VAR", default)` for dev/test, and `config/environments/production.rb` re-reads required ones with `ENV.fetch("VAR")` and no default, so a missing value fails the boot and Kamal's health check stops the deploy. Code under `app/` reads `Rails.configuration.x.<name>`, never `ENV`; only `config/` (including gem initializers such as Sentry) reads `ENV`.
 
@@ -71,17 +90,21 @@ end
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
 | **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
-| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create` and `registrations#create`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
+| **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create`, `passwords#update` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. `passwords#update` and `me#destroy` share one counter keyed by the user ID HMAC instead of the IP (10 an hour, named `account`). Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip` |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
-| **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. |
+| **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. Google's ID-token signing keys are fetched and cached by `googleauth` (they rotate rarely), so most Google logins make no outbound call. Mail is never sent during a request. |
 
 ## Routes
 ```ruby
 namespace :api do
   resource  :session, only: %i[create destroy]
   resource  :registration, path: "registrations", only: :create
-  get "me", to: "me#show"
+  resource  :me, controller: "me", only: %i[show destroy] do
+    resource :password, only: :update
+  end
+  resource  :password_reset, only: %i[create update]
+  post "auth/google", to: "google_sessions#create"
   resources :links, param: :code, only: %i[index show create update destroy] do
     get :stats, on: :member, to: "stats#show"
     get :qr,    on: :member, defaults: { format: :svg }
@@ -91,6 +114,7 @@ end
 get "up", to: "health#show"                 # {status, version, sha}; 503 if the database is down
 get "api/health", to: "health#show"         # the same, reachable through the Next.js /api rewrite
 mount MissionControl::Jobs::Engine, at: "/jobs"
+mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
 mount Rswag::Ui::Engine, at: "/api/docs" if Rails.configuration.x.api_docs_enabled  # dev + staging
 
 # Last: short codes
@@ -121,6 +145,14 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - Finished jobs are cleared by Solid Queue's recurring cleanup task (keeps 1 day).
 - **Mission Control – Jobs** at `/jobs`, behind HTTP basic auth (`MISSION_CONTROL_USER` / `_PASSWORD`), for inspecting queues, failed jobs and retries.
 
+## Mail (Action Mailer + Mailjet)
+- **Delivery:** Action Mailer's built-in `:smtp` method, no Mailjet gem: `in-v3.mailjet.com`, port 587 with STARTTLS required, user name `MAILJET_API_KEY`, password `MAILJET_SECRET_KEY`. EC2 only blocks outbound port 25, and the security group allows all egress.
+- **Environments:** `:smtp` in production (staging and prod, each with its own Mailjet keys), `:letter_opener_web` in development (open `/letter_opener` to read sent mail), `:test` in test. Mailer previews live in `spec/mailers/previews`.
+- **Always `deliver_later`**, on the `mailers` queue. Jobs are enqueued after the transaction commits, so a rolled-back sign-up sends nothing. `ApplicationMailer` uses a delivery job that retries SMTP and network errors 5 times with growing delays, then gives up (the user can ask again).
+- Job arguments are the user (a GlobalID) only. The reset token is generated in the mailer when the job runs, so it's never stored in Solid Queue or logged.
+- `ApplicationMailer` sets `X-Mailjet-TrackOpen: 0` and `X-Mailjet-TrackClick: 0` on every message (tracking is also off in the Mailjet account), and links use `APP_ORIGIN`.
+- Mail content isn't logged in production (Action Mailer logs bodies only at debug level). SMTP errors can quote the recipient's address, so the Sentry `before_send` drops the message of `Net::SMTP*` errors and keeps only the class.
+
 ## Analytics stats query
 - `Analytics::StatsQuery` runs **5 HogQL queries in parallel** (threads, each with its own Faraday connection) against `POST /api/projects/:id/query`:
   1. totals + unique visitors (`count()`, `count(DISTINCT distinct_id)`)
@@ -150,5 +182,5 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - **Uptime:** UptimeRobot (free plan, 5-minute checks, email alerts) runs an HTTP(s) monitor on `https://go.cellow.space/up`, which returns 503 when the database is unreachable. Staging isn't monitored: it's stopped most of the time on purpose, so it would alert on every stop.
 
 ## Gems
-`rails ~> 8.1`, `pg`, `puma`, `solid_queue`, `solid_cache`, `mission_control-jobs`, `bcrypt`, `alba`, `pagy`, `faraday`, `posthog-ruby`, `browser`, `rqrcode`, `sentry-ruby`, `sentry-rails`, `bootsnap`, `kamal`, `thruster` (optional; kamal-proxy already terminates TLS).
-Dev/test: `rspec-rails`, `rswag`, `factory_bot_rails`, `shoulda-matchers`, `webmock`, `rubocop-rails-omakase`, `brakeman`, `bundler-audit`.
+`rails ~> 8.1`, `pg`, `puma`, `solid_queue`, `solid_cache`, `mission_control-jobs`, `bcrypt`, `alba`, `pagy`, `faraday`, `posthog-ruby`, `googleauth`, `browser`, `rqrcode`, `sentry-ruby`, `sentry-rails`, `bootsnap`, `kamal`, `thruster` (optional; kamal-proxy already terminates TLS).
+Dev/test: `letter_opener_web` (dev only), `rspec-rails`, `rswag`, `factory_bot_rails`, `shoulda-matchers`, `webmock`, `rubocop-rails-omakase`, `brakeman`, `bundler-audit`.

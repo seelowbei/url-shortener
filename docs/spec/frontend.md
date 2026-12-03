@@ -3,7 +3,7 @@
 [← Spec overview](../../SPEC.md)
 
 ## Principles
-- **Rails owns all business logic and auth.** Next.js is the UI. It has no database access and no auth library of its own.
+- **Rails owns all business logic and auth.** Next.js is the UI. It has no database access and no auth library of its own. The Google Identity Services script only renders Google's button and hands its ID token to Rails.
 - **Rendering is chosen per page:** public pages are rendered on the server for speed, SEO and link previews. The signed-in app fetches data in the browser through the `/api` rewrite.
 - **Types come from the API contract,** never written by hand.
 - **Server data lives in TanStack Query, UI state lives in the URL.** No global store.
@@ -14,9 +14,12 @@
 (auth)/layout.tsx             Centered card layout for login and sign-up
 (auth)/login/page.tsx         Login + "Try the demo"
 (auth)/signup/page.tsx        Sign up
+(auth)/forgot-password/page.tsx    Ask for a reset email
+(auth)/reset-password/page.tsx     Set a new password (token from the URL fragment)
 (app)/layout.tsx              Signed-in shell: waits for `me`, staging banner
 (app)/dashboard/page.tsx      Links table (paginated)
 (app)/links/[code]/page.tsx   Link detail: analytics, QR, edit / disable / delete / public toggle
+(app)/account/page.tsx        Email, "Change password" and "Delete account"
 stats/[code]/page.tsx         Public stats
 stats/[code]/opengraph-image.tsx   Open Graph image for the public stats page
 not-found.tsx, error.tsx, loading.tsx (+ per-route loading.tsx skeletons)
@@ -29,7 +32,8 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 | Page | Rendering | Data |
 |---|---|---|
 | Landing | Static shell + client-side form | `POST /api/links` via a TanStack mutation |
-| Login / signup | Static shell + client form (the `?next=` read streams in) | `POST /api/session` / `/api/registrations`. On success, set `me` to the returned user and go to `?next=` or `/dashboard` |
+| Login / signup | Static shell + client form (the `?next=` read streams in) | `POST /api/session` / `/api/registrations`, or `POST /api/auth/google` from the Google button. On success, set `me` to the returned user and go to `?next=` or `/dashboard` |
+| Forgot / reset password | Static shell + client form | `POST /api/password_reset` / `PATCH /api/password_reset` |
 | Dashboard | Client | `GET /api/links?page=`, with `keepPreviousData` for smooth paging |
 | Link detail | Client | `GET /api/links/:code`, `GET /api/links/:code/stats?range=`, QR `<img src="/api/links/:code/qr.svg">` |
 | Public stats | **Server Component**, `revalidate: 60` | Fetched server-side from `${API_ORIGIN}/api/public/links/:code/stats`, no cookie. A 404 from Rails shows `notFound()`. |
@@ -44,26 +48,31 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - `pnpm gen:api` runs `openapi-typescript ../api/swagger/v1/openapi.yaml -o src/lib/api/schema.d.ts`. The output is committed, and CI checks it's up to date ([testing and CI](delivery.md#testing-and-ci)).
 - `src/lib/api/client.ts`: an `openapi-fetch` client with `credentials: "include"`. The contract's paths already start with `/api`, so the base URL is the page's own origin in the browser (same-origin `/api/*`, through the rewrite) and `API_ORIGIN` on the server. `unwrap()` returns the data or throws an `ApiError`.
 - `src/lib/api/errors.ts`: `ApiError` (`status`, `code`, `message`, `fields`). Bodies in the API error shape keep their code. A non-JSON or empty error, or a non-JSON success, becomes `unexpected_response` with the HTTP status; a network failure becomes `network_error` with status 0. Aborts are passed through unchanged.
-- `src/lib/api/hooks.ts`: TanStack Query hooks: `useMe`, `useLinks(page)`, `useLink(code)`, `useLinkStats(code, range)`, `useCreateLink`, `useUpdateLink`, `useDeleteLink`, `useLogin`, `useLogout`, `useSignup`.
+- `src/lib/api/hooks.ts`: TanStack Query hooks: `useMe`, `useLinks(page)`, `useLink(code)`, `useLinkStats(code, range)`, `useCreateLink`, `useUpdateLink`, `useDeleteLink`, `useLogin`, `useLogout`, `useSignup`, `useGoogleLogin`, `useRequestPasswordReset`, `useResetPassword`, `useChangePassword`, `useDeleteAccount`.
   - Query keys: `["me"]`, `["links", page]`, `["link", code]`, `["stats", code, range]`.
   - Mutations invalidate the affected keys. Disabling a link and toggling public stats update the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
 - `src/lib/api/query-client.ts`: one QueryClient per server render and one in the browser (`src/components/query-provider.tsx`, in the root layout). Queries don't retry 4xx errors.
-- **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login and sign-up set `me` to the returned user. Logout, and a logout that gets `unauthenticated`, remove every other query and set `me` to `null` (not `queryClient.clear()`, which would leave mounted `useMe` observers showing the old user).
+- **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`, `/account`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login, sign-up and Google login set `me` to the returned user. A successful password reset or account deletion removes every query and sets `me` to `null`, because Rails ended all of the user's sessions. Logout, and a logout that gets `unauthenticated`, remove every other query and set `me` to `null` (not `queryClient.clear()`, which would leave mounted `useMe` observers showing the old user).
 
 ## Auth in the frontend
-- `proxy.ts` (Next.js 16's name for middleware) also matches the `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`), besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie (`__Host-session_id` in staging and production, `session_id` in development) is missing, it redirects (307) to `/login?next=<path and query>`; on those routes it doesn't forward the visitor's IP. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
+- `proxy.ts` (Next.js 16's name for middleware) also matches the `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`, `/account`), besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie (`__Host-session_id` in staging and production, `session_id` in development) is missing, it redirects (307) to `/login?next=<path and query>`; on those routes it doesn't forward the visitor's IP. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded, or an error with "Try again" if it fails for a reason other than 401. Because the page only renders in the browser, every `(app)` page sets `export const instant = false`; otherwise Next.js reports it as a dropped segment in instant-navigation validation.
-- The site header shows "Log in" and "Sign up" to logged-out visitors, and a "Dashboard" link plus the user menu (email, "Log out") to logged-in users. Logging out calls `useLogout`, then goes to `/login`; a failure other than 401 shows a toast and stays put.
+- The site header shows "Log in" and "Sign up" to logged-out visitors, and a "Dashboard" link plus the user menu (email, "Account", "Log out") to logged-in users. Logging out calls `useLogout`, then goes to `/login`; a failure other than 401 shows a toast and stays put.
 - Login and sign-up are client forms (`src/components/auth/`). A logged-in visitor is sent on to `?next=` or `/dashboard`, and that same redirect fires after a successful submit. They link to each other, keeping `?next=`.
 - Server errors on the forms (`src/lib/form-errors.ts`): `fields` go onto the matching inputs with `setError` (prefixed with the field name, e.g. "Email has already been taken."); `invalid_credentials` → "Wrong email or password."; 429 → "Slow down — try again later."; `network_error` → a "couldn't reach the server" message; anything else → "Something went wrong. Try again." Form-level messages use `role="alert"`.
 - "Try the demo" calls `POST /api/session` with the demo credentials ([demo seed](product.md#demo-seed)).
+- **Google button** (`src/components/auth/google-button.tsx`) on login and sign-up, above the form with an "or" divider. It loads `https://accounts.google.com/gsi/client` with `next/script` (`afterInteractive`, only on those pages), calls `google.accounts.id.initialize({ client_id: NEXT_PUBLIC_GOOGLE_CLIENT_ID, callback, use_fedcm_for_button: true })` and `renderButton` (Google's own button, theme following next-themes). The callback sends `credential` with `useGoogleLogin`. It renders nothing unless `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set and the page's origin is one the OAuth client accepts (`https://console.cellow.space`, `https://console-staging.cellow.space`, `http://localhost:3001`; `GOOGLE_ORIGINS` in `src/lib/google.ts`), so PR previews, which share staging's env vars, don't show a button that Google would refuse. It also renders nothing if the script fails to load; the forms still work. When the response has `password_removed: true`, a sonner toast that stays until dismissed (`duration: Infinity`) shows the [linking notice](product.md#google-login) with a link to `/forgot-password?email=<email>`, and it's shown on the page the user lands on. `invalid_google_credential` → "Google sign-in failed. Try again."; `google_unavailable` → "Google sign-in is unavailable right now. Use your email and password."
+- **Change password:** on the Account page when `me.has_password`: "Current password" (`autocomplete="current-password"`) and "New password" (`new-password`, sign-up's rules). On 204 → clear the form and toast "Password changed. Other devices have been logged out." `confirmation_failed` → "Wrong password." on the current-password input; `demo_account` → "The demo account's password can't be changed." Without a password, the section says "You sign in with Google." and links to `/forgot-password?email=<email>` to add one. The demo user sees the form disabled with that message.
+- **Delete account:** the Account page's "Delete account" opens a Dialog that says what's deleted (the account and every link, which then stop redirecting) and that it can't be undone. If `me.has_password`, it asks for the current password (`autocomplete="current-password"`) and a red "Delete account" button; otherwise it shows the Google button, whose credential is sent as `google_credential`. On 204 → clear the queries as above, go to `/` and toast "Your account was deleted." `confirmation_failed` → "Wrong password." (or "That isn't the Google account you signed up with."), `demo_account` → "The demo account can't be deleted." The demo user sees the button disabled with that message.
+- **Forgot password:** the login form has a "Forgot password?" link to `/forgot-password` (keeping the typed email in `?email=`). Submitting always shows "If an account exists for that email, we've sent a reset link. It expires in 15 minutes.", whatever the API says short of 429 or a network error.
+- **Reset password:** `/reset-password` reads `token` from `location.hash` on mount, then removes the fragment with `history.replaceState`, so it doesn't stay in history or get copied with the URL. One "New password" field (`autocomplete="new-password"`, sign-up's rules). On 204 → toast "Password updated. Log in with your new password." and go to `/login`. `invalid_token`, or no token in the URL → "This link is invalid or has expired." with a link to `/forgot-password`. A logged-in visitor can still use both pages.
 - `?next=` only accepts same-origin relative paths, to prevent open redirects: `safeNextPath()` in `src/lib/auth-redirect.ts` rejects anything that isn't a single-slash path (`//host`, backslashes, control characters, absolute URLs) and returns it normalized. `isAppPath()` and `loginPath()` live there too. The auth pages also drop a `next` that points at `/login` or `/signup` (`nextParam()` in `src/lib/auth-next.ts`).
 
 ## UI
 - **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
 - **Forms:** react-hook-form + zod.
-  - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required). The server stays the source of truth.
+  - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required; forgot password: a valid email; reset: the sign-up password rule). The server stays the source of truth.
   - An `ApiError.fields` from Rails is mapped onto the form with `setError`, so server validation messages appear next to the right input.
 - **Charts** (shadcn chart on Recharts):
   - clicks over time: area chart
@@ -75,7 +84,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - **Staging banner** when `NEXT_PUBLIC_APP_ENV=staging`. The footer shows `NEXT_PUBLIC_APP_VERSION`.
 - **Accessibility:**
   - Every input has a label, focus is visible, and dialogs trap focus (Radix behavior).
-  - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`).
+  - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`). Google's button has its own accessible name.
   - Charts get a visually hidden data table or `aria-label` summary.
   - `@axe-core/playwright` runs in the e2e test.
 - **Responsive:** the dashboard table turns into cards below `md`, and charts stack vertically.
@@ -90,7 +99,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 ```
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
-components/auth/     LoginForm, SignupForm and their shared field, card and redirect parts
+components/auth/     LoginForm, SignupForm, GoogleButton, ForgotPasswordForm, ResetPasswordForm and their shared field, card and redirect parts
 components/          app components: AppShell, SiteHeader, HeaderAccount, UserMenu, ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
 lib/auth-redirect.ts (app) route check and safe ?next= paths

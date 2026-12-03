@@ -11,11 +11,12 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | Secret | `staging` | `production` |
 |---|---|---|
 | `SECRET_KEY_BASE`, `POSTGRES_PASSWORD`, `KAMAL_SSH_PRIVATE_KEY` | its own value | its own value |
+| `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | its own key pair | its own key pair |
 | `KAMAL_REGISTRY_PASSWORD` | its own GHCR token | its own GHCR token |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | same value in both (CI credentials, not app secrets) | same value in both |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | yes | – (`console.cellow.space` is public) |
 
-`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. Keys for later features (PostHog, Safe Browsing, Mission Control) are added to both in the build steps that use them.
+`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. Keys for later features (PostHog, Safe Browsing, Mission Control) are added to both in the build steps that use them.
 
 | Var | Where |
 |---|---|
@@ -29,6 +30,10 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST` | api (capture) |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | api (query, never sent to the browser) |
 | `SAFE_BROWSING_API_KEY` | api |
+| `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (SMTP user name and password; a separate key pair per environment, from a Mailjet sub-account API key for staging, so staging never holds production's; both environments share the account's 200-a-day free quota; required in production) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
+| `MAIL_FROM` (sender address and name: production `cellow.space <no-reply@cellow.space>`, staging `cellow.space staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |
+| `GOOGLE_CLIENT_ID` (OAuth web client ID, public by design: one client for development and staging, another for production; optional: Google login is off when it's unset) | api (clear value in `config/deploy.<destination>.yml`; dev reads it from the environment) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the same value as the API's `GOOGLE_CLIENT_ID` for that environment; the Google button is hidden when it's unset) | web (Vercel Preview and Production; set locally to try Google login in dev) |
 | `ANALYTICS_ADAPTER` (`posthog`/`fake`) | api |
 | `APP_ENV` (`staging`/`production`; labels, Sentry `environment`, PostHog `environment` property) | api (clear value in `config/deploy.<destination>.yml`) |
 | `SENTRY_DSN` (Rails project; optional, Sentry is off when empty, which the Kamal `pre-connect` hook allows) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
@@ -43,6 +48,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `NEXT_PUBLIC_APP_VERSION` (not a Vercel env var: `web/next.config.ts` reads the repo-root `version.txt` at build time, which needs the Vercel project's "Include files outside the root directory in the Build Step" left on; an explicit env var overrides it) | web (footer) |
 | `NEXT_PUBLIC_SHORT_HOST` (display only, e.g. the domain hint in the alias input) | web |
 | `aws:profile` (your local AWS CLI profile; the credentials stay in `~/.aws`, never in config) | infra (Pulumi config, local only, not in CI) |
+| `mailDns` (prod only, `true`: the stack owns the mail records on the bare `cellow.space`), `mailjetDkimKey` (the public DKIM value Mailjet shows), `mailjetOwnershipRecord` (name and value of Mailjet's domain-ownership TXT record) | infra (Pulumi config, committed in `Pulumi.prod.yaml`; public values, not secrets) |
 | `tailscaleAuthKey`, `cloudflare:apiToken` | infra (Pulumi config secrets, committed in `Pulumi.<stack>.yaml` as `secure:` ciphertext that only Pulumi Cloud can decrypt) |
 | `aws:region`, `aws:allowedAccountIds` (the workload account, so Pulumi can't touch any other), `cloudflareZoneId`, `shortHost`, `appHost`, `vercelCname`, `instanceType`, `volumeSizeGb`, `availabilityZoneIndex`, `elasticIp`, `running` | infra (Pulumi config, committed in `Pulumi.<stack>.yaml`) |
 | `sshPublicKey` (deploy key, a separate pair per environment) | infra (Pulumi config) |
