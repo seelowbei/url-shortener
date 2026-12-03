@@ -84,6 +84,11 @@ describe("GoogleLogin", () => {
       "google_unavailable",
       "Google sign-in is unavailable right now. Use your email and password.",
     ],
+    [
+      409,
+      "google_account_exists",
+      "An account with this email already exists. Log in with your password, or use Forgot password.",
+    ],
     [429, "rate_limited", "Slow down — try again later."],
   ])("shows %i %s as an alert", async (status, code, message) => {
     server.use(
