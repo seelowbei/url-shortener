@@ -38,7 +38,7 @@ RSpec.describe "Me API", type: :request do
   end
 
   describe "session cookie" do
-    let(:valid_cookie) { signed_session_cookie(user_session.id) }
+    let(:valid_cookie) { user_session.token }
 
     def get_me(cookie)
       get "/api/me", headers: { "Cookie" => "session_id=#{cookie}" }
@@ -51,7 +51,7 @@ RSpec.describe "Me API", type: :request do
       end
     end
 
-    context "with the session's signed id" do
+    context "with the session's token" do
       before { get_me(valid_cookie) }
 
       it "accepts it" do
@@ -59,19 +59,26 @@ RSpec.describe "Me API", type: :request do
       end
     end
 
-    context "with another id under the same signature" do
-      before do
-        payload, signature = CGI.unescape(valid_cookie).split("--")
-        other = CGI.unescape(signed_session_cookie(create(:session).id)).split("--").first
-        expect(other).not_to eq(payload)
-        get_me(CGI.escape("#{other}--#{signature}"))
-      end
+    context "with the token's digest, as stored in the database" do
+      before { get_me(user_session.token_digest) }
 
       include_examples "unauthenticated"
     end
 
-    context "with the unsigned session id" do
+    context "with the session id signed by the app's key" do
+      before { get_me(signed_session_cookie(user_session.id)) }
+
+      include_examples "unauthenticated"
+    end
+
+    context "with the session id" do
       before { get_me(user_session.id) }
+
+      include_examples "unauthenticated"
+    end
+
+    context "with the token changed in its last character" do
+      before { get_me(valid_cookie.succ) }
 
       include_examples "unauthenticated"
     end
@@ -96,7 +103,7 @@ RSpec.describe "Me API", type: :request do
   end
 
   describe "session expiry" do
-    let(:cookie_without_expiry) { signed_session_cookie(user_session.id) }
+    let(:cookie_without_expiry) { user_session.token }
 
     before { user_session.update_columns(created_at: Time.utc(2026, 1, 1)) }
 

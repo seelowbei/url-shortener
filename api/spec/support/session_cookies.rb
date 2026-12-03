@@ -6,7 +6,7 @@ module SessionCookies
   end
 
   def sign_in_as(session)
-    cookies[:session_id] = signed_session_cookie(session.id)
+    cookies[:session_id] = session.token
   end
 
   def session_cookie_line

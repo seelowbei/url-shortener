@@ -21,8 +21,7 @@ module Authentication
     end
 
     def find_session_by_cookie
-      session_id = cookies.signed[:session_id]
-      Session.active.find_by(id: session_id) if session_id
+      Session.find_active_by_token(cookies[:session_id])
     end
 
     def request_authentication
@@ -31,8 +30,8 @@ module Authentication
 
     def start_new_session_for(user)
       Current.session = user.sessions.create!(user_agent: request.user_agent)
-      cookies.signed[:session_id] = {
-        value: Current.session.id,
+      cookies[:session_id] = {
+        value: Current.session.token,
         expires: Current.session.expires_at,
         httponly: true,
         same_site: :lax,

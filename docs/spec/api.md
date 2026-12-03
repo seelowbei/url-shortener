@@ -8,8 +8,8 @@
 users
   id, email (unique, citext), password_digest, timestamps
 
-sessions                      # Rails 8 auth generator
-  id, user_id, user_agent, timestamps
+sessions                      # Rails 8 auth generator, plus a hashed token
+  id, user_id, user_agent, token_digest (unique), timestamps
 
 links
   id               bigint pk
@@ -62,6 +62,7 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 
 - The user body is `{ "email": "user@example.com" }`.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
+- The `session_id` cookie holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
 - Login always starts a new session, whatever cookie the request carries, and never ends another one.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 

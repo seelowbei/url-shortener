@@ -199,7 +199,7 @@ RSpec.describe "Sessions API", type: :request do
 
       it "starts a new session instead of reusing it" do
         expect { log_in }.to change(Session, :count).by(1)
-        expect(cookies[:session_id]).not_to eq(signed_session_cookie(existing.id))
+        expect(cookies[:session_id]).not_to eq(existing.token)
 
         delete "/api/session", headers: headers
 

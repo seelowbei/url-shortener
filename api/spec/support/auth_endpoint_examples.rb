@@ -139,10 +139,12 @@ RSpec.shared_examples "a credentials endpoint" do |path, key|
       expect(attributes).to include("secure")
     end
 
-    it "is signed, not the bare session id" do
+    it "holds a random token whose digest is all the database keeps" do
       cookie_request.call
 
-      expect(cookies[:session_id]).not_to eq(Session.sole.id.to_s)
+      token = CGI.unescape(cookies[:session_id])
+      expect(token).to match(/\A[A-Za-z0-9_-]{43}\z/)
+      expect(Session.sole.token_digest).to eq(Digest::SHA256.hexdigest(token))
     end
   end
 end
