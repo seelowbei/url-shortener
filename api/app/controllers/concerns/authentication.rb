@@ -9,9 +9,18 @@ module Authentication
     def allow_unauthenticated_access(**options)
       skip_before_action :require_authentication, **options
     end
+
+    def allow_optional_authentication(**options)
+      allow_unauthenticated_access(**options)
+      before_action :resume_session, **options
+    end
   end
 
   private
+    def authenticated?
+      Current.session.present?
+    end
+
     def require_authentication
       resume_session || request_authentication
     end
