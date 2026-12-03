@@ -40,9 +40,6 @@ const cloudflareZoneId = config.require("cloudflareZoneId");
 const shortHost = config.require("shortHost");
 const appHost = config.require("appHost");
 const vercelCname = config.require("vercelCname");
-// prod only: the Mailjet sender-domain records on the bare domain, which staging also sends from.
-const mailDns = config.getBoolean("mailDns") ?? false;
-const mailDomain = "cellow.space";
 
 if (elasticIp && !running) {
   throw new Error(
@@ -323,36 +320,6 @@ new cloudflare.DnsRecord(`${prefix}-app`, {
   proxied: false,
   comment: recordComment,
 });
-
-// Cloudflare stores TXT content as quoted strings of at most 255 characters each.
-function txtContent(value: string): string {
-  return (value.match(/.{1,255}/g) ?? [""])
-    .map((part) => `"${part}"`)
-    .join(" ");
-}
-
-if (mailDns) {
-  const dkimKey = config.require("mailjetDkimKey");
-  const ownership = config.requireObject<{ name: string; value: string }>(
-    "mailjetOwnershipRecord",
-  );
-  const mailRecords: Record<string, { name: string; content: string }> = {
-    spf: { name: mailDomain, content: "v=spf1 include:spf.mailjet.com ~all" },
-    dkim: { name: `mailjet._domainkey.${mailDomain}`, content: dkimKey },
-    ownership: { name: ownership.name, content: ownership.value },
-    dmarc: { name: `_dmarc.${mailDomain}`, content: "v=DMARC1; p=none" },
-  };
-  for (const [key, record] of Object.entries(mailRecords)) {
-    new cloudflare.DnsRecord(`${prefix}-mail-${key}`, {
-      zoneId: cloudflareZoneId,
-      name: record.name,
-      type: "TXT",
-      content: txtContent(record.content),
-      ttl: 1,
-      comment: recordComment,
-    });
-  }
-}
 
 export { publicIp, shortHost, bucketName };
 export const instanceId = instance.id;

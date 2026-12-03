@@ -38,19 +38,6 @@ pulumi preview -s prod
 pulumi up -s prod
 ```
 
-Mail DNS for Mailjet (prod only; staging sends from the same domain). Copy the DKIM value and the domain-ownership TXT record from Mailjet's sender-domain page, then:
-
-```bash
-pulumi config set -s prod mailjetDkimKey "k=rsa; p=..."
-pulumi config set -s prod --path 'mailjetOwnershipRecord.name' <name-mailjet-shows>.cellow.space
-pulumi config set -s prod --path 'mailjetOwnershipRecord.value' <value-mailjet-shows>
-pulumi config set -s prod mailDns true
-pulumi preview -s prod   # 4 TXT records: SPF, DKIM, ownership, DMARC
-pulumi up -s prod
-```
-
-Then click "verify" in Mailjet. If `cellow.space` ever gets another SPF record, merge it into this one: a domain may only have one.
-
 Prod's outputs: `publicIp` (the Elastic IP), `shortHost`, `instanceId`, `tailscaleHost` (`url-shortener-prod`) and `bucketName` (`url-shortener-backups-<account-id>`, for the backup accessory). Staging has no `bucketName`, so its preview warns that the undefined output won't show.
 
 Each stack has its own deploy key pair, so staging and prod never share a private key. Staging's is `~/.ssh/url-shortener-deploy` (it predates the naming), prod's is `~/.ssh/url-shortener-prod-deploy`. `~/.ssh/config` maps `url-shortener-prod` to the prod key and every other `url-shortener-*` host to the staging key.
