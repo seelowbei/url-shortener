@@ -2,8 +2,10 @@ en:
   api:
     errors:
       alias_taken: "Alias is already taken"
+      google_unavailable: "Google login is unavailable right now, try again later"
       internal_error: "Something went wrong"
       invalid_credentials: "Wrong email address or password"
+      invalid_google_credential: "Google login failed, try again"
       invalid_origin: "Origin not allowed"
       invalid_token: "This link is invalid or has expired"
       malformed_body: "Malformed request body"
