@@ -2,6 +2,8 @@ require "rails_helper"
 
 RSpec.describe Api::BaseController, type: :controller do
   controller(described_class) do
+    allow_unauthenticated_access
+
     def index
       head :ok
     end
@@ -228,6 +230,8 @@ RSpec.describe Api::BaseController, type: :controller do
 
   describe "an unknown Result error" do
     controller(described_class) do
+      allow_unauthenticated_access
+
       def index
         render_failure(Result.failure(:unknown))
       end

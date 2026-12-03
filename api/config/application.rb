@@ -40,6 +40,7 @@ module Api
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+    config.middleware.use ActionDispatch::Cookies
 
     config.x.short_host = ENV.fetch("SHORT_HOST", "localhost")
     config.x.short_url_base = "http://#{config.x.short_host}:3000"

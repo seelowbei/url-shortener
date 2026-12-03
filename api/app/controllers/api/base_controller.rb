@@ -1,4 +1,6 @@
 class Api::BaseController < ApplicationController
+  include ActionController::Cookies
+  include Authentication
   include ClientIp
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
@@ -12,7 +14,7 @@ class Api::BaseController < ApplicationController
   rescue_from ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
 
-  before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
+  prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
 
   private
     def verify_origin
