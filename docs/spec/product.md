@@ -26,14 +26,45 @@ What the app does and how each feature is accepted.
 **Accept:** the redirect responds in under 20 ms p50 locally, and the job is enqueued with the correct payload (request spec).
 
 ## Auth
-- Rails 8 authentication generator: email + password, plus a sign-up endpoint. Password reset is removed from the generated code; it's out of scope because it needs a mailer.
-- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`.
+- Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
+- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
 - A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
 - Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
 - The login page has a "Try the demo" button that logs in as the seeded demo user.
+- Email addresses aren't verified at sign-up. Proving ownership of the address happens only through a password reset link or a Google login.
+
+### Emails (Mailjet)
+- Transactional mail only, sent through Mailjet's SMTP relay on its free plan (6,000 emails a month, at most 200 a day), from `MAIL_FROM` on `cellow.space`. No newsletters or marketing mail, so no unsubscribe flow.
+- Every email is sent by a background job, never inside the request, so a slow or failing Mailjet never fails sign-up or a reset request.
+- Mailjet's open and click tracking stay off: click tracking would rewrite the reset link through Mailjet's servers.
+- **Welcome email:** sent once when an account is created, by sign-up or by a first Google login. It greets the user and links to the dashboard. The seeded demo user gets none.
+
+**Accept:** a sign-up enqueues exactly one welcome email to the new address, a failed sign-up enqueues none (mailer and request specs), and on staging the email reaches a real inbox with SPF and DKIM passing.
+
+### Password reset
+- "Forgot password?" on the login page → enter an email → `POST /api/password_reset`. The response is the same 202 whether or not an account exists, so the endpoint doesn't reveal which addresses have accounts.
+- If the account exists, it gets an email with a link to `${APP_ORIGIN}/reset-password#token=<token>`. The token rides in the URL fragment, which browsers never send to a server, so it stays out of Vercel's and Rails' request logs and `Referer` headers.
+- The token is Rails' `has_secure_password` reset token: signed, valid for 15 minutes, and tied to the current password, so it stops working once the password changes (one use only). Nothing is stored for it.
+- The reset page sets a new password (same rules as sign-up) with `PATCH /api/password_reset`. Success ends every session of that user, including the one on the device making the request, and sends the user to the login page.
+- A Google-only account (no password yet) can use the same flow to set a password.
+- Rate limit: 10 requests per 3 minutes per IP for each of the two endpoints, plus 3 reset emails per hour per account (the normalized email address), so nobody can flood an inbox or use up the daily Mailjet quota. Over either limit → 429.
+
+**Accept:** an unknown and a known email get the same 202; the emailed token sets a new password; afterwards the old password, the used token and every earlier session are rejected; an expired or tampered token gets 422 `invalid_token`.
+
+### Google login
+- A "Continue with Google" button on the login and sign-up pages, using Google Identity Services. The browser gets a signed Google ID token and posts it to `POST /api/auth/google`. Rails verifies it and starts a normal session with the same cookie as a password login. There's no OAuth redirect through Rails, and Next.js still has no auth library.
+- Rails accepts the token only if its signature checks out against Google's published keys, `aud` is this environment's `GOOGLE_CLIENT_ID`, `iss` is Google, it hasn't expired, and `email_verified` is true.
+- Matching, in order: the Google account ID (`sub`, stored as `users.google_uid`) → log in. Otherwise an existing user with the same email (ignoring case) → link the Google account to it and log in. Otherwise → create a user with that email and no password, send the welcome email, and log in.
+- **Linking an account that has a password** removes the password and ends that user's existing sessions. The app never verified that email, so whoever set that password may not own the address; Google has now proven who does. The owner can set a password again through [password reset](#password-reset).
+- The app's email stays as it was if the user's Google address changes later; the match is by `sub`.
+- Requested scopes: `openid email profile` only, so the Google consent screen needs no verification. Google login is off (endpoint 404, button hidden) when `GOOGLE_CLIENT_ID` is unset, as in development by default and in CI.
+- PR previews don't get a working button: Google only accepts exact JavaScript origins, and preview domains change per deploy.
+- Rate limit: 10 requests per 3 minutes per IP, like login.
+
+**Accept:** a new Google user is created and gets one welcome email; a returning one is logged in by `sub`; a matching password account is linked, loses its password and its other sessions; a token with the wrong `aud`, a bad signature, an expired `exp` or `email_verified: false` gets 401 `invalid_google_credential` (request specs with a stubbed verifier, no calls to Google).
 
 ## Link management (owner only)
 - Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.

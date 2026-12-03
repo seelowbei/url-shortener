@@ -6,7 +6,10 @@
 
 ```
 users
-  id, email (unique, citext), password_digest, timestamps
+  id, email (unique, citext)
+  password_digest  nullable              # null = Google-only account
+  google_uid       string, nullable, unique index   # Google `sub`
+  timestamps
 
 sessions                      # Rails 8 auth generator, plus a hashed token
   id, user_id, user_agent, token_digest (unique), timestamps
@@ -37,6 +40,9 @@ links
 | POST | `/api/session` | – | Log in |
 | DELETE | `/api/session` | user | Log out |
 | GET | `/api/me` | user | Current user |
+| POST | `/api/password_reset` | – | Email a password reset link |
+| PATCH | `/api/password_reset` | – | Set a new password with the emailed token |
+| POST | `/api/auth/google` | – | Log in or sign up with a Google ID token |
 | POST | `/api/links` | optional | Shorten |
 | GET | `/api/links` | user | List own links |
 | GET | `/api/links/:code` | owner | Link detail |
@@ -49,7 +55,7 @@ links
 | GET | `/:code+` | – | Redirect to public stats page |
 | GET | `/up` | – | Health check |
 
-Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500).
+Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` (422), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `invalid_origin` (403), `not_found` (404), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched).
 
 **Auth endpoints:**
 
@@ -59,12 +65,16 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 | `POST /api/session` | `{ "session": { "email", "password" } }` | 201, user, sets the cookie | 400, 401 `invalid_credentials`, 403, 429 |
 | `DELETE /api/session` | – | 204, no body, deletes the session and clears the cookie | 401 `unauthenticated`, 403 |
 | `GET /api/me` | – | 200, user | 401 `unauthenticated` |
+| `POST /api/password_reset` | `{ "password_reset": { "email" } }` | 202, no body, the same for unknown emails | 400, 403, 429 |
+| `PATCH /api/password_reset` | `{ "password_reset": { "token", "password" } }` | 204, no body, deletes every session of the user | 400, 403, 422 `invalid_token` or `validation_failed` on `password`, 429 |
+| `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user, sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 429, 503 `google_unavailable` |
 
 - The user body is `{ "email": "user@example.com" }`.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
 - The session cookie is `__Host-session_id` in staging and production and `session_id` in development and test, since the prefix requires HTTPS. It holds a random 256-bit token. Only its SHA-256 digest is stored, so neither a database leak nor a leaked `SECRET_KEY_BASE` lets anyone forge a session.
-- Every response from these four endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
-- Login always starts a new session, whatever cookie the request carries, and never ends another one.
+- Every response from these endpoints, errors included, has `Cache-Control: no-store`, so no browser or proxy cache keeps the user's email address.
+- The token is checked before the password, so an invalid token gets `invalid_token` whatever the password. A wrong-type `email`, `token`, `password` or `credential` gets 400, like the other credentials.
+- Login (password or Google) always starts a new session, whatever cookie the request carries, and never ends another one.
 - Every endpoint that looks up the session deletes a non-empty session cookie that matches no active session, with the same attributes as logout, on its 401 or anonymous response. A valid cookie is never sent back, and endpoints that don't authenticate (`/up`, `/api/health`, redirects) never touch the cookie.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 
