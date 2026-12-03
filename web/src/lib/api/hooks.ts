@@ -42,7 +42,10 @@ export function useSignup() {
 }
 
 function clearSession(queryClient: QueryClient) {
-  queryClient.clear();
+  // clear() would orphan mounted useMe observers, which then keep showing the old user.
+  queryClient.removeQueries({
+    predicate: (query) => query.queryKey[0] !== meQueryKey[0],
+  });
   queryClient.setQueryData(meQueryKey, null);
 }
 

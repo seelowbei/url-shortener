@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+export const EMAIL_MAX_LENGTH = 254;
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_BYTES = 72;
+
+function byteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+const requiredEmail = z.string().trim().min(1, "Enter your email address.");
+
+export const loginSchema = z.object({
+  email: requiredEmail,
+  password: z.string().min(1, "Enter your password."),
+});
+
+export const signupSchema = z.object({
+  email: requiredEmail
+    .max(
+      EMAIL_MAX_LENGTH,
+      `Email address must be at most ${EMAIL_MAX_LENGTH} characters.`,
+    )
+    .pipe(z.email("Enter a valid email address.")),
+  password: z
+    .string()
+    .min(1, "Choose a password.")
+    .min(
+      PASSWORD_MIN_LENGTH,
+      `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
+    )
+    .refine(
+      (password) => byteLength(password) <= PASSWORD_MAX_BYTES,
+      "Password is too long.",
+    ),
+});
+
+export type LoginValues = z.infer<typeof loginSchema>;
+export type SignupValues = z.infer<typeof signupSchema>;

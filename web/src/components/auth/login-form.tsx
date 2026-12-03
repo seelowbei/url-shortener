@@ -1,0 +1,85 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useForm } from "react-hook-form";
+
+import {
+  AuthCard,
+  AuthField,
+  FormAlert,
+  useRedirectWhenLoggedIn,
+} from "@/components/auth/form-parts";
+import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
+import { useLogin } from "@/lib/api/hooks";
+import { withNext } from "@/lib/auth-next";
+import { applyApiError } from "@/lib/form-errors";
+import { loginSchema, type LoginValues } from "@/lib/validation";
+
+export function LoginForm({ next }: { next: string | null }) {
+  const loggedIn = useRedirectWhenLoggedIn(next ?? "/dashboard");
+  const login = useLogin();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await login.mutateAsync(values);
+    } catch (error) {
+      applyApiError(error, setError, { email: "Email", password: "Password" });
+    }
+  });
+
+  return (
+    <AuthCard
+      title="Log in"
+      description="Welcome back. Log in to manage your links."
+      footer={
+        <p>
+          New here?{" "}
+          <Link
+            href={withNext("/signup", next)}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Create an account
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={onSubmit} noValidate>
+        <FieldGroup>
+          <FormAlert message={errors.root?.server?.message} />
+          <AuthField
+            id="login-email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            spellCheck={false}
+            error={errors.email?.message}
+            {...register("email")}
+          />
+          <AuthField
+            id="login-password"
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <Button type="submit" disabled={isSubmitting || loggedIn}>
+            {isSubmitting ? "Logging in…" : "Log in"}
+          </Button>
+        </FieldGroup>
+      </form>
+    </AuthCard>
+  );
+}

@@ -1,11 +1,15 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { renderWithQuery } from "@/test/render";
 
 import { SiteHeader } from "./site-header";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 describe("SiteHeader", () => {
   it("links the logo to the home page", () => {
-    render(<SiteHeader />);
+    renderWithQuery(<SiteHeader />);
 
     expect(screen.getByRole("link", { name: "cellow" })).toHaveAttribute(
       "href",
