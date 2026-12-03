@@ -52,7 +52,8 @@ export function useGoogleLogin() {
       unwrap(
         api.POST("/api/auth/google", { body: { google: { credential } } }),
       ),
-    onSuccess: ({ email }) => queryClient.setQueryData(meQueryKey, { email }),
+    onSuccess: ({ email, has_password }) =>
+      queryClient.setQueryData(meQueryKey, { email, has_password }),
   });
 }
 

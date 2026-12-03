@@ -7,6 +7,7 @@ type ErrorBody = Schemas["Error"];
 type User = Schemas["User"];
 
 export const testUser: User = { email: "user@example.com", has_password: true };
+export const googleUser: User = { email: testUser.email, has_password: false };
 export const testPassword = "correct horse battery staple";
 export const testResetToken = "reset-token--signed";
 

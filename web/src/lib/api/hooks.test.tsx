@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   apiPath,
   errorResponse,
+  googleUser,
   testPassword,
   testResetToken,
   testUser,
@@ -235,7 +236,7 @@ describe("useGoogleLogin", () => {
     server.use(
       http.post(apiPath("/api/auth/google"), () =>
         HttpResponse.json(
-          { email: testUser.email, password_removed: true },
+          { ...googleUser, password_removed: true },
           { status: 201 },
         ),
       ),
@@ -245,6 +246,6 @@ describe("useGoogleLogin", () => {
     const session = await act(() => result.current.mutateAsync("id-token"));
 
     expect(session.password_removed).toBe(true);
-    expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+    expect(client.getQueryData(meQueryKey)).toEqual(googleUser);
   });
 });

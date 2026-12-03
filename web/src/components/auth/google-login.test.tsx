@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiPath, errorResponse, testUser } from "@/test/handlers";
+import { apiPath, errorResponse, googleUser, testUser } from "@/test/handlers";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -31,7 +31,7 @@ function respondWith(passwordRemoved: boolean) {
     http.post(apiPath("/api/auth/google"), async ({ request }) => {
       body = await request.json();
       return HttpResponse.json(
-        { email: testUser.email, password_removed: passwordRemoved },
+        { ...googleUser, password_removed: passwordRemoved },
         { status: 201 },
       );
     }),
@@ -53,7 +53,9 @@ describe("GoogleLogin", () => {
 
     const { client } = await signIn();
 
-    await waitFor(() => expect(client.getQueryData(["me"])).toEqual(testUser));
+    await waitFor(() =>
+      expect(client.getQueryData(["me"])).toEqual(googleUser),
+    );
     expect(sent()).toEqual({ google: { credential: "id-token" } });
     expect(toast).not.toHaveBeenCalled();
   });
