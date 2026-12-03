@@ -49,6 +49,7 @@ services/
                                   their links (update_all: deleted_at, user_id nil, destination ""), delete
                                   sessions and the user → :confirmation_failed | :demo_account | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email / create (+ welcome email)
+                                  → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs

@@ -71,7 +71,7 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 | `DELETE /api/me` | `{ "account": { "password" } }`, or `{ "account": { "google_credential" } }` for an account without a password | 204, no body, deletes the account and clears the cookie | 400, 401 `unauthenticated`, 403 `invalid_origin` or `demo_account`, 422 `confirmation_failed`, 429, 503 `google_unavailable` |
 | `POST /api/password_reset` | `{ "password_reset": { "email" } }` | 202, no body, the same for unknown emails | 400, 403, 429 |
 | `PATCH /api/password_reset` | `{ "password_reset": { "token", "password" } }` | 204, no body, deletes every session of the user | 400, 403, 422 `invalid_token` or `validation_failed` on `password`, 429 |
-| `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user, sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 429, 503 `google_unavailable` |
+| `POST /api/auth/google` | `{ "google": { "credential" } }` (the ID token from Google Identity Services) | 201, user plus `password_removed` (true only when linking removed a password), sets the cookie | 400, 401 `invalid_google_credential`, 403, 404 when Google login is off, 429, 503 `google_unavailable` |
 
 - The user body is `{ "email": "user@example.com", "has_password": true }`. `has_password` tells the Account page which confirmation to ask for.
 - A missing `user` / `session` object, or a credential that isn't text (wrong type, null byte, invalid encoding), gets 400. A missing or empty credential gets 422 on sign-up and 401 on login. An email address that's taken, including by a concurrent sign-up, gets 422 `validation_failed` on `email`.
