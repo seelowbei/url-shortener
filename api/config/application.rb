@@ -48,5 +48,9 @@ module Api
       .split(",").map(&:strip).compact_blank
     config.x.api_proxy_token = ENV.fetch("API_PROXY_TOKEN", nil)
     config.x.session_cookie = "session_id"
+    config.x.app_origin = ENV.fetch("APP_ORIGIN", "http://localhost:3001")
+    config.x.mail_from = ENV.fetch("MAIL_FROM", "no-reply@localhost")
+
+    config.action_mailer.deliver_later_queue_name = "mailers"
   end
 end

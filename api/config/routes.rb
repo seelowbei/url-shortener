@@ -10,6 +10,8 @@ Rails.application.routes.draw do
     resources :links, param: :code, only: :create
   end
 
+  mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
+
   constraints(code: /[A-Za-z0-9_-]{3,30}/) do
     get "/:code", to: "redirects#show", format: false
   end
