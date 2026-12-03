@@ -468,11 +468,16 @@ components:
       type: object
       required:
       - email
+      - has_password
       properties:
         email:
           type: string
           format: email
           example: user@example.com
+        has_password:
+          type: boolean
+          description: False for an account that only signs in with Google; it confirms
+            with Google instead
     UserCreate:
       type: object
       required:
@@ -515,12 +520,15 @@ components:
       type: object
       required:
       - email
+      - has_password
       - password_removed
       properties:
         email:
           type: string
           format: email
           example: user@example.com
+        has_password:
+          type: boolean
         password_removed:
           type: boolean
           description: True only when this login linked Google to an account and removed

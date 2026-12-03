@@ -6,7 +6,7 @@ type Schemas = components["schemas"];
 type ErrorBody = Schemas["Error"];
 type User = Schemas["User"];
 
-export const testUser: User = { email: "user@example.com" };
+export const testUser: User = { email: "user@example.com", has_password: true };
 export const testPassword = "correct horse battery staple";
 export const testResetToken = "reset-token--signed";
 
@@ -47,14 +47,20 @@ export const handlers = [
           "Wrong email or password.",
         );
       }
-      return HttpResponse.json({ email: session.email }, { status: 201 });
+      return HttpResponse.json(
+        { email: session.email, has_password: true },
+        { status: 201 },
+      );
     },
   ),
   http.post<PathParams, Schemas["UserCreate"], User | ErrorBody>(
     apiPath("/api/registrations"),
     async ({ request }) => {
       const { user } = await request.json();
-      return HttpResponse.json({ email: user.email }, { status: 201 });
+      return HttpResponse.json(
+        { email: user.email, has_password: true },
+        { status: 201 },
+      );
     },
   ),
   http.delete(

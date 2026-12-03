@@ -172,6 +172,8 @@ export interface components {
              * @example user@example.com
              */
             email: string;
+            /** @description False for an account that only signs in with Google; it confirms with Google instead */
+            has_password: boolean;
         };
         UserCreate: {
             user: {
@@ -201,6 +203,7 @@ export interface components {
              * @example user@example.com
              */
             email: string;
+            has_password: boolean;
             /** @description True only when this login linked Google to an account and removed its password */
             password_removed: boolean;
         };

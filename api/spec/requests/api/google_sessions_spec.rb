@@ -34,7 +34,7 @@ RSpec.describe "Google sessions API", type: :request do
         schema "$ref" => "#/components/schemas/GoogleSession"
 
         run_test! "returns the user and starts a session" do
-          expect(response.parsed_body).to eq("email" => "user@example.com", "password_removed" => false)
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => false, "password_removed" => false)
           expect(Session.sole.user.google_uid).to eq("google-sub")
           expect(Google::IdTokenVerifier).to have_received(:call).with("id-token")
         end
@@ -132,7 +132,7 @@ RSpec.describe "Google sessions API", type: :request do
 
       expect { log_in_with_google }.not_to have_enqueued_mail
 
-      expect(response.parsed_body).to eq("email" => "old@example.com", "password_removed" => false)
+      expect(response.parsed_body).to eq("email" => "old@example.com", "has_password" => false, "password_removed" => false)
       expect(Session.sole.user).to eq(user)
     end
 
@@ -143,7 +143,7 @@ RSpec.describe "Google sessions API", type: :request do
       log_in_with_google
 
       expect(response).to have_http_status(:created)
-      expect(response.parsed_body).to eq("email" => "user@example.com", "password_removed" => true)
+      expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => false, "password_removed" => true)
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
       expect(Session.all).to contain_exactly(have_attributes(user:))
       expect(Session).not_to exist(other_session.id)

@@ -68,9 +68,13 @@ RSpec.configure do |config|
           },
           User: {
             type: :object,
-            required: %w[email],
+            required: %w[email has_password],
             properties: {
-              email: { type: :string, format: :email, example: "user@example.com" }
+              email: { type: :string, format: :email, example: "user@example.com" },
+              has_password: {
+                type: :boolean,
+                description: "False for an account that only signs in with Google; it confirms with Google instead"
+              }
             }
           },
           UserCreate: {
@@ -103,9 +107,10 @@ RSpec.configure do |config|
           },
           GoogleSession: {
             type: :object,
-            required: %w[email password_removed],
+            required: %w[email has_password password_removed],
             properties: {
               email: { type: :string, format: :email, example: "user@example.com" },
+              has_password: { type: :boolean },
               password_removed: {
                 type: :boolean,
                 description: "True only when this login linked Google to an account and removed its password"
