@@ -27,7 +27,7 @@ What the app does and how each feature is accepted.
 
 ## Auth
 - Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
-- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `DELETE /api/me`.
+- `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `PATCH /api/me/password`, `DELETE /api/me`.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time.
@@ -66,15 +66,26 @@ What the app does and how each feature is accepted.
 
 **Accept:** a new Google user is created and gets one welcome email; a returning one is logged in by `sub`; a matching password account is linked, loses its password and its other sessions; a token with the wrong `aud`, a bad signature, an expired `exp` or `email_verified: false` gets 401 `invalid_google_credential` (request specs with a stubbed verifier, no calls to Google).
 
+### Change password
+- The Account page (`/account`, from the user menu) has a "Change password" form: the current password and a new one (same rules as sign-up) → `PATCH /api/me/password`.
+- The current password is required, so a stolen session cookie can't take over the account. A wrong one gets 422 `confirmation_failed`.
+- Success ends every other session of the user and keeps the one making the change, so the user stays logged in on this device. It also stops any reset link that was already sent, since reset tokens are tied to the password.
+- A "your password was changed" email goes to the account's address, with a pointer to [password reset](#password-reset) if it wasn't them.
+- A Google-only account has no current password, so the form is replaced by a link to the forgot-password flow, which sets a first password after proving the inbox.
+- The demo user can't change the password (403 `demo_account`), since everyone shares it.
+- Rate limit: 10 attempts an hour per user, shared with account deletion, so neither endpoint can be used to guess the password.
+
+**Accept:** with the right current password the new one works, the old one doesn't, other sessions are rejected while the current one still works, and one "password changed" email is enqueued; a wrong current password gets 422 `confirmation_failed` and changes nothing; the demo user gets 403.
+
 ### Delete account
-- An Account page (`/account`, from the user menu) shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
+- The Account page also shows the email and a "Delete account" button. Deleting is permanent: there's no grace period and no undo.
 - The user confirms again before anything is deleted: with their current password, or, for a Google-only account (no password), by signing in with Google again (an ID token whose `sub` is the account's `google_uid`). A stolen session cookie alone can't delete an account.
 - What happens, in one transaction:
   - every link of the user is soft-deleted and detached: `deleted_at` is set, `user_id` and the destination become empty. The codes stay taken, so nobody can take over an alias that's already been shared, and they answer with the 404 page.
   - every session of the user is deleted, then the user row (email, password digest, Google ID).
 - Data kept elsewhere: PostHog click events stay (they carry link IDs and daily visitor hashes, nothing tied to the user), nightly database backups age out after 14 days, and Mailjet keeps its own sent-mail logs. No goodbye email is sent, since the address is gone.
 - The seeded demo user can't be deleted (403 `demo_account`), since everyone shares it.
-- Rate limit: 10 attempts an hour per user, so the endpoint can't be used to guess the password.
+- Rate limit: 10 attempts an hour per user, shared with [change password](#change-password).
 
 **Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing; the demo user gets 403.
 
