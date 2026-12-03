@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe User do
+  include ActiveSupport::Testing::TimeHelpers
+
   subject(:user) { build(:user) }
 
   it { is_expected.to be_valid }
@@ -120,9 +122,29 @@ RSpec.describe User do
 
       expect(described_class.find(user.id).update(email: "new@example.com")).to be(true)
     end
+  end
 
-    it "has no reset token" do
-      expect(user).not_to respond_to(:password_reset_token)
+  describe "#password_reset_token" do
+    let(:user) { create(:user) }
+
+    it "finds the user" do
+      expect(described_class.find_by_password_reset_token(user.password_reset_token)).to eq(user)
+    end
+
+    it "expires after 15 minutes" do
+      token = user.password_reset_token
+
+      travel 15.minutes + 1.second
+
+      expect(described_class.find_by_password_reset_token(token)).to be_nil
+    end
+
+    it "stops working once the password changes" do
+      token = user.password_reset_token
+
+      user.update!(password: "another-long-password")
+
+      expect(described_class.find_by_password_reset_token(token)).to be_nil
     end
   end
 

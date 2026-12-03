@@ -2,8 +2,9 @@ class User < ApplicationRecord
   EMAIL_MAX_LENGTH = 254
   EMAIL_INDEX = "index_users_on_email"
   PASSWORD_MIN_LENGTH = 12
+  RESET_TOKEN_LIFETIME = 15.minutes
 
-  has_secure_password reset_token: false
+  has_secure_password reset_token: { expires_in: RESET_TOKEN_LIFETIME }
 
   has_many :sessions, dependent: :destroy
   has_many :links
