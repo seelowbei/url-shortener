@@ -109,6 +109,20 @@ RSpec.configure do |config|
               }
             }
           },
+          PasswordChange: {
+            type: :object,
+            required: %w[password_change],
+            properties: {
+              password_change: {
+                type: :object,
+                required: %w[current_password password],
+                properties: {
+                  current_password: { type: :string, format: :password },
+                  password: { type: :string, format: :password, minLength: 12, description: "At most 72 bytes" }
+                }
+              }
+            }
+          },
           SessionCreate: {
             type: :object,
             required: %w[session],

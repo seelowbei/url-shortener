@@ -316,6 +316,66 @@ paths:
             schema:
               "$ref": "#/components/schemas/PasswordResetUpdate"
         required: true
+  "/api/me/password":
+    patch:
+      summary: Change the password
+      tags:
+      - Auth
+      operationId: changePassword
+      description: Checks the current password, then sets the new one, deletes every
+        other session of the user and emails a notice. The current session stays.
+        Rate limited to 10 requests an hour per user. Must send an allowed Origin
+        header.
+      security:
+      - session_cookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '204':
+          description: password changed, other sessions deleted
+        '400':
+          description: missing or invalid parameter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed (invalid_origin)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: wrong current password (confirmation_failed), or invalid new
+            password (validation_failed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: rate limited
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PasswordChange"
+        required: true
   "/api/registrations":
     post:
       summary: Sign up
@@ -580,6 +640,25 @@ components:
               type: string
               description: A Google ID token for the account's Google login, when
                 has_password is false
+    PasswordChange:
+      type: object
+      required:
+      - password_change
+      properties:
+        password_change:
+          type: object
+          required:
+          - current_password
+          - password
+          properties:
+            current_password:
+              type: string
+              format: password
+            password:
+              type: string
+              format: password
+              minLength: 12
+              description: At most 72 bytes
     SessionCreate:
       type: object
       required:
