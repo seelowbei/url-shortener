@@ -38,6 +38,8 @@ docker-compose.yml   dev Postgres 17 on localhost:5433
 ```bash
 docker compose up -d --wait db          # dev/test Postgres on localhost:5433
 docker compose down                     # stop it (data kept in the db-data volume)
+make dev-server-start                   # Postgres (unless 5433 is taken) + Rails on 3000 + Next.js on 3001, in the background; logs in tmp/dev/
+make dev-server-stop                    # stop Rails and Next.js (Postgres keeps running)
 
 cd api
 bin/rails db:prepare                    # create and migrate dev + test databases

@@ -6,3 +6,6 @@
 .vercel
 .env*
 !.env.example
+
+# make dev-server-start logs and PIDs
+/tmp/
