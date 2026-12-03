@@ -3,6 +3,7 @@ class Api::SessionsController < Api::BaseController
 
   allow_unauthenticated_access only: :create
   rate_limit to: 10, within: 3.minutes, only: :create, by: :client_ip_digest
+  rate_limit to: 10, within: 1.hour, only: :create, by: :login_email_digest, name: "email", if: :login_email
 
   def create
     user = User.find_by_credentials(**credential_params(:session))
@@ -19,4 +20,15 @@ class Api::SessionsController < Api::BaseController
     terminate_session
     head :no_content
   end
+
+  private
+    def login_email
+      credentials = params[:session]
+      email = credentials[:email] if credentials.is_a?(ActionController::Parameters)
+      User.normalize_value_for(:email, email) if email.is_a?(String) && email.valid_encoding?
+    end
+
+    def login_email_digest
+      rate_limit_digest(login_email)
+    end
 end

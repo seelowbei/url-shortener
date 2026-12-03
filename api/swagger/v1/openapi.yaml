@@ -142,8 +142,8 @@ paths:
       - Auth
       operationId: logIn
       description: Starts a new session and sets the session_id cookie, which expires
-        30 days later. Rate limited to 10 requests per 3 minutes per client. Must
-        send an allowed Origin header.
+        30 days later. Rate limited to 10 requests per 3 minutes per client and 10
+        attempts an hour per account. Must send an allowed Origin header.
       security: []
       parameters:
       - name: Origin

@@ -10,7 +10,8 @@ RSpec.describe "Sessions API", type: :request do
       tags "Auth"
       operationId "logIn"
       description "Starts a new session and sets the session_id cookie, which expires 30 days later. " \
-        "Rate limited to 10 requests per 3 minutes per client. Must send an allowed Origin header."
+        "Rate limited to 10 requests per 3 minutes per client and 10 attempts an hour per account. " \
+        "Must send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
       security []
@@ -143,6 +144,64 @@ RSpec.describe "Sessions API", type: :request do
     before { create(:user, email: "user@example.com") }
 
     it_behaves_like "a credentials endpoint", "/api/session", :session
+  end
+
+  describe "per-account rate limit" do
+    let(:store) { ActiveSupport::Cache::MemoryStore.new }
+    let(:rate_limit_keys) { [] }
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+
+    def log_in(email: "user@example.com", password: "wrong", from: "203.0.113.7")
+      post "/api/session", params: { session: { email:, password: } }, headers: headers.merge("REMOTE_ADDR" => from),
+        as: :json
+    end
+
+    before do
+      create(:user, email: "user@example.com")
+      allow(Rails.cache).to receive(:increment) do |cache_key, *args, **options|
+        rate_limit_keys << cache_key
+        store.increment(cache_key, *args, **options)
+      end
+      10.times { |n| log_in(from: "203.0.113.#{n}") }
+    end
+
+    it "allows 10 attempts an hour on one account from different IPs" do
+      expect(response).to have_http_status(:unauthorized)
+      expect(Rails.cache).to have_received(:increment).with(/:email:/, 1, expires_in: 1.hour).exactly(10).times
+    end
+
+    it "rejects the 11th, even with the right password from a new IP" do
+      log_in(password: "correct-horse-battery", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:too_many_requests)
+      expect(Session.count).to eq(0)
+    end
+
+    it "counts the email address in any case and spacing as one account" do
+      log_in(email: " USER@Example.com ", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "counts other accounts separately" do
+      log_in(email: "other@example.com", from: "198.51.100.1")
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "doesn't put the email address in the key" do
+      expect(rate_limit_keys.grep(/:email:/).uniq).to contain_exactly(match(%r{\Arate-limit:api/sessions:email:\h{64}\z}))
+    end
+
+    [ nil, 1, "\xFF".b ].each do |email|
+      it "doesn't count requests without a usable email address (#{email.inspect})" do
+        body = email.is_a?(String) ? "{\"session\":{\"email\":\"\xFF\"}}".b : { session: { email: } }.to_json
+        post "/api/session", params: body, headers: headers.merge("Content-Type" => "application/json", "REMOTE_ADDR" => "198.51.100.9")
+
+        expect(response).to have_http_status(:bad_request).or have_http_status(:unauthorized)
+        expect(rate_limit_keys.grep(/:email:/).size).to eq(10)
+      end
+    end
   end
 
   describe "POST /api/session" do

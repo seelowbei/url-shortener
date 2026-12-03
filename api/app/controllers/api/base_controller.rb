@@ -4,7 +4,7 @@ class Api::BaseController < ApplicationController
   include ClientIp
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
-  IP_DIGEST_SALT = "rate limit client ip"
+  RATE_LIMIT_SALT = "rate limit client ip"
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
@@ -35,8 +35,12 @@ class Api::BaseController < ApplicationController
     end
 
     def client_ip_digest
-      key = Rails.application.key_generator.generate_key(IP_DIGEST_SALT, 32)
-      OpenSSL::HMAC.hexdigest("SHA256", key, client_ip)
+      rate_limit_digest(client_ip)
+    end
+
+    def rate_limit_digest(value)
+      key = Rails.application.key_generator.generate_key(RATE_LIMIT_SALT, 32)
+      OpenSSL::HMAC.hexdigest("SHA256", key, value)
     end
 
     def render_failure(result)
