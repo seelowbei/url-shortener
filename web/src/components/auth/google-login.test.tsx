@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiPath, errorResponse, googleUser, testUser } from "@/test/handlers";
+import { apiPath, errorResponse, googleUser } from "@/test/handlers";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
 
