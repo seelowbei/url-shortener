@@ -364,6 +364,12 @@ RSpec.describe Link do
     end
   end
 
+  describe "#short_url" do
+    it "joins the short URL base and the code" do
+      expect(build(:link, code: "my-docs").short_url).to eq("http://localhost:3000/my-docs")
+    end
+  end
+
   describe "#soft_delete!" do
     it "sets deleted_at and keeps the row" do
       link = create(:link)
