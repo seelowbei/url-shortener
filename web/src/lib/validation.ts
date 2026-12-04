@@ -3,6 +3,20 @@ import { z } from "zod";
 export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_BYTES = 72;
+export const URL_MAX_LENGTH = 2048;
+export const ALIAS_PATTERN = /^[A-Za-z0-9_-]{3,30}$/;
+
+function isWebUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.hostname !== ""
+    );
+  } catch {
+    return false;
+  }
+}
 
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -57,9 +71,29 @@ export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 
+export const shortenSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(1, "Enter a URL to shorten.")
+    .max(URL_MAX_LENGTH, `URL must be at most ${URL_MAX_LENGTH} characters.`)
+    .refine(isWebUrl, "Enter a full http:// or https:// URL."),
+  alias: z
+    .string()
+    .trim()
+    .regex(
+      ALIAS_PATTERN,
+      "Alias must be 3 to 30 letters, digits, dashes or underscores.",
+    )
+    .or(z.literal("").transform(() => undefined))
+    .optional(),
+});
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignupValues = z.infer<typeof signupSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 export type DeleteAccountValues = z.infer<typeof deleteAccountSchema>;
+export type ShortenInput = z.input<typeof shortenSchema>;
+export type ShortenValues = z.output<typeof shortenSchema>;

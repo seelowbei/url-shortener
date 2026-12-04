@@ -20,6 +20,10 @@ export type AccountConfirmation = Schemas["AccountDelete"]["account"];
 export type PasswordResetRequest =
   Schemas["PasswordResetCreate"]["password_reset"];
 export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
+export type Link = Schemas["Link"];
+export type LinkInput = Schemas["LinkCreate"]["link"];
+
+export const linksQueryKey = ["links"] as const;
 
 export function useMe() {
   return useQuery({
@@ -107,5 +111,14 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (password_change: PasswordChange) =>
       unwrap(api.PATCH("/api/me/password", { body: { password_change } })),
+  });
+}
+
+export function useCreateLink() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (link: LinkInput) =>
+      unwrap(api.POST("/api/links", { body: { link } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: linksQueryKey }),
   });
 }

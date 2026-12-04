@@ -5,11 +5,26 @@ import type { components, paths } from "@/lib/api/schema";
 type Schemas = components["schemas"];
 type ErrorBody = Schemas["Error"];
 type User = Schemas["User"];
+type Link = Schemas["Link"];
 
 export const testUser: User = { email: "user@example.com", has_password: true };
 export const googleUser: User = { email: testUser.email, has_password: false };
 export const testPassword = "correct horse battery staple";
 export const testResetToken = "reset-token--signed";
+
+export function testLink(overrides: Partial<Link> = {}): Link {
+  return {
+    code: "aZ3kP9q",
+    short_url: "http://localhost:3000/aZ3kP9q",
+    destination_url: "https://example.com/a/long/path",
+    custom_alias: false,
+    clicks_count: 0,
+    stats_public: false,
+    status: "active",
+    created_at: "2026-12-04T08:00:00Z",
+    ...overrides,
+  };
+}
 
 export function apiPath<P extends keyof paths>(path: P): P {
   return path;
@@ -31,6 +46,22 @@ export const unauthenticated = () =>
   errorResponse(401, "unauthenticated", "Log in to continue.");
 
 export const handlers = [
+  http.post<PathParams, Schemas["LinkCreate"], Link | ErrorBody>(
+    apiPath("/api/links"),
+    async ({ request }) => {
+      const { link } = await request.json();
+      const code = link.alias ?? "aZ3kP9q";
+      return HttpResponse.json(
+        testLink({
+          code,
+          short_url: `http://localhost:3000/${code}`,
+          destination_url: link.url,
+          custom_alias: Boolean(link.alias),
+        }),
+        { status: 201 },
+      );
+    },
+  ),
   http.get<PathParams, never, User | ErrorBody>(apiPath("/api/me"), () =>
     HttpResponse.json(testUser),
   ),
