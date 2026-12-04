@@ -263,6 +263,30 @@ paths:
             schema:
               "$ref": "#/components/schemas/LinkUpdate"
         required: true
+    delete:
+      summary: Delete a link
+      tags:
+      - Links
+      operationId: deleteLink
+      description: 'Soft delete: the link stops redirecting and leaves the list, and
+        its code is never reused. Must send an allowed Origin header.'
+      security:
+      - session_cookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '204':
+          description: link deleted
+        '404':
+          description: not the user's link, already deleted or unknown (not_found)
+        '403':
+          description: Origin not allowed
   "/api/me":
     get:
       summary: Current user

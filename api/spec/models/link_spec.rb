@@ -363,4 +363,14 @@ RSpec.describe Link do
       expect(link.status).to eq("active")
     end
   end
+
+  describe "#soft_delete!" do
+    it "sets deleted_at and keeps the row" do
+      link = create(:link)
+      link.soft_delete!
+
+      expect(link.reload.deleted_at).to be_present
+      expect(described_class.live).not_to include(link)
+    end
+  end
 end

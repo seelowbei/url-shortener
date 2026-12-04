@@ -40,6 +40,10 @@ class Link < ApplicationRecord
     self.last_scanned_at = nil
   end
 
+  def soft_delete!
+    update!(deleted_at: Time.current)
+  end
+
   def status
     if disabled_at?
       "disabled"

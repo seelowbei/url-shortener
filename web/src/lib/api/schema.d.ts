@@ -65,7 +65,11 @@ export interface paths {
         get: operations["getLink"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a link
+         * @description Soft delete: the link stops redirecting and leaves the list, and its code is never reused. Must send an allowed Origin header.
+         */
+        delete: operations["deleteLink"];
         options?: never;
         head?: never;
         /**
@@ -570,6 +574,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    deleteLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description link deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not the user's link, already deleted or unknown (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

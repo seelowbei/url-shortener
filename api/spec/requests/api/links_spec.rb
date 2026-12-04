@@ -244,6 +244,48 @@ RSpec.describe "Links API", type: :request do
         end
       end
     end
+
+    delete "Delete a link" do
+      tags "Links"
+      operationId "deleteLink"
+      description "Soft delete: the link stops redirecting and leaves the list, and its code is never reused. " \
+        "Must send an allowed Origin header."
+      security [ session_cookie: [] ]
+      parameter name: :Origin, in: :header, required: false, schema: { type: :string },
+        description: "Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403"
+
+      let(:user_session) { create(:session) }
+      let(:code) { create(:link, user: user_session.user, code: "my-docs").code }
+      let(:Origin) { "http://localhost:3001" }
+
+      before { sign_in_as(user_session) }
+
+      response "204", "link deleted" do
+        run_test! "soft-deletes the link" do
+          expect(Link.find_by(code: "my-docs").deleted_at).to be_present
+        end
+      end
+
+      response "404", "not the user's link, already deleted or unknown (not_found)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:code) { create(:link, :deleted, user: user_session.user).code }
+
+        run_test! "returns not_found" do
+          expect(response.parsed_body.dig("error", "code")).to eq("not_found")
+        end
+      end
+
+      response "403", "Origin not allowed" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:Origin) { "https://evil.example" }
+
+        run_test! "returns invalid_origin and keeps the link" do
+          expect(Link.find_by(code: "my-docs").deleted_at).to be_nil
+        end
+      end
+    end
   end
 
   describe "GET /api/links" do
@@ -600,6 +642,77 @@ RSpec.describe "Links API", type: :request do
 
         expect(response).to have_http_status(:unsupported_media_type)
         expect(link.reload.disabled_at).to be_nil
+      end
+    end
+  end
+
+  describe "DELETE /api/links/:code" do
+    subject(:delete_link) { delete "/api/links/#{code}", headers: }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:code) { "my-docs" }
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+    let!(:link) { create(:link, user:, code: "my-docs") }
+
+    before { sign_in_as(user_session) }
+
+    it "soft-deletes the link" do
+      delete_link
+
+      expect(response).to have_http_status(:no_content)
+      expect(link.reload.deleted_at).to be_present
+    end
+
+    it "stops the redirect, the detail and the listing" do
+      delete_link
+
+      get "/my-docs"
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/links/my-docs"
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/links"
+      expect(response.parsed_body["data"]).to be_empty
+    end
+
+    it "keeps the code reserved" do
+      delete_link
+      post "/api/links", params: { link: { url: "https://example.org", alias: "my-docs" } }, headers:, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "code")).to eq("alias_taken")
+    end
+
+    it "responds with 404 the second time" do
+      delete_link
+      delete "/api/links/my-docs", headers: headers
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    context "with another user's link" do
+      let(:code) { "theirs" }
+
+      before { create(:link, user: create(:user), code: "theirs") }
+
+      it "responds with 404 and keeps the link" do
+        delete_link
+
+        expect(response).to have_http_status(:not_found)
+        expect(Link.find_by(code: "theirs").deleted_at).to be_nil
+      end
+    end
+
+    context "without an Origin" do
+      let(:headers) { {} }
+
+      it "responds with 403 and keeps the link" do
+        delete_link
+
+        expect(response).to have_http_status(:forbidden)
+        expect(link.reload.deleted_at).to be_nil
       end
     end
   end

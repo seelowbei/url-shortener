@@ -31,6 +31,11 @@ class Api::LinksController < Api::BaseController
     end
   end
 
+  def destroy
+    find_link.soft_delete!
+    head :no_content
+  end
+
   private
     def find_link
       Current.user.links.live.find_by!(code: params[:code])
