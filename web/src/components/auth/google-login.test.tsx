@@ -3,13 +3,15 @@ import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiPath, errorResponse, googleUser, testUser } from "@/test/handlers";
+import { apiPath, errorResponse, googleUser } from "@/test/handlers";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
 
 import { GoogleLogin } from "./google-login";
 
-vi.mock("sonner", () => ({ toast: vi.fn() }));
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn() }),
+}));
 vi.mock("./google-button", () => ({
   GoogleButton: ({
     onCredential,
@@ -46,7 +48,10 @@ async function signIn() {
 }
 
 describe("GoogleLogin", () => {
-  beforeEach(() => vi.mocked(toast).mockReset());
+  beforeEach(() => {
+    vi.mocked(toast).mockReset();
+    vi.mocked(toast.dismiss).mockReset();
+  });
 
   it("sends the credential and sets me without password_removed", async () => {
     const sent = respondWith(false);
@@ -67,7 +72,11 @@ describe("GoogleLogin", () => {
 
     await waitFor(() => expect(toast).toHaveBeenCalled());
     const [message, options] = vi.mocked(toast).mock.lastCall!;
-    expect(options).toEqual({ duration: Infinity, closeButton: true });
+    expect(options).toEqual({
+      id: "password-removed",
+      duration: Infinity,
+      closeButton: true,
+    });
     renderWithQuery(<>{message}</>);
     expect(
       screen.getByText(/your old password was removed/),
@@ -75,6 +84,19 @@ describe("GoogleLogin", () => {
     expect(
       screen.getByRole("link", { name: "Forgot password" }),
     ).toHaveAttribute("href", "/forgot-password?email=user%40example.com");
+  });
+
+  it("closes the linking notice when its link is followed", async () => {
+    respondWith(true);
+
+    await signIn();
+
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [message] = vi.mocked(toast).mock.lastCall!;
+    const { user } = renderWithQuery(<>{message}</>);
+    await user.click(screen.getByRole("link", { name: "Forgot password" }));
+
+    expect(toast.dismiss).toHaveBeenCalledWith("password-removed");
   });
 
   it.each([

@@ -47,6 +47,26 @@ describe("ForgotPasswordForm", () => {
     expect(body).toEqual({ password_reset: { email: "user@example.com" } });
   });
 
+  it("lets the visitor send another link, keeping the email", async () => {
+    const requests = vi.fn();
+    server.use(
+      http.post(apiPath("/api/password_reset"), async ({ request }) => {
+        requests(await request.json());
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+
+    const { user } = await submitEmail();
+    await user.click(
+      await screen.findByRole("button", { name: "Send another link" }),
+    );
+
+    expect(screen.getByLabelText("Email")).toHaveValue("user@example.com");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    await screen.findByRole("status");
+    expect(requests).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ["a validation error", 422, "validation_failed"],
     ["a server error", 500, "internal_error"],

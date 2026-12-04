@@ -10,6 +10,8 @@ import { useGoogleLogin } from "@/lib/api/hooks";
 import { forgotPasswordPath } from "@/lib/auth-next";
 import { apiErrorMessage } from "@/lib/form-errors";
 
+const PASSWORD_REMOVED_TOAST = "password-removed";
+
 function showPasswordRemovedNotice(email: string) {
   toast(
     <p>
@@ -17,13 +19,14 @@ function showPasswordRemovedNotice(email: string) {
       To log in with a password again, use{" "}
       <Link
         href={forgotPasswordPath(email)}
+        onClick={() => toast.dismiss(PASSWORD_REMOVED_TOAST)}
         className="font-medium underline underline-offset-4"
       >
         Forgot password
       </Link>
       .
     </p>,
-    { duration: Infinity, closeButton: true },
+    { id: PASSWORD_REMOVED_TOAST, duration: Infinity, closeButton: true },
   );
 }
 
