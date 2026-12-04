@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Redirects", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   describe "GET /:code" do
     subject(:perform_request) { get "/#{code}", headers: }
 
@@ -75,6 +77,68 @@ RSpec.describe "Redirects", type: :request do
 
       it "leaves the link unchanged" do
         expect { perform_request }.not_to change { link.reload.attributes }
+      end
+
+      context "with a browser visitor" do
+        let(:browser_agent) { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" }
+        let(:headers) { { "User-Agent" => browser_agent, "Referer" => "https://news.example.org/thread" } }
+
+        it "enqueues ClickJob with the click's details" do
+          freeze_time do
+            expect { perform_request }.to have_enqueued_job(ClickJob).with(
+              link_id: link.id, link_code: "MyLink", occurred_at: Time.current,
+              ip: "127.0.0.1", user_agent: browser_agent, referrer: "https://news.example.org/thread"
+            )
+          end
+        end
+
+        it "still runs a single SELECT on links" do
+          record_query = ->(event) { queries << event.payload[:sql] unless event.payload[:name] == "SCHEMA" }
+
+          ActiveSupport::Notifications.subscribed(record_query, "sql.active_record") { perform_request }
+
+          expect(queries).to contain_exactly(match(/\ASELECT .* FROM "links"/))
+        end
+
+        context "when the user agent is oversized and not UTF-8" do
+          let(:headers) { { "User-Agent" => "#{browser_agent} \xFF#{"x" * 3000}".b } }
+
+          it "redirects" do
+            perform_request
+
+            expect(response).to have_http_status(:found)
+          end
+
+          it "enqueues a valid, capped user agent" do
+            perform_request
+
+            user_agent = ActiveJob::Base.queue_adapter.enqueued_jobs.sole[:args].sole["user_agent"]
+            expect([ user_agent.valid_encoding?, user_agent.bytesize <= 1024 ]).to eq([ true, true ])
+          end
+        end
+      end
+
+      context "with a bot" do
+        let(:headers) { { "User-Agent" => "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" } }
+
+        it "redirects" do
+          perform_request
+
+          expect(response).to redirect_to("https://example.com/page?q=1")
+        end
+
+        it "does not count the click" do
+          expect { perform_request }.not_to have_enqueued_job(ClickJob)
+        end
+      end
+    end
+
+    context "when the link is missing" do
+      let(:code) { "missing" }
+      let(:headers) { { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }
+
+      it "does not count a click" do
+        expect { perform_request }.not_to have_enqueued_job(ClickJob)
       end
     end
 
