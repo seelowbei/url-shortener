@@ -56,11 +56,13 @@ services/
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable
   url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
-  analytics/adapter.rb            interface: capture(event), link_stats(link, range)
-  analytics/posthog_adapter.rb    posthog-ruby for capture, Faraday for the Query API
+  analytics/adapter.rb            interface: capture(event:, distinct_id:, timestamp:, properties:),
+                                  link_stats(link, range)
+  analytics/posthog_adapter.rb    posthog-ruby (sync mode, no in-place retries) for capture → raises
+                                  Analytics::CaptureFailed; Faraday for the Query API
   analytics/fake_adapter.rb       deterministic stats generated from a seed (link id)
   analytics/stats_query.rb        HogQL builder + response mapper
-  visitor.rb                      client IP, daily-salted visitor hash, bot detection, UA parsing (browser gem)
+  visitor.rb                      daily-salted visitor hash, bot detection, UA parsing (browser gem)
 serializers/                      Alba: LinkResource, StatsResource, UserResource
 mailers/
   application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off
@@ -96,7 +98,7 @@ end
 | **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create`, `passwords#update` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. On a known device (its encrypted `device_id` cookie names the account with that email) both per-email keys also include the device ID, so the device gets its own counter. `passwords#update` and `me#destroy` are keyed by the user ID HMAC instead of the IP (10 an hour each). Rails keys `rate_limit` counters by controller, so the two don't share a counter. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip`; an IPv6 address is reduced to its /64 network first |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
-| **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. No retries during a request; retries happen only in jobs. Google's ID-token signing keys are fetched and cached by `googleauth` (they rotate rarely), so most Google logins make no outbound call. Mail is never sent during a request. |
+| **External HTTP** | Faraday with explicit timeouts: Safe Browsing open 1 s / read 2 s, PostHog query open 2 s / read 5 s. PostHog capture keeps posthog-ruby's timeouts (open 4 s / read 8 s) and only runs in `ClickJob`. No retries during a request; retries happen only in jobs. Google's ID-token signing keys are fetched and cached by `googleauth` (they rotate rarely), so most Google logins make no outbound call. Mail is never sent during a request. |
 
 ## Routes
 ```ruby
@@ -131,8 +133,8 @@ The reserved-words list ([reserved words](product.md#shorten-a-url)) includes ev
 ## Redirect hot path (`RedirectsController#show`)
 1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
 2. Missing, deleted or disabled → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
-3. `Visitor.from(request)`: bot check. Bots are redirected without being counted.
-4. `ClickJob.perform_later(link_id:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue.
+3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted.
+4. `ClickJob.perform_later(link_id:, link_code:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue. The user agent and referrer are forced to valid UTF-8 and capped at 1 KB first.
 5. `redirect_to result.value.destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
 
 No session lookup, no cookies, no cache in front of the lookup (Solid Cache is also Postgres, so it would only add a query). The controller inherits from `ActionController::API` and skips the `Authentication` concern.
@@ -141,7 +143,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 
 | Job | Queue | Behavior |
 |---|---|---|
-| `ClickJob` | `analytics` | `Link.update_counters(link_id, clicks_count: 1)`, then `Analytics.adapter.capture(...)` with `timestamp: occurred_at`. `retry_on` network errors ×5 with growing delays, then discarded (a lost analytics event is acceptable; the counter is already incremented). `self.log_arguments = false`, because its arguments hold the visitor's IP and user agent and Active Job logs arguments at info level. |
+| `ClickJob` | `analytics` | `Link.update_counters(link_id, clicks_count: 1)` on the first execution only (a retry never counts a click twice), then `Analytics.adapter.capture(...)` with `timestamp: occurred_at`. `retry_on Analytics::CaptureFailed` (PostHog unreachable or not accepting the event) ×5 with growing delays, then logged and discarded (a lost analytics event is acceptable; the counter is already incremented). `self.log_arguments = false`, because its arguments hold the visitor's IP and user agent and Active Job logs arguments at info level. |
 | `ScanLinkJob` | `default` | Rescans a `pending` link. `retry_on` Safe Browsing errors with growing delays. A match → `flagged`. |
 | `RescanLinksJob` | `default` | Nightly (`config/recurring.yml`). `Link.needs_rescan` (not scanned in 7 days) in batches of 500 → one Safe Browsing call per batch. |
 
@@ -170,9 +172,9 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - The public stats endpoint reuses the query and drops referrer paths (domains only).
 
 ## Visitor (client identity, no raw IP stored)
-- IP: `request.remote_ip`, with kamal-proxy configured as a trusted proxy so `X-Forwarded-For` is honored.
-- `visitor_id = SHA256(ip + user_agent + daily_salt)`. The daily salt is derived from `secret_key_base` + the date, so the same visitor can't be linked across days.
-- Bot detection: the `browser` gem's `bot?` plus a small extra list (Slackbot, Twitterbot, facebookexternalhit, Discordbot, LinkedInBot, WhatsApp, curl and wget in production).
+- IP: `client_ip` (`ClientIp` concern): the IP the web proxy forwards with `API_PROXY_TOKEN`, else `request.remote_ip`, with kamal-proxy configured as a trusted proxy so `X-Forwarded-For` is honored.
+- `visitor_id = SHA256(ip + user_agent + daily_salt)`. The daily salt is derived from `secret_key_base` + the UTC date of the click, so the same visitor can't be linked across days.
+- Bot detection: the `browser` gem's `bot?`, which already covers Slackbot, Twitterbot, facebookexternalhit, Discordbot, LinkedInBot, WhatsApp, curl, wget and an empty user agent, in every environment.
 - UA parsing (`browser` gem) → `$browser`, `$os`, `$device_type` sent as PostHog properties.
 
 ## Observability

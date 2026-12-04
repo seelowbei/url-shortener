@@ -105,9 +105,9 @@ What the app does and how each feature is accepted.
 | event | `link_clicked` |
 | distinct_id | `sha256(ip + user_agent + daily_salt)`, which gives approximate unique visitors and no raw IP stored |
 | timestamp | time of the click (not time of job run) |
-| properties | `link_id`, `link_code`, `environment` (`APP_ENV`), `$referrer`, `$referring_domain`, `$browser`, `$os`, `$device_type` (parsed in Rails with the `browser` gem), `$ip` (for GeoIP only) |
+| properties | `link_id`, `link_code`, `environment` (`APP_ENV`), `$referrer`, `$referring_domain`, `$browser`, `$os`, `$device_type` (parsed in Rails with the `browser` gem), `$ip` (for GeoIP only), `$process_person_profile: false` (no PostHog person profiles; unique visitors come from `distinct_id`). `$referrer` and `$referring_domain` are `$direct` when there is no usable referrer |
 
-PostHog project settings: enable GeoIP and "discard client IP data". Check that GeoIP country is still populated when the IP is discarded.
+Each environment has its own PostHog project (staging and production). In both, enable GeoIP and "discard client IP data". Check that GeoIP country is still populated when the IP is discarded.
 
 **Query:** `GET /api/links/:code/stats?range=7d|30d|90d` → Rails runs HogQL against the PostHog Query API (personal API key, server-side only). The result is cached in Solid Cache for 60 s per `(link, range)`.
 

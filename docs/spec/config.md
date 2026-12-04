@@ -13,10 +13,11 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `SECRET_KEY_BASE`, `POSTGRES_PASSWORD`, `KAMAL_SSH_PRIVATE_KEY` | its own value | its own value |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | its own key pair | its own key pair |
 | `KAMAL_REGISTRY_PASSWORD` | its own GHCR token | its own GHCR token |
+| `POSTHOG_PROJECT_API_KEY` | the staging project's key | the production project's key |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | same value in both (CI credentials, not app secrets) | same value in both |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | yes | – (`console.cellow.space` is public) |
 
-`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. Keys for later features (PostHog, Safe Browsing, Mission Control) are added to both in the build steps that use them.
+`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. `POSTHOG_PROJECT_API_KEY` comes with step 6. Keys for later features (PostHog query, Safe Browsing, Mission Control) are added to both in the build steps that use them.
 
 | Var | Where |
 |---|---|
@@ -27,14 +28,14 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `SHORT_HOST` (`go.cellow.space`; staging `go-staging.cellow.space`), `APP_ORIGIN` (`https://console.cellow.space`; staging `https://console-staging.cellow.space`; where `GET /:code+` redirects, [public stats](product.md#public-stats-page)) | api |
 | `SECRET_KEY_BASE` (different per environment, from `bin/rails secret`; signs cookies and seeds the visitor-hash salt) | api (Kamal secret, GitHub environment secret) |
 | `KAMAL_REGISTRY_PASSWORD` (GHCR token, `write:packages`, one per environment) | api (Kamal secret, GitHub environment secret) |
-| `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST` | api (capture) |
-| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | api (query, never sent to the browser) |
+| `POSTHOG_PROJECT_API_KEY` (the write-only project key; a separate PostHog project per environment, so staging never writes into production's analytics), `POSTHOG_HOST` (`https://us.i.posthog.com`, also the default) | api (capture; the key is a Kamal secret and a GitHub environment secret in `staging` and `production`, the host a clear value in `config/deploy.yml`) |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` (that environment's project) | api (query, never sent to the browser) |
 | `SAFE_BROWSING_API_KEY` | api |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (SMTP user name and password; a separate key pair per environment, from a Mailjet sub-account API key for staging, so staging never holds production's; both environments share the account's 200-a-day free quota; required in production) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
 | `MAIL_FROM` (sender address and name: production `Cellow URL Shortener <no-reply@cellow.space>`, staging `Cellow URL Shortener Staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |
 | `GOOGLE_CLIENT_ID` (OAuth web client ID, public by design: one client for development and staging, another for production; optional: Google login is off when it's unset) | api (clear value in `config/deploy.<destination>.yml`; dev reads it from the environment) |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the same value as the API's `GOOGLE_CLIENT_ID` for that environment; the Google button is hidden when it's unset) | web (Vercel Preview and Production; set locally to try Google login in dev) |
-| `ANALYTICS_ADAPTER` (`posthog`/`fake`) | api |
+| `ANALYTICS_ADAPTER` (`posthog`/`fake`; defaults to `fake`, so dev and test never call PostHog) | api (`posthog` as a clear value in `config/deploy.yml`) |
 | `APP_ENV` (`staging`/`production`; labels, Sentry `environment`, PostHog `environment` property) | api (clear value in `config/deploy.<destination>.yml`) |
 | `SENTRY_DSN` (Rails project; optional, Sentry is off when empty, which the Kamal `pre-connect` hook allows) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
 | `API_PROXY_TOKEN` (shared secret that lets Rails trust the visitor IP the web app forwards, [rewrites](frontend.md#rendering-and-data-fetching); optional: without it in both places, Rails uses the connecting IP. A different value per environment, and the same value in GitHub and in Vercel for that environment. The only web host that may have it is Vercel: elsewhere a visitor controls `X-Forwarded-For`) | api (Kamal secret, GitHub environment secret in `staging` and `production`), web (Vercel Preview and Production, server-side only) |
