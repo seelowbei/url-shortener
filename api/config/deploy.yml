@@ -50,6 +50,8 @@ env:
     WEB_CONCURRENCY: 1
     RAILS_MAX_THREADS: 3
     THRUSTER_LOG_REQUESTS: false
+    ANALYTICS_ADAPTER: posthog
+    POSTHOG_HOST: https://us.i.posthog.com
   # Every secret is a per-environment env var (GitHub environment secrets), never a credentials
   # file: SECRET_KEY_BASE differs between staging and production.
   secret:
@@ -59,6 +61,7 @@ env:
     - MAILJET_SECRET_KEY
     - SENTRY_DSN
     - API_PROXY_TOKEN
+    - POSTHOG_PROJECT_API_KEY
 
 # Postgres on the same VM. The app reaches it as url-shortener-db over the kamal Docker network.
 # Port 5432 is only bound to the VM's localhost, for SSH tunnels from the laptop.
