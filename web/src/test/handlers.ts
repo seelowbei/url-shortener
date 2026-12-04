@@ -73,6 +73,39 @@ export const handlers = [
       );
     },
   ),
+  http.get<{ code: string }, never, Link | ErrorBody>(
+    "/api/links/:code",
+    ({ params }) =>
+      HttpResponse.json(
+        testLink({
+          code: params.code,
+          short_url: `http://localhost:3000/${params.code}`,
+        }),
+      ),
+  ),
+  http.patch<{ code: string }, Schemas["LinkUpdate"], Link | ErrorBody>(
+    "/api/links/:code",
+    async ({ params, request }) => {
+      const { link } = await request.json();
+      return HttpResponse.json(
+        testLink({
+          code: params.code,
+          short_url: `http://localhost:3000/${params.code}`,
+          ...(link.destination_url && {
+            destination_url: link.destination_url,
+          }),
+          ...(link.stats_public !== undefined && {
+            stats_public: link.stats_public,
+          }),
+          ...(link.disabled && { status: "disabled" as const }),
+        }),
+      );
+    },
+  ),
+  http.delete(
+    "/api/links/:code",
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get<PathParams, never, User | ErrorBody>(apiPath("/api/me"), () =>
     HttpResponse.json(testUser),
   ),
