@@ -2,10 +2,12 @@ class Api::BaseController < ApplicationController
   include ActionController::Cookies
   include Authentication
   include ClientIp
+  include Pagy::Method
 
   STATE_CHANGING_METHODS = %w[POST PATCH PUT DELETE].freeze
   RATE_LIMIT_SALT = "rate limit"
   IPV6_RATE_LIMIT_PREFIX = 64
+  PAGE_SIZE = 25
   API_FIELD_NAMES = { destination_url: :url, code: :alias }.freeze
 
   rescue_from StandardError, with: :render_internal_error
@@ -61,6 +63,14 @@ class Api::BaseController < ApplicationController
     def rate_limit_digest(value)
       key = Rails.application.key_generator.generate_key(RATE_LIMIT_SALT, 32)
       OpenSSL::HMAC.hexdigest("SHA256", key, value)
+    end
+
+    def render_page(collection, resource)
+      page, records = pagy(collection, limit: PAGE_SIZE)
+      render json: {
+        data: resource.new(records).serializable_hash,
+        meta: { page: page.page, pages: page.pages, count: page.count }
+      }
     end
 
     def render_failure(result)

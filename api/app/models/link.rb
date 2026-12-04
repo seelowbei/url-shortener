@@ -29,6 +29,16 @@ class Link < ApplicationRecord
     error.message.include?(CODE_INDEX)
   end
 
+  def status
+    if disabled_at?
+      "disabled"
+    elsif flagged_at?
+      "flagged"
+    else
+      "active"
+    end
+  end
+
   private
     def code_is_not_reserved
       errors.add(:code, :reserved) if self.class.reserved_code?(code)

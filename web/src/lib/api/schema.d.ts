@@ -31,13 +31,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List own links
+         * @description The logged-in user's links, newest first, 25 a page. Deleted links are left out.
+         */
+        get: operations["listLinks"];
         put?: never;
         /**
          * Shorten a URL
          * @description Open to anonymous users; a logged-in user's link belongs to their account. Rate limited to 10 creates a minute per client when anonymous and 60 per user when logged in. An invalid or expired session cookie is treated as anonymous. State-changing requests must send an allowed Origin header.
          */
         post: operations["createLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/links/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Link detail
+         * @description Only the owner sees a link. Another user's, an anonymous, a deleted and an unknown code all get the same 404.
+         */
+        get: operations["getLink"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -181,6 +208,20 @@ export interface components {
              * @example https://example.com/a/long/path
              */
             destination_url: string;
+            custom_alias: boolean;
+            clicks_count: number;
+            stats_public: boolean;
+            /**
+             * @description disabled wins over flagged: a disabled link answers 404 either way
+             * @enum {string}
+             */
+            status: "active" | "disabled" | "flagged";
+            /** Format: date-time */
+            created_at: string;
+        };
+        LinkPage: {
+            data: components["schemas"]["Link"][];
+            meta: components["schemas"]["PageMeta"];
         };
         LinkCreate: {
             link: {
@@ -189,6 +230,13 @@ export interface components {
                 /** @description Optional custom code: unique (case-sensitive) and not a reserved word in any case */
                 alias?: string;
             };
+        };
+        PageMeta: {
+            /** @description The requested page; past the last one, data is empty */
+            page: number;
+            pages: number;
+            /** @description Total records across all pages */
+            count: number;
         };
         User: {
             /**
@@ -375,6 +423,38 @@ export interface operations {
             };
         };
     };
+    listLinks: {
+        parameters: {
+            query?: {
+                /** @description Defaults to 1; a missing or invalid value means 1 */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description a page of links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPage"];
+                };
+            };
+            /** @description missing, invalid or expired session (unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createLink: {
         parameters: {
             query?: never;
@@ -429,6 +509,47 @@ export interface operations {
             };
             /** @description rate limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description missing, invalid or expired session (unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not the user's link, deleted or unknown (not_found) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

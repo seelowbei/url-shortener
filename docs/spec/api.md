@@ -85,6 +85,12 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 - Every endpoint that looks up the session deletes a non-empty session cookie that matches no active session, with the same attributes as logout, on its 401 or anonymous response. A valid cookie is never sent back, and endpoints that don't authenticate (`/up`, `/api/health`, redirects) never touch the cookie.
 - The Origin is checked before the session, so a bad Origin gets 403 even when logged out.
 
+**Link endpoints:**
+
+- The link body is `{ "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at" }`, the same from `POST`, `GET` and (later) `PATCH`. `status` is `active`, `disabled` or `flagged`; `disabled` wins over `flagged`, because a disabled link answers 404 either way.
+- `GET /api/links?page=` returns the user's links without the deleted ones, newest first, as `{ "data": [link, ...], "meta": { "page", "pages", "count" } }` with 25 a page. A missing or invalid `page` means 1, and a page past the last one returns an empty `data` with 200.
+- `GET /api/links/:code` returns 404 `not_found` for another user's link, an anonymous link, a deleted link and an unknown code alike. Disabled and flagged links are still returned to their owner.
+
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 
 **CSRF:** besides `SameSite=Lax` cookies, Rails rejects state-changing `/api/*` requests (POST/PATCH/PUT/DELETE) whose `Origin` header is missing or isn't in `ALLOWED_ORIGINS`: the web app's origin (the same value as `APP_ORIGIN`), plus the Vercel preview-domain pattern for this project in staging. Rejected requests get 403. A state-changing request with a body must also send `Content-Type: application/json` (415 otherwise, checked after the Origin), so no HTML form or other "simple" cross-site request can reach a parsed body, even from an origin the staging wildcard admits.

@@ -6,6 +6,41 @@ RSpec.describe "Links API", type: :request do
   include SessionCookies
 
   path "/api/links" do
+    get "List own links" do
+      tags "Links"
+      operationId "listLinks"
+      description "The logged-in user's links, newest first, 25 a page. Deleted links are left out."
+      produces "application/json"
+      security [ session_cookie: [] ]
+      parameter name: :page, in: :query, required: false, schema: { type: :integer, minimum: 1 },
+        description: "Defaults to 1; a missing or invalid value means 1"
+
+      let(:user_session) { create(:session) }
+      let(:page) { 1 }
+
+      response "200", "a page of links" do
+        schema "$ref" => "#/components/schemas/LinkPage"
+
+        before do
+          sign_in_as(user_session)
+          create(:link, user: user_session.user, code: "my-docs")
+        end
+
+        run_test! "returns the links and page meta" do
+          expect(response.parsed_body["data"].pluck("code")).to eq([ "my-docs" ])
+          expect(response.parsed_body["meta"]).to eq("page" => 1, "pages" => 1, "count" => 1)
+        end
+      end
+
+      response "401", "missing, invalid or expired session (unauthenticated)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        run_test! "returns unauthenticated" do
+          expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
+        end
+      end
+    end
+
     post "Shorten a URL" do
       tags "Links"
       operationId "createLink"
@@ -27,12 +62,17 @@ RSpec.describe "Links API", type: :request do
         schema "$ref" => "#/components/schemas/Link"
 
         run_test! "returns the link" do
-          code = Link.sole.code
+          link = Link.sole
 
           expect(response.parsed_body).to eq(
-            "code" => code,
-            "short_url" => "http://localhost:3000/#{code}",
-            "destination_url" => "https://example.com/page"
+            "code" => link.code,
+            "short_url" => "http://localhost:3000/#{link.code}",
+            "destination_url" => "https://example.com/page",
+            "custom_alias" => false,
+            "clicks_count" => 0,
+            "stats_public" => true,
+            "status" => "active",
+            "created_at" => link.created_at.as_json
           )
         end
       end
@@ -88,6 +128,238 @@ RSpec.describe "Links API", type: :request do
     end
   end
 
+  path "/api/links/{code}" do
+    parameter name: :code, in: :path, required: true, schema: { type: :string }, description: "Case-sensitive"
+
+    get "Link detail" do
+      tags "Links"
+      operationId "getLink"
+      description "Only the owner sees a link. Another user's, an anonymous, a deleted and an unknown code all get " \
+        "the same 404."
+      produces "application/json"
+      security [ session_cookie: [] ]
+
+      let(:user_session) { create(:session) }
+      let(:code) { create(:link, user: user_session.user, code: "my-docs").code }
+
+      response "200", "the link" do
+        schema "$ref" => "#/components/schemas/Link"
+
+        before { sign_in_as(user_session) }
+
+        run_test! "returns the link" do
+          expect(response.parsed_body).to include("code" => "my-docs", "status" => "active")
+        end
+      end
+
+      response "404", "not the user's link, deleted or unknown (not_found)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:code) { create(:link, user: create(:user)).code }
+
+        before { sign_in_as(user_session) }
+
+        run_test! "returns not_found" do
+          expect(response.parsed_body["error"]).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
+        end
+      end
+
+      response "401", "missing, invalid or expired session (unauthenticated)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        run_test! "returns unauthenticated" do
+          expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
+        end
+      end
+    end
+  end
+
+  describe "GET /api/links" do
+    subject(:list_links) { get "/api/links", params: }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:params) { {} }
+
+    let(:signed_in) { true }
+
+    before { sign_in_as(user_session) if signed_in }
+
+    def codes
+      response.parsed_body["data"].pluck("code")
+    end
+
+    it "returns only the user's live links, newest first" do
+      create(:link, user:, code: "older", created_at: 2.days.ago)
+      create(:link, user:, code: "newer", created_at: 1.day.ago)
+      create(:link, :deleted, user:, code: "gone")
+      create(:link, user: create(:user), code: "theirs")
+      create(:link, code: "anonymous")
+
+      list_links
+
+      expect(response).to have_http_status(:ok)
+      expect(codes).to eq(%w[newer older])
+      expect(response.parsed_body["meta"]).to eq("page" => 1, "pages" => 1, "count" => 2)
+    end
+
+    it "includes disabled and flagged links with their status" do
+      create(:link, :disabled, user:, code: "off", created_at: 2.days.ago)
+      create(:link, user:, code: "bad", flagged_at: Time.current, scan_status: "flagged", created_at: 1.day.ago)
+
+      list_links
+
+      expect(response.parsed_body["data"].map { |link| link.values_at("code", "status") })
+        .to eq([ %w[bad flagged], %w[off disabled] ])
+    end
+
+    it "orders links created at the same time by newest ID" do
+      created_at = 1.day.ago
+      first = create(:link, user:, created_at:)
+      second = create(:link, user:, created_at:)
+
+      list_links
+
+      expect(codes).to eq([ second.code, first.code ])
+    end
+
+    context "with more than one page" do
+      before do
+        26.times { |n| create(:link, user:, code: format("code%02d", n), created_at: n.minutes.ago) }
+      end
+
+      it "returns 25 links on the first page" do
+        list_links
+
+        expect(codes.size).to eq(25)
+        expect(codes.first).to eq("code00")
+        expect(response.parsed_body["meta"]).to eq("page" => 1, "pages" => 2, "count" => 26)
+      end
+
+      context "when asking for page 2" do
+        let(:params) { { page: 2 } }
+
+        it "returns the rest" do
+          list_links
+
+          expect(codes).to eq(%w[code25])
+          expect(response.parsed_body["meta"]).to eq("page" => 2, "pages" => 2, "count" => 26)
+        end
+      end
+
+      context "when the page is past the last one" do
+        let(:params) { { page: 9 } }
+
+        it "returns an empty page" do
+          list_links
+
+          expect(response).to have_http_status(:ok)
+          expect(codes).to be_empty
+          expect(response.parsed_body["meta"]).to eq("page" => 9, "pages" => 2, "count" => 26)
+        end
+      end
+
+      [ "0", "-1", "abc", [ "2" ] ].each do |value|
+        context "when the page is #{value.inspect}" do
+          let(:params) { { page: value } }
+
+          it "returns the first page" do
+            list_links
+
+            expect(response).to have_http_status(:ok)
+            expect(response.parsed_body.dig("meta", "page")).to eq(1)
+          end
+        end
+      end
+    end
+
+    context "without links" do
+      it "returns an empty first page" do
+        list_links
+
+        expect(response.parsed_body).to eq("data" => [], "meta" => { "page" => 1, "pages" => 1, "count" => 0 })
+      end
+    end
+
+    context "when logged out" do
+      let(:signed_in) { false }
+
+      it "responds with 401" do
+        list_links
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "GET /api/links/:code" do
+    subject(:show_link) { get "/api/links/#{code}" }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:code) { "my-docs" }
+    let(:signed_in) { true }
+
+    before { sign_in_as(user_session) if signed_in }
+
+    it "returns the user's link" do
+      link = create(:link, user:, code: "my-docs", custom_alias: true, clicks_count: 7, stats_public: false)
+
+      show_link
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq(
+        "code" => "my-docs",
+        "short_url" => "http://localhost:3000/my-docs",
+        "destination_url" => "https://example.com/page",
+        "custom_alias" => true,
+        "clicks_count" => 7,
+        "stats_public" => false,
+        "status" => "active",
+        "created_at" => link.created_at.as_json
+      )
+    end
+
+    it "returns a disabled link" do
+      create(:link, :disabled, user:, code: "my-docs")
+
+      show_link
+
+      expect(response.parsed_body["status"]).to eq("disabled")
+    end
+
+    {
+      "another user's link" => -> { create(:link, user: create(:user), code: "my-docs") },
+      "an anonymous link" => -> { create(:link, code: "my-docs") },
+      "a deleted link" => -> { create(:link, :deleted, user:, code: "my-docs") },
+      "the same code in another case" => -> { create(:link, user:, code: "MY-DOCS") },
+      "an unknown code" => -> { }
+    }.each do |description, setup|
+      context "with #{description}" do
+        before { instance_exec(&setup) }
+
+        it "responds with the same 404" do
+          show_link
+
+          expect(response).to have_http_status(:not_found)
+          expect(response.parsed_body["error"]).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
+        end
+      end
+    end
+
+    context "when logged out" do
+      let(:signed_in) { false }
+
+      before { create(:link, user:, code: "my-docs") }
+
+      it "responds with 401" do
+        show_link
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
   describe "POST /api/links" do
     subject(:create_link) { post "/api/links", params:, headers:, as: :json }
 
@@ -137,7 +409,9 @@ RSpec.describe "Links API", type: :request do
       it "returns the same body as for an anonymous link" do
         create_link
 
-        expect(response.parsed_body.keys).to contain_exactly("code", "short_url", "destination_url")
+        expect(response.parsed_body.keys).to contain_exactly(
+          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at"
+        )
       end
     end
 

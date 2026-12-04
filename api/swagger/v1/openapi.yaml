@@ -85,6 +85,36 @@ paths:
               "$ref": "#/components/schemas/GoogleSessionCreate"
         required: true
   "/api/links":
+    get:
+      summary: List own links
+      tags:
+      - Links
+      operationId: listLinks
+      description: The logged-in user's links, newest first, 25 a page. Deleted links
+        are left out.
+      security:
+      - session_cookie: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: Defaults to 1; a missing or invalid value means 1
+      responses:
+        '200':
+          description: a page of links
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/LinkPage"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
     post:
       summary: Shorten a URL
       tags:
@@ -142,6 +172,42 @@ paths:
             schema:
               "$ref": "#/components/schemas/LinkCreate"
         required: true
+  "/api/links/{code}":
+    parameters:
+    - name: code
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Case-sensitive
+    get:
+      summary: Link detail
+      tags:
+      - Links
+      operationId: getLink
+      description: Only the owner sees a link. Another user's, an anonymous, a deleted
+        and an unknown code all get the same 404.
+      security:
+      - session_cookie: []
+      responses:
+        '200':
+          description: the link
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Link"
+        '404':
+          description: not the user's link, deleted or unknown (not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/me":
     get:
       summary: Current user
@@ -567,6 +633,11 @@ components:
       - code
       - short_url
       - destination_url
+      - custom_alias
+      - clicks_count
+      - stats_public
+      - status
+      - created_at
       properties:
         code:
           type: string
@@ -579,6 +650,36 @@ components:
           type: string
           format: uri
           example: https://example.com/a/long/path
+        custom_alias:
+          type: boolean
+        clicks_count:
+          type: integer
+          minimum: 0
+        stats_public:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - active
+          - disabled
+          - flagged
+          description: 'disabled wins over flagged: a disabled link answers 404 either
+            way'
+        created_at:
+          type: string
+          format: date-time
+    LinkPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Link"
+        meta:
+          "$ref": "#/components/schemas/PageMeta"
     LinkCreate:
       type: object
       required:
@@ -598,6 +699,24 @@ components:
               pattern: "^[A-Za-z0-9_-]{3,30}$"
               description: 'Optional custom code: unique (case-sensitive) and not
                 a reserved word in any case'
+    PageMeta:
+      type: object
+      required:
+      - page
+      - pages
+      - count
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          description: The requested page; past the last one, data is empty
+        pages:
+          type: integer
+          minimum: 1
+        count:
+          type: integer
+          minimum: 0
+          description: Total records across all pages
     User:
       type: object
       required:
