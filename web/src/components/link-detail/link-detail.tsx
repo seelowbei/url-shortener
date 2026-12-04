@@ -111,6 +111,12 @@ function LinkSections({ link }: { link: Link }) {
           a warning before they can continue.
         </p>
       )}
+      <Section id="analytics" title="Analytics">
+        <p className="text-sm text-muted-foreground">
+          Clicks over time, top referrers, countries, devices and browsers are
+          coming soon.
+        </p>
+      </Section>
       <Section id="settings" title="Settings">
         <LinkSettings link={link} />
       </Section>
