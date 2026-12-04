@@ -208,6 +208,61 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+    patch:
+      summary: Edit a link
+      tags:
+      - Links
+      operationId: updateLink
+      description: Change the destination, disable or enable the link, or show or
+        hide its public stats. A new destination is validated like a new link and
+        scanned again. Must send an allowed Origin header.
+      security:
+      - session_cookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Set by the browser; must be in ALLOWED_ORIGINS, or the request
+          gets 403
+      responses:
+        '200':
+          description: the updated link
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Link"
+        '422':
+          description: invalid destination URL (validation_failed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '400':
+          description: missing link parameter, or a value of the wrong type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: not the user's link, deleted or unknown (not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Origin not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/LinkUpdate"
+        required: true
   "/api/me":
     get:
       summary: Current user
@@ -717,6 +772,24 @@ components:
           type: integer
           minimum: 0
           description: Total records across all pages
+    LinkUpdate:
+      type: object
+      required:
+      - link
+      properties:
+        link:
+          type: object
+          description: Send any of the keys; the others keep their values
+          properties:
+            destination_url:
+              type: string
+              maxLength: 2048
+              example: https://example.com/another/path
+            disabled:
+              type: boolean
+              description: A disabled link answers 404 until enabled again
+            stats_public:
+              type: boolean
     User:
       type: object
       required:

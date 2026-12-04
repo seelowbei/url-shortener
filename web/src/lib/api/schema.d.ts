@@ -68,7 +68,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a link
+         * @description Change the destination, disable or enable the link, or show or hide its public stats. A new destination is validated like a new link and scanned again. Must send an allowed Origin header.
+         */
+        patch: operations["updateLink"];
         trace?: never;
     };
     "/api/me": {
@@ -237,6 +241,16 @@ export interface components {
             pages: number;
             /** @description Total records across all pages */
             count: number;
+        };
+        LinkUpdate: {
+            /** @description Send any of the keys; the others keep their values */
+            link: {
+                /** @example https://example.com/another/path */
+                destination_url?: string;
+                /** @description A disabled link answers 404 until enabled again */
+                disabled?: boolean;
+                stats_public?: boolean;
+            };
         };
         User: {
             /**
@@ -550,6 +564,72 @@ export interface operations {
             };
             /** @description not the user's link, deleted or unknown (not_found) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403 */
+                Origin?: string;
+            };
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkUpdate"];
+            };
+        };
+        responses: {
+            /** @description the updated link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description missing link parameter, or a value of the wrong type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not the user's link, deleted or unknown (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid destination URL (validation_failed) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

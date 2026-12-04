@@ -29,6 +29,17 @@ class Link < ApplicationRecord
     error.message.include?(CODE_INDEX)
   end
 
+  def disabled=(value)
+    self.disabled_at = value ? disabled_at || Time.current : nil
+  end
+
+  def reset_scan
+    self.scan_status = "pending"
+    self.flagged_at = nil
+    self.flag_reason = nil
+    self.last_scanned_at = nil
+  end
+
   def status
     if disabled_at?
       "disabled"

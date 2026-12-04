@@ -324,4 +324,43 @@ RSpec.describe Link do
       expect(build(:link, :disabled, flagged_at: Time.current).status).to eq("disabled")
     end
   end
+
+  describe "#disabled=" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "sets disabled_at when true" do
+      freeze_time do
+        link.disabled = true
+
+        expect(link.disabled_at).to eq(Time.current)
+      end
+    end
+
+    it "keeps the first disabled_at when already disabled" do
+      disabled_at = 1.day.ago
+      link.disabled_at = disabled_at
+      link.disabled = true
+
+      expect(link.disabled_at).to eq(disabled_at)
+    end
+
+    it "clears disabled_at when false" do
+      link.disabled_at = 1.day.ago
+      link.disabled = false
+
+      expect(link.disabled_at).to be_nil
+    end
+  end
+
+  describe "#reset_scan" do
+    it "marks a flagged link as pending and clears the flag" do
+      link.assign_attributes(
+        scan_status: "flagged", flagged_at: Time.current, flag_reason: "MALWARE", last_scanned_at: Time.current
+      )
+      link.reset_scan
+
+      expect(link).to have_attributes(scan_status: "pending", flagged_at: nil, flag_reason: nil, last_scanned_at: nil)
+      expect(link.status).to eq("active")
+    end
+  end
 end
