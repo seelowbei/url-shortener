@@ -17,11 +17,14 @@ import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
 import {
+  linkQueryKey,
   linksQueryKey,
   useChangePassword,
   useCreateLink,
   useDeleteAccount,
+  useDeleteLink,
   useGoogleLogin,
+  useLink,
   useLinks,
   useLogin,
   useLogout,
@@ -29,6 +32,7 @@ import {
   useRequestPasswordReset,
   useResetPassword,
   useSignup,
+  useUpdateLink,
 } from "./hooks";
 import { meQueryKey } from "./query-client";
 
@@ -380,6 +384,121 @@ describe("useCreateLink", () => {
         custom_alias: true,
       }),
     );
+    expect(client.getQueryState([...linksQueryKey, 1])?.isInvalidated).toBe(
+      true,
+    );
+  });
+});
+
+describe("useLink", () => {
+  it("loads one link by code", async () => {
+    const { result } = renderWithClient(() => useLink("my-docs"));
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.code).toBe("my-docs");
+  });
+
+  it("fails with the 404 for a link that isn't the user's", async () => {
+    server.use(
+      http.get("/api/links/:code", () =>
+        errorResponse(404, "not_found", "Not found"),
+      ),
+    );
+    const client = createTestQueryClient();
+    client.setDefaultOptions({ queries: { retry: false } });
+
+    const { result } = renderWithClient(() => useLink("theirs"), client);
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({ status: 404 });
+  });
+});
+
+describe("useUpdateLink", () => {
+  const code = "my-docs";
+  const link = testLink({ code, stats_public: true });
+
+  function setup() {
+    const client = createTestQueryClient();
+    client.setQueryData(linkQueryKey(code), link);
+    client.setQueryData([...linksQueryKey, 1], testLinkPage([link]));
+    return renderWithClient(() => useUpdateLink(code), client);
+  }
+
+  it("shows a toggle before the server answers, then keeps the server's link", async () => {
+    let respond = () => {};
+    const answered = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    server.use(
+      http.patch("/api/links/:code", async () => {
+        await answered;
+        return HttpResponse.json({ ...link, status: "disabled" as const });
+      }),
+    );
+    const { client, result } = setup();
+
+    act(() => result.current.mutate({ disabled: true }));
+
+    await waitFor(() =>
+      expect(client.getQueryData(linkQueryKey(code))).toMatchObject({
+        status: "disabled",
+      }),
+    );
+    respond();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.getQueryState([...linksQueryKey, 1])?.isInvalidated).toBe(
+      true,
+    );
+  });
+
+  it("puts the toggle back when the server refuses", async () => {
+    server.use(
+      http.patch("/api/links/:code", () =>
+        errorResponse(500, "internal_error", "Something went wrong"),
+      ),
+    );
+    const { client, result } = setup();
+
+    await act(async () => {
+      await result.current.mutateAsync({ stats_public: false }).catch(() => {});
+    });
+
+    expect(client.getQueryData(linkQueryKey(code))).toEqual(link);
+  });
+
+  it("doesn't change the destination before the server accepts it", async () => {
+    server.use(
+      http.patch("/api/links/:code", () =>
+        errorResponse(422, "validation_failed", "Validation failed", {
+          destination_url: ["is invalid"],
+        }),
+      ),
+    );
+    const { client, result } = setup();
+
+    await act(async () => {
+      await result.current
+        .mutateAsync({ destination_url: "https://example.org/new" })
+        .catch(() => {});
+    });
+
+    expect(client.getQueryData(linkQueryKey(code))).toEqual(link);
+  });
+});
+
+describe("useDeleteLink", () => {
+  it("removes the link and invalidates the list", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(linkQueryKey("my-docs"), testLink({ code: "my-docs" }));
+    client.setQueryData([...linksQueryKey, 1], testLinkPage([]));
+    const { result } = renderWithClient(() => useDeleteLink("my-docs"), client);
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    expect(client.getQueryData(linkQueryKey("my-docs"))).toBeUndefined();
     expect(client.getQueryState([...linksQueryKey, 1])?.isInvalidated).toBe(
       true,
     );

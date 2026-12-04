@@ -23,10 +23,15 @@ export type PasswordResetRequest =
 export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
 export type Link = Schemas["Link"];
 export type LinkInput = Schemas["LinkCreate"]["link"];
+export type LinkUpdate = Schemas["LinkUpdate"]["link"];
 
 export type LinkPage = Schemas["LinkPage"];
 
 export const linksQueryKey = ["links"] as const;
+
+export function linkQueryKey(code: string) {
+  return ["link", code] as const;
+}
 
 export function useMe() {
   return useQuery({
@@ -42,6 +47,70 @@ export function useLinks(page: number) {
     queryFn: ({ signal }) =>
       unwrap(api.GET("/api/links", { params: { query: { page } }, signal })),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useLink(code: string) {
+  return useQuery({
+    queryKey: linkQueryKey(code),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/links/{code}", { params: { path: { code } }, signal }),
+      ),
+  });
+}
+
+function optimisticLink(link: Link, update: LinkUpdate): Link {
+  const next = { ...link };
+  if (update.stats_public !== undefined)
+    next.stats_public = update.stats_public;
+  if (update.disabled !== undefined) {
+    next.status = update.disabled
+      ? "disabled"
+      : link.status === "disabled"
+        ? "active"
+        : link.status;
+  }
+  return next;
+}
+
+export function useUpdateLink(code: string) {
+  const queryClient = useQueryClient();
+  const queryKey = linkQueryKey(code);
+  return useMutation({
+    mutationFn: (link: LinkUpdate) =>
+      unwrap(
+        api.PATCH("/api/links/{code}", {
+          params: { path: { code } },
+          body: { link },
+        }),
+      ),
+    onMutate: async (update) => {
+      if (update.destination_url !== undefined) return { previous: undefined };
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<Link>(queryKey);
+      if (previous)
+        queryClient.setQueryData(queryKey, optimisticLink(previous, update));
+      return { previous };
+    },
+    onError: (_error, _update, context) => {
+      if (context?.previous)
+        queryClient.setQueryData(queryKey, context.previous);
+    },
+    onSuccess: (link) => queryClient.setQueryData(queryKey, link),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: linksQueryKey }),
+  });
+}
+
+export function useDeleteLink(code: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.DELETE("/api/links/{code}", { params: { path: { code } } })),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: linkQueryKey(code) });
+      return queryClient.invalidateQueries({ queryKey: linksQueryKey });
+    },
   });
 }
 
