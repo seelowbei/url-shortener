@@ -42,3 +42,8 @@ next-env.d.ts
 
 # the env template is committed
 !.env.example
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
