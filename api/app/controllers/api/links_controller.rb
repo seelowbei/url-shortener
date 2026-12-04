@@ -41,6 +41,8 @@ class Api::LinksController < Api::BaseController
   end
 
   def qr
+    return render_not_found unless request.format.svg?
+
     link = find_link
     expires_in QR_MAX_AGE
     render body: qr_svg(link.short_url), content_type: "image/svg+xml"

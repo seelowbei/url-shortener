@@ -815,12 +815,14 @@ RSpec.describe "Links API", type: :request do
     end
 
     %w[png json].each do |format|
-      it "has no route for the #{format} format" do
+      it "responds to the #{format} format with the JSON 404" do
         create(:link, user:, code: "my-docs")
 
         get "/api/links/my-docs/qr.#{format}"
 
         expect(response).to have_http_status(:not_found)
+        expect(response.media_type).to eq("application/json")
+        expect(response.parsed_body["error"]).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
       end
     end
 

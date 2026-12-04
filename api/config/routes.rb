@@ -12,7 +12,7 @@ Rails.application.routes.draw do
     resource :password_reset, only: %i[create update]
     post "auth/google", to: "google_sessions#create"
     resources :links, param: :code, only: %i[index show create update destroy] do
-      get :qr, on: :member, defaults: { format: :svg }, constraints: { format: :svg }
+      get :qr, on: :member, defaults: { format: :svg }
     end
   end
 
