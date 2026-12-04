@@ -24,6 +24,7 @@ controllers/
   api/password_resets_controller.rb   POST (request the email), PATCH (set the new password)
   api/google_sessions_controller.rb   POST /api/auth/google
   api/passwords_controller.rb         PATCH /api/me/password
+  api/not_found_controller.rb         any other /api path: 404 `not_found` JSON, no auth or Origin check
   concerns/authentication.rb      session cookie, 401 JSON, allow_unauthenticated_access
   concerns/credential_params.rb   email and password params, 400 if they aren't text
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
@@ -121,6 +122,7 @@ get "api/health", to: "health#show"         # the same, reachable through the Ne
 mount MissionControl::Jobs::Engine, at: "/jobs"
 mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
 mount Rswag::Ui::Engine, at: "/api/docs" if Rails.configuration.x.api_docs_enabled  # dev + staging
+match "api(/*path)", to: "api/not_found#show", via: :all, format: false   # after every /api route and mount: JSON 404
 
 # Last: short codes
 constraints(code: /[A-Za-z0-9_-]{3,30}/) do

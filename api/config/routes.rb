@@ -11,10 +11,15 @@ Rails.application.routes.draw do
     end
     resource :password_reset, only: %i[create update]
     post "auth/google", to: "google_sessions#create"
-    resources :links, param: :code, only: %i[index show create update destroy]
+    resources :links, param: :code, only: %i[index show create update destroy] do
+      get :qr, on: :member, defaults: { format: :svg }
+    end
   end
 
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
+
+  # Keep after every /api route and mount.
+  match "api(/*path)", to: "api/not_found#show", via: :all, format: false
 
   constraints(code: /[A-Za-z0-9_-]{3,30}/) do
     get "/:code", to: "redirects#show", format: false
