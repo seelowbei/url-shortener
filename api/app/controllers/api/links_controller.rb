@@ -1,4 +1,8 @@
 class Api::LinksController < Api::BaseController
+  QR_MAX_AGE = 1.hour
+  QR_MODULE_SIZE = 8
+  QR_QUIET_ZONE = 4
+
   allow_optional_authentication only: :create
   rate_limit to: 10, within: 1.minute, only: :create, by: :client_ip_digest, unless: :authenticated?
   rate_limit to: 60, within: 1.minute, only: :create, by: -> { rate_limit_digest(Current.user.id.to_s) }, name: "user", if: :authenticated?
@@ -36,7 +40,24 @@ class Api::LinksController < Api::BaseController
     head :no_content
   end
 
+  def qr
+    return render_not_found unless request.format.svg?
+
+    link = find_link
+    expires_in QR_MAX_AGE
+    render body: qr_svg(link.short_url), content_type: "image/svg+xml"
+  end
+
   private
+    def qr_svg(url)
+      qrcode = RQRCode::QRCode.new(url)
+      size = (qrcode.modules.size + (2 * QR_QUIET_ZONE)) * QR_MODULE_SIZE
+      qrcode.as_svg(
+        module_size: QR_MODULE_SIZE, offset: QR_QUIET_ZONE * QR_MODULE_SIZE, fill: "fff", color: "000",
+        use_path: true, viewbox: true, svg_attributes: { width: size, height: size }
+      )
+    end
+
     def find_link
       Current.user.links.live.find_by!(code: params[:code])
     end
