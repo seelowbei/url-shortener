@@ -337,7 +337,7 @@ RSpec.describe Link do
     end
 
     it "keeps the first disabled_at when already disabled" do
-      disabled_at = 1.day.ago
+      disabled_at = Time.utc(2026, 1, 1, 12)
       link.disabled_at = disabled_at
       link.disabled = true
 

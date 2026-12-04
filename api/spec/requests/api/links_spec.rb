@@ -586,11 +586,10 @@ RSpec.describe "Links API", type: :request do
         let(:params) { { link: attributes } }
 
         it "responds with 400 naming the parameter and saves nothing" do
-          update_link
+          expect { update_link }.not_to(change { link.reload.attributes })
 
           expect(response).to have_http_status(:bad_request)
           expect(response.parsed_body.dig("error", "message")).to eq("Missing or invalid parameter: #{name}")
-          expect(link.reload.updated_at).to eq(link.updated_at)
         end
       end
     end
