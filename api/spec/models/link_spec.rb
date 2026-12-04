@@ -306,4 +306,22 @@ RSpec.describe Link do
       expect(described_class.live).to contain_exactly(live_link)
     end
   end
+
+  describe "#status" do
+    it "is active by default" do
+      expect(build(:link).status).to eq("active")
+    end
+
+    it "is disabled when disabled" do
+      expect(build(:link, :disabled).status).to eq("disabled")
+    end
+
+    it "is flagged when flagged" do
+      expect(build(:link, flagged_at: Time.current).status).to eq("flagged")
+    end
+
+    it "is disabled when both disabled and flagged, since a disabled link doesn't redirect at all" do
+      expect(build(:link, :disabled, flagged_at: Time.current).status).to eq("disabled")
+    end
+  end
 end

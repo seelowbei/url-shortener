@@ -27,12 +27,17 @@ RSpec.describe "Links API", type: :request do
         schema "$ref" => "#/components/schemas/Link"
 
         run_test! "returns the link" do
-          code = Link.sole.code
+          link = Link.sole
 
           expect(response.parsed_body).to eq(
-            "code" => code,
-            "short_url" => "http://localhost:3000/#{code}",
-            "destination_url" => "https://example.com/page"
+            "code" => link.code,
+            "short_url" => "http://localhost:3000/#{link.code}",
+            "destination_url" => "https://example.com/page",
+            "custom_alias" => false,
+            "clicks_count" => 0,
+            "stats_public" => true,
+            "status" => "active",
+            "created_at" => link.created_at.as_json
           )
         end
       end
@@ -137,7 +142,9 @@ RSpec.describe "Links API", type: :request do
       it "returns the same body as for an anonymous link" do
         create_link
 
-        expect(response.parsed_body.keys).to contain_exactly("code", "short_url", "destination_url")
+        expect(response.parsed_body.keys).to contain_exactly(
+          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at"
+        )
       end
     end
 

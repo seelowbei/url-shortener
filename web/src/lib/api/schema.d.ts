@@ -181,6 +181,16 @@ export interface components {
              * @example https://example.com/a/long/path
              */
             destination_url: string;
+            custom_alias: boolean;
+            clicks_count: number;
+            stats_public: boolean;
+            /**
+             * @description disabled wins over flagged: a disabled link answers 404 either way
+             * @enum {string}
+             */
+            status: "active" | "disabled" | "flagged";
+            /** Format: date-time */
+            created_at: string;
         };
         LinkCreate: {
             link: {

@@ -41,11 +41,20 @@ RSpec.configure do |config|
           },
           Link: {
             type: :object,
-            required: %w[code short_url destination_url],
+            required: %w[code short_url destination_url custom_alias clicks_count stats_public status created_at],
             properties: {
               code: { type: :string, example: "aZ3kP9q" },
               short_url: { type: :string, format: :uri, example: "https://go.cellow.space/aZ3kP9q" },
-              destination_url: { type: :string, format: :uri, example: "https://example.com/a/long/path" }
+              destination_url: { type: :string, format: :uri, example: "https://example.com/a/long/path" },
+              custom_alias: { type: :boolean },
+              clicks_count: { type: :integer, minimum: 0 },
+              stats_public: { type: :boolean },
+              status: {
+                type: :string,
+                enum: %w[active disabled flagged],
+                description: "disabled wins over flagged: a disabled link answers 404 either way"
+              },
+              created_at: { type: :string, format: "date-time" }
             }
           },
           LinkCreate: {
