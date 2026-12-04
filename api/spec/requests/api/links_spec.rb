@@ -288,6 +288,55 @@ RSpec.describe "Links API", type: :request do
     end
   end
 
+  path "/api/links/{code}/qr.svg" do
+    parameter name: :code, in: :path, required: true, schema: { type: :string }, description: "Case-sensitive"
+
+    get "QR code" do
+      tags "Links"
+      operationId "getLinkQr"
+      description "An SVG QR code of the link's short URL, for its owner only, disabled and flagged links included. " \
+        "Another user's, an anonymous, a deleted and an unknown code all get the same 404, as JSON. " \
+        "Cached privately for an hour."
+      produces "image/svg+xml"
+      security [ session_cookie: [] ]
+
+      let(:user_session) { create(:session) }
+      let(:code) { create(:link, user: user_session.user, code: "my-docs").code }
+
+      response "200", "the QR code" do
+        metadata[:response][:content] = { "image/svg+xml" => { schema: { type: :string } } }
+        header "Cache-Control", schema: { type: :string }, description: "max-age=3600, private"
+
+        before { sign_in_as(user_session) }
+
+        run_test! "returns an SVG" do
+          expect(response.media_type).to eq("image/svg+xml")
+          expect(response.body).to include("<svg")
+        end
+      end
+
+      response "404", "not the user's link, deleted or unknown (not_found)" do
+        metadata[:response][:content] = { "application/json" => { schema: { "$ref" => "#/components/schemas/Error" } } }
+
+        let(:code) { create(:link, user: create(:user)).code }
+
+        before { sign_in_as(user_session) }
+
+        run_test! "returns not_found" do
+          expect(response.parsed_body.dig("error", "code")).to eq("not_found")
+        end
+      end
+
+      response "401", "missing, invalid or expired session (unauthenticated)" do
+        metadata[:response][:content] = { "application/json" => { schema: { "$ref" => "#/components/schemas/Error" } } }
+
+        run_test! "returns unauthenticated" do
+          expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
+        end
+      end
+    end
+  end
+
   describe "GET /api/links" do
     subject(:list_links) { get "/api/links", params: }
 
@@ -712,6 +761,116 @@ RSpec.describe "Links API", type: :request do
 
         expect(response).to have_http_status(:forbidden)
         expect(link.reload.deleted_at).to be_nil
+      end
+    end
+  end
+
+  describe "GET /api/links/:code/qr.svg" do
+    subject(:get_qr) { get "/api/links/#{code}/qr.svg" }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:code) { "my-docs" }
+    let(:signed_in) { true }
+
+    before { sign_in_as(user_session) if signed_in }
+
+    it "returns an SVG QR code of the short URL" do
+      create(:link, user:, code: "my-docs")
+      allow(RQRCode::QRCode).to receive(:new).and_call_original
+
+      get_qr
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/svg+xml")
+      expect(Nokogiri::XML(response.body).root.name).to eq("svg")
+      expect(RQRCode::QRCode).to have_received(:new).with("http://localhost:3000/my-docs")
+    end
+
+    it "sizes the SVG to the modules plus a four-module quiet zone" do
+      create(:link, user:, code: "my-docs")
+
+      get_qr
+
+      svg = Nokogiri::XML(response.body).root
+      expect(svg.attributes.transform_values(&:value)).to include(
+        "width" => "328", "height" => "328", "viewBox" => "0 0 328 328"
+      )
+    end
+
+    it "is cached privately for an hour" do
+      create(:link, user:, code: "my-docs")
+
+      get_qr
+
+      expect(response.headers["Cache-Control"]).to eq("max-age=3600, private")
+    end
+
+    it "answers without the extension too" do
+      create(:link, user:, code: "my-docs")
+
+      get "/api/links/my-docs/qr"
+
+      expect(response.media_type).to eq("image/svg+xml")
+    end
+
+    %w[png json].each do |format|
+      it "responds to the #{format} format with the JSON 404" do
+        create(:link, user:, code: "my-docs")
+
+        get "/api/links/my-docs/qr.#{format}"
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.media_type).to eq("application/json")
+        expect(response.parsed_body["error"]).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
+      end
+    end
+
+    {
+      "disabled" => { disabled: true },
+      "flagged" => { scan_status: "flagged", flagged_at: Time.current }
+    }.each do |status, attributes|
+      it "returns the QR code of a #{status} link" do
+        expect(create(:link, user:, code: "my-docs", **attributes).status).to eq(status)
+
+        get_qr
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("image/svg+xml")
+      end
+    end
+
+    {
+      "another user's link" => -> { create(:link, user: create(:user), code: "my-docs") },
+      "an anonymous link" => -> { create(:link, code: "my-docs") },
+      "a deleted link" => -> { create(:link, :deleted, user:, code: "my-docs") },
+      "the same code in another case" => -> { create(:link, user:, code: "MY-DOCS") },
+      "an unknown code" => -> { }
+    }.each do |description, setup|
+      context "with #{description}" do
+        before { instance_exec(&setup) }
+
+        it "responds with the same JSON 404" do
+          get_qr
+
+          expect(response).to have_http_status(:not_found)
+          expect(response.media_type).to eq("application/json")
+          expect(response.parsed_body["error"]).to eq("code" => "not_found", "message" => "Not found", "fields" => nil)
+        end
+      end
+    end
+
+    context "when logged out" do
+      let(:signed_in) { false }
+
+      before { create(:link, user:, code: "my-docs") }
+
+      it "responds with a JSON 401" do
+        get_qr
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(response.media_type).to eq("application/json")
+        expect(response.parsed_body.dig("error", "code")).to eq("unauthenticated")
       end
     end
   end
