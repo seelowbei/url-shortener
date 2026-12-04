@@ -1,0 +1,133 @@
+"use client";
+
+import NextLink from "next/link";
+import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
+
+import { CopyButton } from "@/components/copy-button";
+import { LinkStatusBadge } from "@/components/link-status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { Link } from "@/lib/api/hooks";
+import { displayUrl, formatDate, formatNumber } from "@/lib/utils";
+
+function linkPath(link: Link) {
+  return `/links/${encodeURIComponent(link.code)}`;
+}
+
+function useOpenLink() {
+  const router = useRouter();
+  return (link: Link) => (event: MouseEvent) => {
+    if ((event.target as Element).closest("a, button")) return;
+    router.push(linkPath(link));
+  };
+}
+
+function ShortLink({ link }: { link: Link }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <NextLink
+        href={linkPath(link)}
+        className="min-w-0 font-mono font-medium break-all underline-offset-4 hover:underline"
+      >
+        {displayUrl(link.short_url)}
+      </NextLink>
+      <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
+    </div>
+  );
+}
+
+function Created({ link }: { link: Link }) {
+  return <time dateTime={link.created_at}>{formatDate(link.created_at)}</time>;
+}
+
+function LinkCard({
+  link,
+  onClick,
+}: {
+  link: Link;
+  onClick: (event: MouseEvent) => void;
+}) {
+  return (
+    <li
+      className="flex cursor-pointer flex-col gap-2 rounded-xl p-4 text-sm ring-1 ring-foreground/10"
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <ShortLink link={link} />
+        <LinkStatusBadge status={link.status} />
+      </div>
+      <p
+        className="truncate text-muted-foreground"
+        title={link.destination_url}
+      >
+        {link.destination_url}
+      </p>
+      <p className="text-muted-foreground">
+        {formatNumber(link.clicks_count)}{" "}
+        {link.clicks_count === 1 ? "click" : "clicks"} · <Created link={link} />
+      </p>
+    </li>
+  );
+}
+
+export function LinksTable({ links }: { links: Link[] }) {
+  const open = useOpenLink();
+
+  return (
+    <>
+      <div className="hidden md:block">
+        <Table className="table-fixed">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-64">Short URL</TableHead>
+              <TableHead>Destination</TableHead>
+              <TableHead className="w-20 text-right">Clicks</TableHead>
+              <TableHead className="w-32">Created</TableHead>
+              <TableHead className="w-24">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {links.map((link) => (
+              <TableRow
+                key={link.code}
+                className="cursor-pointer"
+                onClick={open(link)}
+              >
+                <TableCell>
+                  <ShortLink link={link} />
+                </TableCell>
+                <TableCell
+                  className="truncate text-muted-foreground"
+                  title={link.destination_url}
+                >
+                  {link.destination_url}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatNumber(link.clicks_count)}
+                </TableCell>
+                <TableCell>
+                  <Created link={link} />
+                </TableCell>
+                <TableCell>
+                  <LinkStatusBadge status={link.status} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul aria-label="Links" className="flex flex-col gap-3 md:hidden">
+        {links.map((link) => (
+          <LinkCard key={link.code} link={link} onClick={open(link)} />
+        ))}
+      </ul>
+    </>
+  );
+}
