@@ -44,6 +44,10 @@ class Link < ApplicationRecord
     update!(deleted_at: Time.current)
   end
 
+  def short_url
+    "#{Rails.configuration.x.short_url_base}/#{code}"
+  end
+
   def status
     if disabled_at?
       "disabled"
