@@ -87,9 +87,12 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 
 **Link endpoints:**
 
-- The link body is `{ "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at" }`, the same from `POST`, `GET` and (later) `PATCH`. `status` is `active`, `disabled` or `flagged`; `disabled` wins over `flagged`, because a disabled link answers 404 either way.
+- The link body is `{ "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at" }`, the same from `POST`, `GET` and `PATCH`. `status` is `active`, `disabled` or `flagged`; `disabled` wins over `flagged`, because a disabled link answers 404 either way.
 - `GET /api/links?page=` returns the user's links without the deleted ones, newest first, as `{ "data": [link, ...], "meta": { "page", "pages", "count" } }` with 25 a page. A missing or invalid `page` means 1, and a page past the last one returns an empty `data` with 200.
 - `GET /api/links/:code` returns 404 `not_found` for another user's link, an anonymous link, a deleted link and an unknown code alike. Disabled and flagged links are still returned to their owner.
+- `PATCH /api/links/:code` takes `{ "link": { "destination_url", "disabled", "stats_public" } }`, any of the keys, and returns 200 with the link. `disabled: true` sets `disabled_at` (kept if already set), `false` clears it. A new `destination_url` follows the shorten rules, and its 422 errors are keyed `destination_url`; when it changes, the link goes back to `scan_status: pending` and any flag is cleared. A `disabled` or `stats_public` that isn't `true` or `false`, or a `destination_url` that isn't text, gets 400. Nothing is saved when any value is rejected.
+- `DELETE /api/links/:code` soft-deletes the link (`deleted_at`) and returns 204. It stops redirecting and leaves the list, its code stays taken, and a second delete gets 404.
+- Every owner endpoint answers another user's or an anonymous link with the same 404.
 
 **OpenAPI contract:** the `/api/*` endpoints are described in **rswag** request specs, which generate `api/swagger/v1/openapi.yaml` (committed). The web client's types are generated from that file ([frontend](frontend.md)). Docs are served at `/api/docs` in dev and staging only.
 

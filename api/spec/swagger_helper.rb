@@ -92,6 +92,21 @@ RSpec.configure do |config|
               count: { type: :integer, minimum: 0, description: "Total records across all pages" }
             }
           },
+          LinkUpdate: {
+            type: :object,
+            required: %w[link],
+            properties: {
+              link: {
+                type: :object,
+                description: "Send any of the keys; the others keep their values",
+                properties: {
+                  destination_url: { type: :string, maxLength: 2048, example: "https://example.com/another/path" },
+                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" },
+                  stats_public: { type: :boolean }
+                }
+              }
+            }
+          },
           User: {
             type: :object,
             required: %w[email has_password],

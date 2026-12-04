@@ -73,10 +73,10 @@ class Api::BaseController < ApplicationController
       }
     end
 
-    def render_failure(result)
+    def render_failure(result, field_names: API_FIELD_NAMES)
       case result.error
-      when :invalid then render_invalid(result.value)
-      when :alias_taken then render_invalid(result.value, code: :alias_taken)
+      when :invalid then render_invalid(result.value, field_names:)
+      when :alias_taken then render_invalid(result.value, code: :alias_taken, field_names:)
       when :invalid_token then render_error :unprocessable_content, :invalid_token
       when :confirmation_failed then render_error :unprocessable_content, :confirmation_failed
       when :unavailable then render_error :service_unavailable, :google_unavailable
@@ -84,8 +84,8 @@ class Api::BaseController < ApplicationController
       end
     end
 
-    def render_invalid(record, code: :validation_failed)
-      fields = record.errors.to_hash.transform_keys { |attribute| API_FIELD_NAMES.fetch(attribute, attribute) }
+    def render_invalid(record, code: :validation_failed, field_names: API_FIELD_NAMES)
+      fields = record.errors.to_hash.transform_keys { |attribute| field_names.fetch(attribute, attribute) }
       render_error :unprocessable_content, code, fields:
     end
 

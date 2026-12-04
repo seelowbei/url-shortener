@@ -172,6 +172,120 @@ RSpec.describe "Links API", type: :request do
         end
       end
     end
+
+    patch "Edit a link" do
+      tags "Links"
+      operationId "updateLink"
+      description "Change the destination, disable or enable the link, or show or hide its public stats. A new " \
+        "destination is validated like a new link and scanned again. Must send an allowed Origin header."
+      consumes "application/json"
+      produces "application/json"
+      security [ session_cookie: [] ]
+      parameter name: :Origin, in: :header, required: false, schema: { type: :string },
+        description: "Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403"
+      parameter name: :body, in: :body, required: true, schema: { "$ref" => "#/components/schemas/LinkUpdate" }
+
+      let(:user_session) { create(:session) }
+      let(:code) { create(:link, user: user_session.user, code: "my-docs").code }
+      let(:Origin) { "http://localhost:3001" }
+      let(:body) { { link: { disabled: true } } }
+
+      before { sign_in_as(user_session) }
+
+      response "200", "the updated link" do
+        schema "$ref" => "#/components/schemas/Link"
+
+        run_test! "returns the link" do
+          expect(response.parsed_body).to include("code" => "my-docs", "status" => "disabled")
+        end
+      end
+
+      response "422", "invalid destination URL (validation_failed)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:body) { { link: { destination_url: "ftp://example.com" } } }
+
+        run_test! "returns the errors by field" do
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "validation_failed",
+            "message" => "Validation failed",
+            "fields" => { "destination_url" => [ "must be an http or https URL with a host" ] }
+          )
+        end
+      end
+
+      response "400", "missing link parameter, or a value of the wrong type" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:body) { { link: { disabled: "yes" } } }
+
+        run_test! "names the parameter" do
+          expect(response.parsed_body.dig("error", "message")).to eq("Missing or invalid parameter: disabled")
+        end
+      end
+
+      response "404", "not the user's link, deleted or unknown (not_found)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:code) { create(:link, user: create(:user)).code }
+
+        run_test! "returns not_found" do
+          expect(response.parsed_body.dig("error", "code")).to eq("not_found")
+        end
+      end
+
+      response "403", "Origin not allowed" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:Origin) { "https://evil.example" }
+
+        run_test! "returns invalid_origin" do
+          expect(response.parsed_body.dig("error", "code")).to eq("invalid_origin")
+        end
+      end
+    end
+
+    delete "Delete a link" do
+      tags "Links"
+      operationId "deleteLink"
+      description "Soft delete: the link stops redirecting and leaves the list, and its code is never reused. " \
+        "Must send an allowed Origin header."
+      security [ session_cookie: [] ]
+      parameter name: :Origin, in: :header, required: false, schema: { type: :string },
+        description: "Set by the browser; must be in ALLOWED_ORIGINS, or the request gets 403"
+
+      let(:user_session) { create(:session) }
+      let(:code) { create(:link, user: user_session.user, code: "my-docs").code }
+      let(:Origin) { "http://localhost:3001" }
+
+      before { sign_in_as(user_session) }
+
+      response "204", "link deleted" do
+        run_test! "soft-deletes the link" do
+          expect(Link.find_by(code: "my-docs").deleted_at).to be_present
+        end
+      end
+
+      response "404", "not the user's link, already deleted or unknown (not_found)" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:code) { create(:link, :deleted, user: user_session.user).code }
+
+        run_test! "returns not_found" do
+          expect(response.parsed_body.dig("error", "code")).to eq("not_found")
+        end
+      end
+
+      response "403", "Origin not allowed" do
+        schema "$ref" => "#/components/schemas/Error"
+
+        let(:Origin) { "https://evil.example" }
+
+        run_test! "returns invalid_origin and keeps the link" do
+          expect(Link.find_by(code: "my-docs").deleted_at).to be_nil
+        end
+      end
+    end
   end
 
   describe "GET /api/links" do
@@ -356,6 +470,248 @@ RSpec.describe "Links API", type: :request do
         show_link
 
         expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "PATCH /api/links/:code" do
+    subject(:update_link) { patch "/api/links/#{code}", params:, headers:, as: :json }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:code) { "my-docs" }
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+    let(:params) { { link: { destination_url: "https://example.org/new" } } }
+    let!(:link) do
+      create(:link, user:, code: "my-docs", scan_status: "clean", last_scanned_at: 1.day.ago, created_at: 1.day.ago)
+    end
+
+    let(:signed_in) { true }
+
+    before { sign_in_as(user_session) if signed_in }
+
+    it "changes the destination and marks the link for a new scan" do
+      update_link
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("destination_url" => "https://example.org/new", "status" => "active")
+      expect(link.reload).to have_attributes(destination_url: "https://example.org/new", scan_status: "pending")
+    end
+
+    it "redirects to the new destination" do
+      update_link
+      get "/my-docs"
+
+      expect(response).to redirect_to("https://example.org/new")
+    end
+
+    context "when disabling" do
+      let(:params) { { link: { disabled: true } } }
+
+      it "stops the redirect and keeps the rest" do
+        update_link
+        get "/my-docs"
+
+        expect(response).to have_http_status(:not_found)
+        expect(link.reload).to have_attributes(destination_url: "https://example.com/page", scan_status: "clean")
+      end
+    end
+
+    context "when enabling a disabled link" do
+      let(:params) { { link: { disabled: false } } }
+
+      before { link.update!(disabled_at: 1.day.ago) }
+
+      it "restores the redirect" do
+        update_link
+        get "/my-docs"
+
+        expect(response).to redirect_to("https://example.com/page")
+      end
+    end
+
+    context "when hiding the public stats" do
+      let(:params) { { link: { stats_public: false } } }
+
+      it "saves it" do
+        update_link
+
+        expect(response.parsed_body["stats_public"]).to be(false)
+        expect(link.reload.stats_public).to be(false)
+      end
+    end
+
+    context "when editing a flagged link" do
+      before { link.update!(scan_status: "flagged", flagged_at: Time.current, flag_reason: "MALWARE") }
+
+      it "clears the flag for the new destination" do
+        update_link
+
+        expect(response.parsed_body["status"]).to eq("active")
+        expect(link.reload).to have_attributes(scan_status: "pending", flagged_at: nil, flag_reason: nil)
+      end
+    end
+
+    context "with an invalid destination" do
+      let(:params) { { link: { destination_url: "https://localhost/loop", disabled: true } } }
+
+      it "responds with 422 on destination_url and saves nothing" do
+        update_link
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "fields")).to eq(
+          "destination_url" => [ "can't point to the short link domain" ]
+        )
+        expect(link.reload).to have_attributes(destination_url: "https://example.com/page", disabled_at: nil)
+      end
+    end
+
+    context "with an empty destination" do
+      let(:params) { { link: { destination_url: nil } } }
+
+      it "responds with 422" do
+        update_link
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "fields").keys).to eq([ "destination_url" ])
+      end
+    end
+
+    {
+      "a non-boolean disabled" => [ { disabled: "true" }, "disabled" ],
+      "a null stats_public" => [ { stats_public: nil }, "stats_public" ],
+      "a non-string destination" => [ { destination_url: 42 }, "destination_url" ]
+    }.each do |description, (attributes, name)|
+      context "with #{description}" do
+        let(:params) { { link: attributes } }
+
+        it "responds with 400 naming the parameter and saves nothing" do
+          expect { update_link }.not_to(change { link.reload.attributes })
+
+          expect(response).to have_http_status(:bad_request)
+          expect(response.parsed_body.dig("error", "message")).to eq("Missing or invalid parameter: #{name}")
+        end
+      end
+    end
+
+    context "with only unknown keys" do
+      let(:params) { { link: { code: "other" } } }
+
+      it "responds with 400" do
+        update_link
+
+        expect(response).to have_http_status(:bad_request)
+        expect(link.reload.code).to eq("my-docs")
+      end
+    end
+
+    {
+      "another user's link" => -> { create(:link, user: create(:user), code: "theirs") },
+      "an anonymous link" => -> { create(:link, code: "theirs") },
+      "a deleted link" => -> { create(:link, :deleted, user:, code: "theirs") }
+    }.each do |description, setup|
+      context "with #{description}" do
+        let(:code) { "theirs" }
+
+        before { instance_exec(&setup) }
+
+        it "responds with 404 and changes nothing" do
+          update_link
+
+          expect(response).to have_http_status(:not_found)
+          expect(Link.find_by(code: "theirs").destination_url).to eq("https://example.com/page")
+        end
+      end
+    end
+
+    context "when logged out" do
+      let(:signed_in) { false }
+
+      it "responds with 401" do
+        update_link
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context "with a form body" do
+      it "responds with 415" do
+        patch "/api/links/my-docs", params: "link[disabled]=true",
+          headers: headers.merge("Content-Type" => "application/x-www-form-urlencoded")
+
+        expect(response).to have_http_status(:unsupported_media_type)
+        expect(link.reload.disabled_at).to be_nil
+      end
+    end
+  end
+
+  describe "DELETE /api/links/:code" do
+    subject(:delete_link) { delete "/api/links/#{code}", headers: }
+
+    let(:user_session) { create(:session) }
+    let(:user) { user_session.user }
+    let(:code) { "my-docs" }
+    let(:headers) { { "Origin" => "http://localhost:3001" } }
+    let!(:link) { create(:link, user:, code: "my-docs") }
+
+    before { sign_in_as(user_session) }
+
+    it "soft-deletes the link" do
+      delete_link
+
+      expect(response).to have_http_status(:no_content)
+      expect(link.reload.deleted_at).to be_present
+    end
+
+    it "stops the redirect, the detail and the listing" do
+      delete_link
+
+      get "/my-docs"
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/links/my-docs"
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/links"
+      expect(response.parsed_body["data"]).to be_empty
+    end
+
+    it "keeps the code reserved" do
+      delete_link
+      post "/api/links", params: { link: { url: "https://example.org", alias: "my-docs" } }, headers:, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.dig("error", "code")).to eq("alias_taken")
+    end
+
+    it "responds with 404 the second time" do
+      delete_link
+      delete "/api/links/my-docs", headers: headers
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    context "with another user's link" do
+      let(:code) { "theirs" }
+
+      before { create(:link, user: create(:user), code: "theirs") }
+
+      it "responds with 404 and keeps the link" do
+        delete_link
+
+        expect(response).to have_http_status(:not_found)
+        expect(Link.find_by(code: "theirs").deleted_at).to be_nil
+      end
+    end
+
+    context "without an Origin" do
+      let(:headers) { {} }
+
+      it "responds with 403 and keeps the link" do
+        delete_link
+
+        expect(response).to have_http_status(:forbidden)
+        expect(link.reload.deleted_at).to be_nil
       end
     end
   end
