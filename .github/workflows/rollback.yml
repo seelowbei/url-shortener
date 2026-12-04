@@ -132,6 +132,7 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
           MAILJET_SECRET_KEY: ${{ secrets.MAILJET_SECRET_KEY }}
+          POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
