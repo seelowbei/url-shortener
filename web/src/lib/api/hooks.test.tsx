@@ -8,6 +8,7 @@ import {
   googleUser,
   testPassword,
   testLink,
+  testLinkPage,
   testResetToken,
   testUser,
   unauthenticated,
@@ -21,6 +22,7 @@ import {
   useCreateLink,
   useDeleteAccount,
   useGoogleLogin,
+  useLinks,
   useLogin,
   useLogout,
   useMe,
@@ -71,6 +73,40 @@ describe("useMe", () => {
 
     await waitFor(() => expect(result.current.data).toBeNull());
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("useLinks", () => {
+  it("loads the requested page and keeps it while the next one loads", async () => {
+    const requested: (string | null)[] = [];
+    server.use(
+      http.get(apiPath("/api/links"), ({ request }) => {
+        const page = new URL(request.url).searchParams.get("page");
+        requested.push(page);
+        return HttpResponse.json(
+          testLinkPage([testLink({ code: `code${page}` })], {
+            page: Number(page),
+            pages: 2,
+            count: 26,
+          }),
+        );
+      }),
+    );
+
+    const { result, rerender } = renderHook(({ page }) => useLinks(page), {
+      initialProps: { page: 1 },
+      wrapper: queryWrapper(createTestQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.data?.meta.page).toBe(1));
+
+    rerender({ page: 2 });
+
+    expect(result.current.data?.meta.page).toBe(1);
+    expect(result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(result.current.data?.meta.page).toBe(2));
+    expect(result.current.data?.data[0]?.code).toBe("code2");
+    expect(requested).toEqual(["1", "2"]);
   });
 });
 

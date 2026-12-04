@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -23,6 +24,8 @@ export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
 export type Link = Schemas["Link"];
 export type LinkInput = Schemas["LinkCreate"]["link"];
 
+export type LinkPage = Schemas["LinkPage"];
+
 export const linksQueryKey = ["links"] as const;
 
 export function useMe() {
@@ -30,6 +33,15 @@ export function useMe() {
     queryKey: meQueryKey,
     queryFn: ({ signal }): Promise<User | null> =>
       unwrap(api.GET("/api/me", { signal })),
+  });
+}
+
+export function useLinks(page: number) {
+  return useQuery({
+    queryKey: [...linksQueryKey, page],
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/api/links", { params: { query: { page } }, signal })),
+    placeholderData: keepPreviousData,
   });
 }
 

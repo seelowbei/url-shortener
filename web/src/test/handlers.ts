@@ -6,6 +6,7 @@ type Schemas = components["schemas"];
 type ErrorBody = Schemas["Error"];
 type User = Schemas["User"];
 type Link = Schemas["Link"];
+type LinkPage = Schemas["LinkPage"];
 
 export const testUser: User = { email: "user@example.com", has_password: true };
 export const googleUser: User = { email: testUser.email, has_password: false };
@@ -24,6 +25,13 @@ export function testLink(overrides: Partial<Link> = {}): Link {
     created_at: "2026-12-04T08:00:00Z",
     ...overrides,
   };
+}
+
+export function testLinkPage(
+  data: Link[],
+  meta: Partial<LinkPage["meta"]> = {},
+): LinkPage {
+  return { data, meta: { page: 1, pages: 1, count: data.length, ...meta } };
 }
 
 export function apiPath<P extends keyof paths>(path: P): P {
@@ -46,6 +54,9 @@ export const unauthenticated = () =>
   errorResponse(401, "unauthenticated", "Log in to continue.");
 
 export const handlers = [
+  http.get<PathParams, never, LinkPage | ErrorBody>(apiPath("/api/links"), () =>
+    HttpResponse.json(testLinkPage([])),
+  ),
   http.post<PathParams, Schemas["LinkCreate"], Link | ErrorBody>(
     apiPath("/api/links"),
     async ({ request }) => {
