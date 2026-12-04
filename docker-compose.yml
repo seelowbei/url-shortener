@@ -16,5 +16,35 @@ services:
       timeout: 3s
       retries: 15
 
+  # The production image against the db service, for the Playwright e2e test (CI's e2e job).
+  # Start with: E2E_SECRET_KEY_BASE=$(openssl rand -hex 64) docker compose --profile e2e up -d --wait api
+  api:
+    profiles: [e2e]
+    build: ./api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      RAILS_ENV: production
+      SECRET_KEY_BASE: ${E2E_SECRET_KEY_BASE:?set E2E_SECRET_KEY_BASE}
+      DB_HOST: db
+      DB_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      SHORT_HOST: localhost
+      APP_ORIGIN: ${E2E_WEB_ORIGIN:-http://localhost:3001}
+      ALLOWED_ORIGINS: ${E2E_WEB_ORIGIN:-http://localhost:3001}
+      MAIL_FROM: e2e@localhost
+      # Mail jobs are enqueued but never run: Solid Queue isn't started in this container.
+      MAILJET_API_KEY: unused
+      MAILJET_SECRET_KEY: unused
+      ANALYTICS_ADAPTER: fake
+    ports:
+      - "127.0.0.1:3100:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
 volumes:
   db-data:

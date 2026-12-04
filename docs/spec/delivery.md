@@ -12,12 +12,12 @@
 - Google login specs stub `Google::Auth::IDTokens.verify_oidc` (valid payload, each rejection case, key-fetch failure); nothing calls Google.
 - Adapter spec: HogQL query building and response mapping for PostHog (stubbed HTTP).
 
-**Web (`/web`):** ESLint, `tsc --noEmit`, Vitest + React Testing Library + MSW (mock handlers typed from the OpenAPI types) for components and hooks, and one Playwright happy path: shorten → sign up → dashboard → link stats.
+**Web (`/web`):** ESLint, `tsc --noEmit`, Vitest + React Testing Library + MSW (mock handlers typed from the OpenAPI types) for components and hooks, and one Playwright happy path (`web/e2e/`, with `@axe-core/playwright` on each page): shorten anonymously → sign up → the empty dashboard → shorten from its inline form → the link is in the table → link stats (step 7). Anonymous links stay anonymous, so the first link never shows up on the dashboard.
 
 **GitHub Actions** (`ci.yml`), on every PR, and on `main` as the first job of `pipeline.yml` (`workflow_call`, so a push isn't tested twice):
 - `api`: Postgres service → `rubocop`, `brakeman`, `bundle-audit`, `rspec`, then `rswag:specs:swaggerize` and fail if `openapi.yaml` differs from the committed file
 - `web`: `lint`, regenerate the API types and fail if they differ from the committed file, `typecheck`, `vitest`, `build`
-- `e2e`: Docker Compose (Rails + Postgres, `ANALYTICS_ADAPTER=fake`) + `next start` → Playwright
+- `e2e`: Docker Compose (the production Rails image + Postgres, the `e2e` profile of `docker-compose.yml`, `ANALYTICS_ADAPTER=fake`, a throwaway `SECRET_KEY_BASE`, no Solid Queue so no mail is sent) + `next start` → Playwright (Chromium), with the trace and API logs kept on failure
 - The pipeline's staging smoke test ([environments and release flow](#environments-and-release-flow)) also runs the Playwright happy path against staging, sending the Vercel protection bypass header ([Vercel](infrastructure.md#vercel)).
 
 ## Environments and release flow

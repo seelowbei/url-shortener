@@ -29,7 +29,7 @@ api/                 Rails 8.1 API (+ Kamal config in api/config/deploy*.yml, ap
 web/                 Next.js app (pnpm, Node 26; has its own AGENTS.md for Next.js docs)
 infra/               Pulumi TypeScript program (pnpm, Node 26); run from your laptop only
 docker-compose.yml   dev Postgres 17 on localhost:5433
-.github/workflows/   CI: ci.yml (api, web, infra jobs) and pr-title.yml; all are required checks on main
+.github/workflows/   CI: ci.yml (api, web, e2e, infra jobs) and pr-title.yml; all are required checks on main
 .claude/hooks/       agent safety hooks, shared by Claude Code and Codex
 .claude/skills/      agent skills (create-pr), shared by Claude Code and Codex
 ```
@@ -39,6 +39,8 @@ docker-compose.yml   dev Postgres 17 on localhost:5433
 ```bash
 docker compose up -d --wait db          # dev/test Postgres on localhost:5433
 docker compose down                     # stop it (data kept in the db-data volume)
+E2E_SECRET_KEY_BASE=$(openssl rand -hex 64) docker compose --profile e2e up -d --wait --build api
+                                        # the production API image on localhost:3100, as CI's e2e job runs it
 make dev-server-start                   # Postgres (unless 5433 is taken) + Rails on 3000 + Next.js on 3001, in the background; logs in tmp/dev/
 make dev-server-stop                    # stop Rails and Next.js (Postgres keeps running)
 
@@ -61,6 +63,8 @@ pnpm test                               # Vitest
 pnpm format:check                       # Prettier; `pnpm format` to fix
 pnpm gen:api                            # regenerate src/lib/api/schema.d.ts from openapi.yaml (committed)
 pnpm build                              # production build
+pnpm e2e                                # Playwright against localhost:3001 (reuses `pnpm dev`, or runs `pnpm start`);
+                                        # E2E_BASE_URL points it elsewhere; needs `pnpm exec playwright install chromium` once
 
 cd infra
 pnpm install
