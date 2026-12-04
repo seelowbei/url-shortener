@@ -7,6 +7,7 @@ import {
   errorResponse,
   googleUser,
   testPassword,
+  testLink,
   testResetToken,
   testUser,
   unauthenticated,
@@ -15,7 +16,9 @@ import { createTestQueryClient, queryWrapper } from "@/test/query";
 import { server } from "@/test/server";
 
 import {
+  linksQueryKey,
   useChangePassword,
+  useCreateLink,
   useDeleteAccount,
   useGoogleLogin,
   useLogin,
@@ -317,5 +320,32 @@ describe("useChangePassword", () => {
       },
     });
     expect(client.getQueryData(meQueryKey)).toEqual(testUser);
+  });
+});
+
+describe("useCreateLink", () => {
+  it("creates a link and invalidates the links list", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData([...linksQueryKey, 1], { data: [] });
+    const { result } = renderWithClient(() => useCreateLink(), client);
+
+    let link: unknown;
+    await act(async () => {
+      link = await result.current.mutateAsync({
+        url: "https://example.com/a/long/path",
+        alias: "my-docs",
+      });
+    });
+
+    expect(link).toEqual(
+      testLink({
+        code: "my-docs",
+        short_url: "http://localhost:3000/my-docs",
+        custom_alias: true,
+      }),
+    );
+    expect(client.getQueryState([...linksQueryKey, 1])?.isInvalidated).toBe(
+      true,
+    );
   });
 });
