@@ -61,6 +61,9 @@ describe("LinkDetail", () => {
     ).toHaveAttribute("href", "https://example.com/docs");
     expect(screen.getByText("1,234")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Analytics" })).toHaveTextContent(
+      "coming soon",
+    );
     expect(
       screen.getByRole("img", { name: `QR code for ${link.short_url}` }),
     ).toHaveAttribute("src", "/api/links/my-docs/qr.svg");
