@@ -814,6 +814,16 @@ RSpec.describe "Links API", type: :request do
       expect(response.media_type).to eq("image/svg+xml")
     end
 
+    %w[png json].each do |format|
+      it "has no route for the #{format} format" do
+        create(:link, user:, code: "my-docs")
+
+        get "/api/links/my-docs/qr.#{format}"
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     {
       "disabled" => { disabled: true },
       "flagged" => { scan_status: "flagged", flagged_at: Time.current }

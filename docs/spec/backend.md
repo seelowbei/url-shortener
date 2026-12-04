@@ -113,7 +113,7 @@ namespace :api do
   post "auth/google", to: "google_sessions#create"
   resources :links, param: :code, only: %i[index show create update destroy] do
     get :stats, on: :member, to: "stats#show"
-    get :qr,    on: :member, defaults: { format: :svg }
+    get :qr,    on: :member, defaults: { format: :svg }, constraints: { format: :svg }
   end
   get "public/links/:code/stats", to: "public_stats#show"
 end
