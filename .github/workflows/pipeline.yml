@@ -68,7 +68,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     environment:
       name: staging
       url: https://console-staging.cellow.space
@@ -180,6 +180,38 @@ jobs:
           version=$(tr -d '[:space:]' < version.txt)
           html=$(curl -fsS --max-time 10 -H "x-vercel-protection-bypass: $BYPASS" https://console-staging.cellow.space/)
           grep -qF "v$version" <<< "$html" || { echo "::error::console-staging footer does not show v$version"; exit 1; }
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.staging.outputs.online == 'true'
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.staging.outputs.online == 'true'
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      # The CI e2e test against staging. It signs up a new @example.com user each run, so Mailjet
+      # gets one undeliverable welcome email per run (see delivery.md).
+      - name: E2E against staging (Playwright)
+        if: steps.staging.outputs.online == 'true'
+        working-directory: web
+        env:
+          E2E_BASE_URL: https://console-staging.cellow.space
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.staging.outputs.online == 'true'
+        with:
+          name: playwright-report-staging
+          path: web/playwright-report
+          retention-days: 7
 
   # Opens or updates the release PR (`chore(main): release X.Y.Z`). When this push is the merged
   # release PR, it tags vX.Y.Z and creates the GitHub Release instead.
