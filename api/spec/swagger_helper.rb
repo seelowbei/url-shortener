@@ -57,6 +57,14 @@ RSpec.configure do |config|
               created_at: { type: :string, format: "date-time" }
             }
           },
+          LinkPage: {
+            type: :object,
+            required: %w[data meta],
+            properties: {
+              data: { type: :array, items: { "$ref" => "#/components/schemas/Link" } },
+              meta: { "$ref" => "#/components/schemas/PageMeta" }
+            }
+          },
           LinkCreate: {
             type: :object,
             required: %w[link],
@@ -73,6 +81,15 @@ RSpec.configure do |config|
                   }
                 }
               }
+            }
+          },
+          PageMeta: {
+            type: :object,
+            required: %w[page pages count],
+            properties: {
+              page: { type: :integer, minimum: 1, description: "The requested page; past the last one, data is empty" },
+              pages: { type: :integer, minimum: 1 },
+              count: { type: :integer, minimum: 0, description: "Total records across all pages" }
             }
           },
           User: {

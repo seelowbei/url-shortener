@@ -11,7 +11,7 @@ Rails.application.routes.draw do
     end
     resource :password_reset, only: %i[create update]
     post "auth/google", to: "google_sessions#create"
-    resources :links, param: :code, only: :create
+    resources :links, param: :code, only: %i[index show create]
   end
 
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
