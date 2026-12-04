@@ -16,6 +16,9 @@ Rails.application.routes.draw do
 
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
 
+  # Keep after every /api route and mount.
+  match "api(/*path)", to: "api/not_found#show", via: :all, format: false
+
   constraints(code: /[A-Za-z0-9_-]{3,30}/) do
     get "/:code", to: "redirects#show", format: false
   end
