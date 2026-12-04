@@ -71,13 +71,17 @@ export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 
-export const shortenSchema = z.object({
-  url: z
+function webUrl(emptyMessage: string) {
+  return z
     .string()
     .trim()
-    .min(1, "Enter a URL to shorten.")
+    .min(1, emptyMessage)
     .max(URL_MAX_LENGTH, `URL must be at most ${URL_MAX_LENGTH} characters.`)
-    .refine(isWebUrl, "Enter a full http:// or https:// URL."),
+    .refine(isWebUrl, "Enter a full http:// or https:// URL.");
+}
+
+export const shortenSchema = z.object({
+  url: webUrl("Enter a URL to shorten."),
   alias: z
     .string()
     .trim()
@@ -89,6 +93,10 @@ export const shortenSchema = z.object({
     .optional(),
 });
 
+export const destinationSchema = z.object({
+  destination_url: webUrl("Enter the destination URL."),
+});
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignupValues = z.infer<typeof signupSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
@@ -97,3 +105,4 @@ export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 export type DeleteAccountValues = z.infer<typeof deleteAccountSchema>;
 export type ShortenInput = z.input<typeof shortenSchema>;
 export type ShortenValues = z.output<typeof shortenSchema>;
+export type DestinationValues = z.infer<typeof destinationSchema>;
