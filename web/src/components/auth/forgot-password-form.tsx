@@ -71,9 +71,18 @@ export function ForgotPasswordForm({ email }: { email: string }) {
       }
     >
       {sent ? (
-        <p role="status" className="text-sm">
-          {RESET_SENT_MESSAGE}
-        </p>
+        <div className="flex flex-col gap-4">
+          <p role="status" className="text-sm">
+            {RESET_SENT_MESSAGE}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSent(false)}
+          >
+            Send another link
+          </Button>
+        </div>
       ) : (
         <form onSubmit={onSubmit} noValidate>
           <FieldGroup>
