@@ -12,9 +12,13 @@ export const COPY_FAILED_MESSAGE =
 export function CopyButton({
   value,
   label = "Copy",
+  iconOnly = false,
+  className,
 }: {
   value: string;
   label?: string;
+  iconOnly?: boolean;
+  className?: string;
 }) {
   async function copy() {
     try {
@@ -26,9 +30,17 @@ export function CopyButton({
   }
 
   return (
-    <Button type="button" variant="outline" onClick={copy}>
+    <Button
+      type="button"
+      variant="outline"
+      size={iconOnly ? "icon-sm" : "default"}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
+      className={className}
+      onClick={copy}
+    >
       <Copy aria-hidden="true" />
-      {label}
+      {!iconOnly && label}
     </Button>
   );
 }
