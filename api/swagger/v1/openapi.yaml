@@ -287,6 +287,48 @@ paths:
           description: not the user's link, already deleted or unknown (not_found)
         '403':
           description: Origin not allowed
+  "/api/links/{code}/qr.svg":
+    parameters:
+    - name: code
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Case-sensitive
+    get:
+      summary: QR code
+      tags:
+      - Links
+      operationId: getLinkQr
+      description: An SVG QR code of the link's short URL, for its owner only, disabled
+        and flagged links included. Another user's, an anonymous, a deleted and an
+        unknown code all get the same 404, as JSON. Cached privately for an hour.
+      security:
+      - session_cookie: []
+      responses:
+        '200':
+          description: the QR code
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: max-age=3600, private
+        '404':
+          description: not the user's link, deleted or unknown (not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/me":
     get:
       summary: Current user
