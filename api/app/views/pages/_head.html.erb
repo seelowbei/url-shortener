@@ -1,24 +1,32 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f7f6fb" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b0b14" media="(prefers-color-scheme: dark)">
     <title><%= title %> · cellow</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke-width='7' stroke-linecap='round'%3E%3Crect width='64' height='64' rx='15' fill='%235b2bc7'/%3E%3Cpath d='M27 19H23A13 13 0 0 0 23 45H27' stroke='%23fff'/%3E%3Cpath d='M38 19H41A13 13 0 0 1 41 45H38' stroke='%23ff8fc4'/%3E%3Cpath d='M24 32H40' stroke='%23fff'/%3E%3C/svg%3E">
     <style>
       :root {
         color-scheme: light dark;
-        --brand: #8250f0;
-        --brand-accent: #f0569f;
-        --background: oklch(1 0 0);
-        --foreground: oklch(0.145 0 0);
-        --muted-foreground: oklch(0.556 0 0);
+        --brand: #7442e8;
+        --brand-accent: #e8458f;
+        --background: #f7f6fb;
+        --foreground: #17142a;
+        --muted-foreground: #5f5a75;
+        --primary: #6d3fe0;
+        --primary-foreground: #ffffff;
+        --border: #e4e1ee;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --background: oklch(0.145 0 0);
-          --foreground: oklch(0.985 0 0);
-          --muted-foreground: oklch(0.708 0 0);
+          --brand: #a78bfa;
+          --brand-accent: #f472b6;
+          --background: #0b0b14;
+          --foreground: #f2f1f8;
+          --muted-foreground: #a3a0b8;
+          --primary: #a78bfa;
+          --primary-foreground: #140b2e;
+          --border: #272738;
         }
       }
       * { box-sizing: border-box; margin: 0; }
@@ -28,10 +36,10 @@
         font-family: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
         -webkit-font-smoothing: antialiased;
       }
-      header { padding: 1rem; }
-      .logo { display: inline-flex; align-items: center; gap: 0.5rem; }
+      header { padding: 1rem; border-bottom: 1px solid var(--border); }
+      .logo { display: inline-flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; }
       .logo svg { height: 1.5rem; width: auto; }
-      .logo span { font-size: 1.25rem; line-height: 1.4; font-weight: 600; letter-spacing: -0.025em; }
+      .logo span { font-size: 1.25rem; line-height: 1.4; font-weight: 700; letter-spacing: -0.025em; }
       .brand { stroke: var(--brand); }
       .brand-accent { stroke: var(--brand-accent); }
       main {
@@ -48,6 +56,11 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem;
         background: color-mix(in oklch, var(--foreground) 6%, transparent);
       }
+      .button {
+        display: inline-flex; align-items: center; height: 2.5rem; padding: 0 1rem; border-radius: 0.75rem;
+        background: var(--primary); color: var(--primary-foreground); font-weight: 500; text-decoration: none;
+      }
+      .button:focus-visible, .logo:focus-visible { outline: 3px solid color-mix(in oklch, var(--brand) 50%, transparent); outline-offset: 2px; }
       .continue { color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 0.2em; }
       .advisory { color: var(--muted-foreground); font-size: 0.75rem; }
       .advisory a { color: inherit; }
