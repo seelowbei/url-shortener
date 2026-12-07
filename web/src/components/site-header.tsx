@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AppNav } from "@/components/app-nav";
 import { HeaderAccount } from "@/components/header-account";
@@ -16,7 +17,9 @@ export function SiteHeader() {
           >
             <Logo />
           </Link>
-          <AppNav />
+          <Suspense fallback={null}>
+            <AppNav />
+          </Suspense>
         </div>
         <div className="flex min-w-0 items-center gap-1">
           <HeaderAccount />
