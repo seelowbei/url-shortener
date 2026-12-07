@@ -57,7 +57,7 @@ export function LinkDetail({ code }: { code: string }) {
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <NextLink
         href="/links"
         className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
@@ -73,18 +73,18 @@ export function LinkDetail({ code }: { code: string }) {
 function LinkSections({ link }: { link: Link }) {
   return (
     <>
-      <div className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
+      <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-2xl font-semibold tracking-tight break-all text-primary">
+          <h1 className="font-mono text-2xl font-bold tracking-tight break-all sm:text-3xl">
             {link.short_url}
           </h1>
-          <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
           <LinkStatusBadge status={link.status} />
+          <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
         </div>
-        <div className="flex items-start gap-2 text-muted-foreground">
+        <div className="flex items-start gap-2 text-sm text-muted-foreground">
           <CornerDownRight
             aria-hidden="true"
-            className="mt-1 size-4 shrink-0"
+            className="mt-0.5 size-4 shrink-0"
           />
           <a
             href={link.destination_url}
@@ -95,7 +95,7 @@ function LinkSections({ link }: { link: Link }) {
             {link.destination_url}
           </a>
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-sm text-muted-foreground">
+        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <MousePointerClick aria-hidden="true" className="size-4" />
             <span>
@@ -115,7 +115,7 @@ function LinkSections({ link }: { link: Link }) {
             </span>
           </span>
         </p>
-      </div>
+      </header>
       {link.status === "flagged" && (
         <p
           role="status"
@@ -125,31 +125,33 @@ function LinkSections({ link }: { link: Link }) {
           a warning before they can continue.
         </p>
       )}
-      <Section id="analytics" title="Analytics">
-        <LinkAnalytics
-          code={link.code}
-          analyticsEnabled={link.analytics_enabled}
-        />
-      </Section>
-      <Section id="settings" title="Settings">
-        <LinkSettings link={link} />
-      </Section>
-      <Section id="destination" title="Destination">
-        <EditDestinationForm key={link.destination_url} link={link} />
-      </Section>
-      <Section id="qr" title="QR code">
-        <LinkQr link={link} />
-      </Section>
+      <LinkAnalytics
+        code={link.code}
+        analyticsEnabled={link.analytics_enabled}
+      />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Section id="settings" title="Settings">
+          <LinkSettings link={link} />
+        </Section>
+        <Section id="destination" title="Destination">
+          <EditDestinationForm key={link.destination_url} link={link} />
+        </Section>
+        <Section id="qr" title="QR code">
+          <LinkQr link={link} />
+        </Section>
+      </div>
       <section
         aria-labelledby="delete-link-heading"
-        className="flex flex-col items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
       >
-        <h2 id="delete-link-heading" className="font-medium">
-          Delete link
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          The short link stops working, and its code is never reused.
-        </p>
+        <div className="flex flex-col gap-1">
+          <h2 id="delete-link-heading" className="font-semibold">
+            Delete link
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            The short link stops working, and its code is never reused.
+          </p>
+        </div>
         <DeleteLinkDialog link={link} />
       </section>
     </>
@@ -171,7 +173,7 @@ function Section({
       aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded-2xl border bg-card p-5"
     >
-      <h2 id={headingId} className="font-medium">
+      <h2 id={headingId} className="text-sm font-semibold">
         {title}
       </h2>
       {children}
@@ -186,8 +188,8 @@ function LinkDetailSkeleton() {
       aria-label="Loading link"
       className="flex flex-col gap-4"
     >
-      <Skeleton className="h-36 w-full rounded-2xl" />
-      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-24 w-full max-w-xl rounded-2xl" />
+      <Skeleton className="h-60 w-full rounded-2xl" />
     </div>
   );
 }

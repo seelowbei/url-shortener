@@ -59,7 +59,19 @@ export function LinkAnalytics({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <section
+      aria-labelledby="analytics-heading"
+      className="flex flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="analytics-heading"
+          className="font-heading text-lg font-semibold tracking-tight"
+        >
+          Analytics
+        </h2>
+        <RangePicker value={range} onChange={setRange} />
+      </div>
       {!analyticsEnabled && (
         <p
           role="status"
@@ -69,8 +81,7 @@ export function LinkAnalytics({
           Settings.
         </p>
       )}
-      <RangePicker value={range} onChange={setRange} />
       {content}
-    </div>
+    </section>
   );
 }
