@@ -167,8 +167,12 @@ export function useGoogleLogin() {
       unwrap(
         api.POST("/api/auth/google", { body: { google: { credential } } }),
       ),
-    onSuccess: ({ password_removed, ...user }) =>
-      queryClient.setQueryData(meQueryKey, user),
+    onSuccess: ({ email, has_password, tracked_links_limit }) =>
+      queryClient.setQueryData<User>(meQueryKey, {
+        email,
+        has_password,
+        tracked_links_limit,
+      }),
   });
 }
 
