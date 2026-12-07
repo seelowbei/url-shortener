@@ -71,19 +71,54 @@ export function LinksDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight">Your links</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-bold tracking-tight">Your links</h1>
+          {data && data.meta.count > 0 && (
+            <p className="text-muted-foreground">
+              Open a link to edit it, disable it or get its QR code.
+            </p>
+          )}
+        </div>
         {data && data.meta.count > 0 && (
-          <p className="text-muted-foreground">
-            {formatNumber(data.meta.count)}{" "}
-            {data.meta.count === 1 ? "link" : "links"}. Open one to edit it,
-            disable it or get its QR code.
-          </p>
+          <LinkStats count={data.meta.count} summary={data.summary} />
         )}
       </div>
       {data && data.meta.count > 0 && <NewLink />}
       {content}
     </div>
+  );
+}
+
+function LinkStats({
+  count,
+  summary,
+}: {
+  count: number;
+  summary: LinkPage["summary"];
+}) {
+  const stats = [
+    { label: "Links", value: count },
+    { label: "Total clicks", value: summary.clicks },
+    { label: "Active", value: summary.active },
+  ];
+
+  return (
+    <dl className="grid w-full grid-cols-3 gap-3 sm:w-auto">
+      {stats.map(({ label, value }) => (
+        <div
+          key={label}
+          className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-4 py-3 sm:min-w-36"
+        >
+          <dt className="truncate text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            {label}
+          </dt>
+          <dd className="font-heading text-2xl font-bold tracking-tight tabular-nums">
+            {formatNumber(value)}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

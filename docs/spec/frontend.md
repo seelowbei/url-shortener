@@ -88,6 +88,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
   - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`). Google's button has its own accessible name.
   - Charts get a visually hidden data table or `aria-label` summary.
   - `@axe-core/playwright` runs in the e2e test.
+- **Dashboard stats:** "Links" (`meta.count`), "Total clicks" and "Active" (`summary`) cards beside the "Your links" heading, shown once the user has a link.
 - **Responsive:** the dashboard table turns into cards below `md`, and charts stack vertically.
 
 ## Errors, loading and empty states
