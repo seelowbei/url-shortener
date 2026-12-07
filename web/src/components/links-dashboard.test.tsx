@@ -93,33 +93,6 @@ describe("LinksDashboard", () => {
     vi.mocked(toast.error).mockReset();
   });
 
-  it("shows totals across all pages, not just the current one", async () => {
-    server.use(
-      http.get(apiPath("/api/links"), () =>
-        HttpResponse.json(
-          testLinkPage(
-            [link(1, { clicks_count: 3 })],
-            { pages: 2, count: 26 },
-            { clicks: 4321, active: 24 },
-          ),
-        ),
-      ),
-    );
-
-    renderDashboard();
-
-    const totalClicks = await screen.findByText("Total clicks");
-    const stats = within(totalClicks.closest("dl")!);
-    expect(stats.getAllByRole("term").map((term) => term.textContent)).toEqual([
-      "Links",
-      "Total clicks",
-      "Active",
-    ]);
-    expect(
-      stats.getAllByRole("definition").map((value) => value.textContent),
-    ).toEqual(["26", "4,321", "24"]);
-  });
-
   it("shows a skeleton, then the links", async () => {
     server.use(
       http.get(apiPath("/api/links"), () =>
@@ -258,62 +231,39 @@ describe("LinksDashboard", () => {
     expect(await findTable()).toBeTruthy();
   });
 
-  it("shows the shorten form when there are no links, then the new link", async () => {
-    let links: Link[] = [];
+  it("points to the home page when there are no links", async () => {
     server.use(
       http.get(apiPath("/api/links"), () =>
-        HttpResponse.json(testLinkPage(links)),
+        HttpResponse.json(testLinkPage([])),
       ),
-      http.post(apiPath("/api/links"), () => {
-        links = [link(1)];
-        return HttpResponse.json(links[0], { status: 201 });
-      }),
     );
-    const { user } = renderDashboard();
+    renderDashboard();
 
-    expect(
-      await screen.findByRole("heading", { name: "Create your first link" }),
-    ).toBeInTheDocument();
-
-    await user.type(
-      screen.getByLabelText("Long URL"),
-      "https://example.com/page/1",
+    const empty = within(
+      await screen.findByRole("region", { name: "No links yet" }),
     );
-    await user.click(screen.getByRole("button", { name: "Shorten" }));
-
-    const table = await findTable();
-    expect(
-      table.getByRole("link", { name: "localhost:3000/code1" }),
-    ).toBeInTheDocument();
+    expect(empty.getByRole("link", { name: "New link" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.queryByLabelText("Long URL")).not.toBeInTheDocument();
   });
 
-  it("shortens another link above the existing ones", async () => {
-    let links = [link(1)];
+  it("lists links without the shorten form or totals", async () => {
     server.use(
       http.get(apiPath("/api/links"), () =>
-        HttpResponse.json(testLinkPage(links)),
+        HttpResponse.json(testLinkPage([link(1)])),
       ),
-      http.post(apiPath("/api/links"), () => {
-        links = [link(2), ...links];
-        return HttpResponse.json(links[0], { status: 201 });
-      }),
     );
-    const { user } = renderDashboard();
+    renderDashboard();
 
-    const table = await findTable();
-    expect(
-      screen.queryByRole("heading", { name: "Create your first link" }),
-    ).toBeNull();
-    const form = within(screen.getByRole("region", { name: "New link" }));
-    await user.type(
-      form.getByLabelText("Long URL"),
-      "https://example.com/page/2",
+    await findTable();
+    expect(screen.getByRole("link", { name: "New link" })).toHaveAttribute(
+      "href",
+      "/",
     );
-    await user.click(form.getByRole("button", { name: "Shorten" }));
-
-    expect(
-      await table.findByRole("link", { name: "localhost:3000/code2" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Long URL")).not.toBeInTheDocument();
+    expect(screen.queryByText("Total clicks")).not.toBeInTheDocument();
   });
 
   it("shows an error with a retry", async () => {

@@ -1,6 +1,7 @@
+import { Home } from "@/components/home";
 import { ShortenForm } from "@/components/shorten-form";
 
-export default function Home() {
+function Landing() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-16 sm:py-24">
       <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
@@ -24,4 +25,8 @@ export default function Home() {
       </div>
     </main>
   );
+}
+
+export default function HomePage() {
+  return <Home landing={<Landing />} />;
 }
