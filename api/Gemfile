@@ -63,5 +63,6 @@ end
 
 gem "posthog-ruby", "~> 3.43", require: "posthog"
 gem "browser", "~> 6.2"
+gem "faraday", "~> 2.15"
 
 gem "webmock", "~> 4.1", group: :test
