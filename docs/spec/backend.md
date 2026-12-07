@@ -66,7 +66,7 @@ services/
   visitor.rb                      daily-salted visitor hash, bot detection, UA parsing (browser gem)
 serializers/                      Alba: LinkResource, StatsResource, UserResource
 mailers/
-  application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off
+  application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off, skip reserved domains
   user_mailer.rb                  welcome
   passwords_mailer.rb             reset (link to APP_ORIGIN/reset-password#token=…), changed
 jobs/
@@ -156,6 +156,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - **Delivery:** Action Mailer's built-in `:smtp` method, no Mailjet gem: `in-v3.mailjet.com`, port 587 with STARTTLS required, user name `MAILJET_API_KEY`, password `MAILJET_SECRET_KEY`. EC2 only blocks outbound port 25, and the security group allows all egress.
 - **Environments:** `:smtp` in production (staging and prod, each with its own Mailjet keys), `:letter_opener_web` in development (open `/letter_opener` to read sent mail), `:test` in test. Mailer previews live in `spec/mailers/previews`.
 - **Always `deliver_later`**, on the `mailers` queue. Jobs are enqueued after the transaction commits, so a rolled-back sign-up sends nothing. `ApplicationMailer` uses a delivery job that retries SMTP and network errors 5 times with growing delays, then gives up (the user can ask again).
+- `ApplicationMailer` drops mail whose recipients are all on reserved domains (`example.com`/`.net`/`.org`, `.example`, `.test`, `.invalid`, `.localhost`), so test sign-ups such as the staging e2e run don't bounce in Mailjet.
 - Job arguments are the user (a GlobalID) only. The reset token is generated in the mailer when the job runs, so it's never stored in Solid Queue or logged.
 - `ApplicationMailer` sets `X-Mailjet-TrackOpen: 0` and `X-Mailjet-TrackClick: 0` on every message (tracking is also off in the Mailjet account), and links use `APP_ORIGIN`.
 - Request parameter logs filter `passw`, `email`, `token`, `credential` (the Google ID token, which carries the user's email and would log anyone in until it expires) and the rest of `filter_parameter_logging.rb`.

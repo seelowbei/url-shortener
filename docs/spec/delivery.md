@@ -18,7 +18,7 @@
 - `api`: Postgres service → `rubocop`, `brakeman`, `bundle-audit`, `rspec`, then `rswag:specs:swaggerize` and fail if `openapi.yaml` differs from the committed file
 - `web`: `lint`, regenerate the API types and fail if they differ from the committed file, `typecheck`, `vitest`, `build`
 - `e2e`: Docker Compose (the production Rails image + Postgres, the `e2e` profile of `docker-compose.yml`, `ANALYTICS_ADAPTER=fake`, a throwaway `SECRET_KEY_BASE`, no Solid Queue so no mail is sent) + `next start` → Playwright (Chromium), with the trace and API logs kept on failure
-- The pipeline's staging smoke test ([environments and release flow](#environments-and-release-flow)) also runs the Playwright happy path against staging (`E2E_BASE_URL`), sending the Vercel protection bypass header only on requests to `console-staging` ([Vercel](infrastructure.md#vercel)). Each run signs up a new `@example.com` user on staging, so Mailjet gets one undeliverable welcome email per run (a bounce, counted in the 200 a day); watch the bounce rate.
+- The pipeline's staging smoke test ([environments and release flow](#environments-and-release-flow)) also runs the Playwright happy path against staging (`E2E_BASE_URL`), sending the Vercel protection bypass header only on requests to `console-staging` ([Vercel](infrastructure.md#vercel)). Each run signs up a new `@example.com` user on staging; Rails never sends mail to reserved domains ([mail](backend.md#mail-action-mailer--mailjet)), so no welcome email goes to Mailjet.
 
 ## Environments and release flow
 
