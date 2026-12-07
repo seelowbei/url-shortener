@@ -1,3 +1,5 @@
+import { legalUrls } from "@/lib/legal";
+
 const linkClassName =
   "inline-flex min-h-11 items-center hover:text-foreground hover:underline";
 
@@ -5,17 +7,17 @@ const linkClassName =
 // One template-literal text node, so the HTML contains "v0.1.0" verbatim for the smoke test.
 export function SiteFooter({
   version = process.env.NEXT_PUBLIC_APP_VERSION,
-  legalBaseUrl = process.env.NEXT_PUBLIC_LEGAL_BASE_URL,
 }: {
   version?: string;
-  legalBaseUrl?: string;
 }) {
+  const urls = legalUrls();
+
   return (
     <footer className="flex flex-wrap items-center justify-center gap-x-5 p-4 text-sm text-muted-foreground">
-      {legalBaseUrl && (
+      {urls && (
         <>
           <a
-            href={`${legalBaseUrl}/terms`}
+            href={urls.terms}
             className={linkClassName}
             target="_blank"
             rel="noreferrer"
@@ -23,7 +25,7 @@ export function SiteFooter({
             Terms of use
           </a>
           <a
-            href={`${legalBaseUrl}/privacy`}
+            href={urls.privacy}
             className={linkClassName}
             target="_blank"
             rel="noreferrer"
