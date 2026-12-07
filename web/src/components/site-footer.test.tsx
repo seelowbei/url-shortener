@@ -16,38 +16,26 @@ describe("SiteFooter", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent("v1.2.3");
   });
 
-  it("shows no version when none was set at build time", () => {
+  it("shows nothing when no version or legal base was set at build time", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_VERSION", undefined);
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", undefined);
 
     render(<SiteFooter />);
 
-    expect(screen.getByRole("contentinfo")).not.toHaveTextContent(/v\d/);
+    expect(screen.getByRole("contentinfo")).toBeEmptyDOMElement();
   });
 
-  it("links the terms and privacy policy hosted on cellow.space in production", () => {
-    render(<SiteFooter appEnv="production" />);
+  it("links the terms and privacy policy under NEXT_PUBLIC_LEGAL_BASE_URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", "https://example.test/app");
+
+    render(<SiteFooter />);
 
     expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
       "href",
-      "https://cellow.space/url-shortener/terms",
+      "https://example.test/app/terms",
     );
     expect(
       screen.getByRole("link", { name: "Privacy policy" }),
-    ).toHaveAttribute("href", "https://cellow.space/url-shortener/privacy");
-  });
-
-  it("links the staging copies outside production", () => {
-    render(<SiteFooter appEnv="staging" />);
-
-    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
-      "href",
-      "https://main-staging.cellow.space/url-shortener/terms",
-    );
-    expect(
-      screen.getByRole("link", { name: "Privacy policy" }),
-    ).toHaveAttribute(
-      "href",
-      "https://main-staging.cellow.space/url-shortener/privacy",
-    );
+    ).toHaveAttribute("href", "https://example.test/app/privacy");
   });
 });
