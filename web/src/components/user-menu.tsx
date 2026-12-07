@@ -41,9 +41,13 @@ export function UserMenu({ user }: { user: User }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="max-w-56 min-w-0">
+        <Button
+          variant="ghost"
+          aria-label={user.email}
+          className="max-w-56 min-w-0 shrink"
+        >
           <UserIcon aria-hidden="true" className="sm:hidden" />
-          <span className="sr-only truncate sm:not-sr-only">{user.email}</span>
+          <span className="hidden truncate sm:block">{user.email}</span>
           <ChevronDownIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>

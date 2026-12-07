@@ -8,11 +8,18 @@ import { Switch } from "@/components/ui/switch";
 import { useUpdateLink, type Link, type LinkUpdate } from "@/lib/api/hooks";
 import { apiErrorMessage } from "@/lib/form-errors";
 
+function successMessage(change: LinkUpdate) {
+  if (change.disabled !== undefined)
+    return change.disabled ? "Link disabled." : "Link enabled.";
+  return change.stats_public ? "Stats are public." : "Stats are private.";
+}
+
 export function LinkSettings({ link }: { link: Link }) {
   const updateLink = useUpdateLink(link.code);
 
   function update(change: LinkUpdate) {
     updateLink.mutate(change, {
+      onSuccess: () => toast.success(successMessage(change)),
       onError: (error) => toast.error(apiErrorMessage(error)),
     });
   }
