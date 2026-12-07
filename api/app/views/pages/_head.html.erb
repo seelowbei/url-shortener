@@ -1,0 +1,54 @@
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+    <title><%= title %> · cellow</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke-width='7' stroke-linecap='round'%3E%3Crect width='64' height='64' rx='15' fill='%235b2bc7'/%3E%3Cpath d='M27 19H23A13 13 0 0 0 23 45H27' stroke='%23fff'/%3E%3Cpath d='M38 19H41A13 13 0 0 1 41 45H38' stroke='%23ff8fc4'/%3E%3Cpath d='M24 32H40' stroke='%23fff'/%3E%3C/svg%3E">
+    <style>
+      :root {
+        color-scheme: light dark;
+        --brand: #8250f0;
+        --brand-accent: #f0569f;
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --muted-foreground: oklch(0.556 0 0);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: oklch(0.145 0 0);
+          --foreground: oklch(0.985 0 0);
+          --muted-foreground: oklch(0.708 0 0);
+        }
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+        background: var(--background); color: var(--foreground); line-height: 1.5;
+        font-family: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header { padding: 1rem; }
+      .logo { display: inline-flex; align-items: center; gap: 0.5rem; }
+      .logo svg { height: 1.5rem; width: auto; }
+      .logo span { font-size: 1.25rem; line-height: 1.4; font-weight: 600; letter-spacing: -0.025em; }
+      .brand { stroke: var(--brand); }
+      .brand-accent { stroke: var(--brand-accent); }
+      main {
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 0.75rem; padding: 2rem; text-align: center;
+      }
+      .status { color: var(--brand); font-size: 4.5rem; line-height: 1; font-weight: 600; letter-spacing: -0.05em; }
+      h1 { font-size: 1.875rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.025em; }
+      .detail { color: var(--muted-foreground); max-width: 28rem; text-wrap: balance; }
+      .warning { color: var(--brand-accent); }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 0.5rem; }
+      .destination {
+        max-width: 36rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; overflow-wrap: anywhere;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875rem;
+        background: color-mix(in oklch, var(--foreground) 6%, transparent);
+      }
+      .continue { color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 0.2em; }
+      .advisory { color: var(--muted-foreground); font-size: 0.75rem; }
+      .advisory a { color: inherit; }
+    </style>

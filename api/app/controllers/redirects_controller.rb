@@ -5,12 +5,15 @@ class RedirectsController < ActionController::API
   def show
     result = Links::FindForRedirect.call(params[:code])
 
-    if result.success?
+    if result.failure?
+      render "pages/not_found", formats: :html, status: :not_found
+    elsif result.value.flagged_at?
+      no_store
+      render "pages/interstitial", formats: :html, locals: { link: result.value }
+    else
       record_click(result.value)
       no_store
       redirect_to result.value.destination_url, status: :found, allow_other_host: true
-    else
-      render "pages/not_found", formats: :html, status: :not_found
     end
   end
 
