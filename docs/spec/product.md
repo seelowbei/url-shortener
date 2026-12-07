@@ -137,7 +137,7 @@ Each environment has its own PostHog project (staging and production). In both, 
 - `RescanLinksJob` runs nightly (Solid Queue `config/recurring.yml`) on links not scanned in the last 7 days. A match sets `flagged_at`, and the redirect then shows the interstitial ([redirect](#redirect)). A later scan with no match clears the flag.
 - The interstitial follows Google's usage terms: it hedges ("may be unsafe", "possibly harmful"), says the report comes from Google Safe Browsing, and links "Advisory provided by Google" to Google's advisory page. "Continue anyway" links straight to the destination with `rel="noopener noreferrer nofollow"`, and is not counted as a click.
 - The Safe Browsing Lookup API is free and for non-commercial use, which fits this portfolio project; a commercial service would move to Google Web Risk.
-- Google marks v4 as deprecated (it shows as "Safe Browsing API (Legacy)" in the Cloud console) but has announced no shutdown date. We stay on v4 for now. v5's `urls:search` is still alpha and allows 50 URLs a call. The stable `hashes:search` keeps URLs private, but it means implementing URL canonicalization and hash matching ourselves, so moving to it is a later step.
+- Google marks v4 as deprecated. Its docs give no shutdown date, though a user report from March 2026 cites 31 March 2027. We stay on v4 for now. v5's `urls:search` is still alpha and allows 50 URLs a call. The stable `hashes:search` keeps URLs private, but it means implementing URL canonicalization and hash matching ourselves, so moving to it is a later step.
 
 **Accept:** request specs cover clean, flagged and API-timeout cases using WebMock stubs (no real API calls in tests).
 
