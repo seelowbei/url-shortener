@@ -87,7 +87,7 @@ export function LinksTable({ links }: { links: Link[] }) {
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
+      <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-lg shadow-black/5 md:block dark:shadow-black/30">
         <Table className="table-fixed">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
@@ -114,10 +114,10 @@ export function LinksTable({ links }: { links: Link[] }) {
                 >
                   {link.destination_url}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right font-semibold tabular-nums">
                   {formatNumber(link.clicks_count)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-muted-foreground">
                   <Created link={link} />
                 </TableCell>
                 <TableCell>

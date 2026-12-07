@@ -32,7 +32,7 @@ export function CopyButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant={iconOnly ? "secondary" : "outline"}
       size={iconOnly ? "icon-sm" : "default"}
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}

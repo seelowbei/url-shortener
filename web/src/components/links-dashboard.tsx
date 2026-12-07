@@ -91,7 +91,7 @@ function EmptyState() {
   return (
     <section
       aria-labelledby="first-link"
-      className="flex max-w-xl flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6"
+      className="flex max-w-2xl flex-col gap-4 rounded-2xl border bg-card p-5 shadow-lg shadow-black/5 sm:p-6 dark:shadow-black/30"
     >
       <div className="flex flex-col gap-1">
         <h2 id="first-link" className="text-lg font-semibold">
@@ -110,9 +110,9 @@ function NewLink() {
   return (
     <section
       aria-labelledby="new-link"
-      className="flex max-w-xl flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
+      className="rounded-2xl border bg-card p-5 shadow-lg shadow-black/5 dark:shadow-black/30"
     >
-      <h2 id="new-link" className="text-lg font-semibold">
+      <h2 id="new-link" className="sr-only">
         New link
       </h2>
       <ShortenForm />
