@@ -4,16 +4,6 @@ A URL shortener: short links on `go.cellow.space`, a dashboard on `console.cello
 
 > **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog for account links (step 6), per-link click stats for the link's owner (step 7) and the Google Safe Browsing check with a warning page for flagged links (step 8) are built. Polish and `v1.0.0` (step 9) are in progress. See the [build order](SPEC.md#build-order).
 
-## Screenshots
-
-Taken from a local run with the fake analytics adapter, so short links show `localhost:3000` instead of `go.cellow.space`.
-
-| Shorten a link | Your links |
-|---|---|
-| ![The landing page with a freshly shortened link](docs/screenshots/landing.png) | ![The dashboard listing links with their clicks and status](docs/screenshots/dashboard.png) |
-
-![A link's analytics: clicks over time, top referrers and countries, devices and browsers](docs/screenshots/link-analytics.png)
-
 ## Stack
 
 - **API and redirects:** Rails 8.1 API ([`api/`](api/README.md)) on Ruby 4.0.10, with PostgreSQL 17, Solid Queue and Solid Cache
