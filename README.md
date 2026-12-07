@@ -21,18 +21,20 @@ Browser ──► Next.js on Vercel (console.cellow.space)
               ▼                                           ▼
 Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rails API (AWS EC2 t4g, Docker)
                                                            │   302 (or 404 / unsafe-link warning)
-                                                           │   + enqueue ClickJob for account links
+                                                           │   + enqueue ClickJob if analytics is on
                                          Solid Queue ──────┼──► PostHog capture
                                          Stats request ────┼──► PostHog Endpoints (HogQL), cached 60 s
                                          Link create/edit ─┼──► Google Safe Browsing (2 s, fails open)
                                          Nightly rescan ───┼──► Google Safe Browsing (batches of 500)
+                                         Hourly purge ─────┼──► delete anonymous links after 7 days
                                                            ├──► Postgres 17 (Kamal accessory, same VM)
                                          Nightly backup ───┴──► pg_dump to S3
 ```
 
 - Rails serves the short domain directly, so a redirect does one indexed lookup and never waits on a third party.
 - The browser only talks to `console.cellow.space`. Next.js proxies `/api/*` to Rails, so the session cookie is first-party and no CORS is needed.
-- No raw IP is stored or logged; visitors are identified by a daily-salted hash. Clicks on links made without an account are never tracked.
+- No raw IP is stored or logged; visitors are identified by a daily-salted hash.
+- Links made without an account are never tracked and expire after 7 days. An account's links never expire, and clicks are tracked only for links with analytics switched on (off by default, at most 3 per account).
 - Click stats are only shown to a link's owner; there is no public stats page.
 - Links are checked with Google Safe Browsing when created or edited and rescanned nightly; a flagged link shows a warning page instead of redirecting.
 
@@ -41,6 +43,7 @@ Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rail
 - Rails owns accounts and sessions; Next.js has no auth library and calls the auth endpoints through the `/api` rewrite.
 - The session cookie is first-party and host-only on the console origin: `HttpOnly`, `SameSite=Lax`, expiring with the 30-day session, named `__Host-session_id` (`Secure`) in staging and production and `session_id` in development. It never reaches the short-link domain.
 - Google login only verifies the ID token Google issued; Rails sends Google nothing about the user.
+- Creating an account, with a password or a first Google login, means confirming the person is 18 or over and agreeing to the terms of use and the privacy policy. A notice on the sign-up and login pages says so (there's no checkbox), and Rails stores the time of that agreement in `users.legal_accepted_at`.
 
 ## Repository layout
 
@@ -51,7 +54,7 @@ infra/               Pulumi TypeScript program (run from a laptop only)
 docs/spec/           design docs: product, api, backend, frontend, infrastructure, delivery, config
 SPEC.md              overview, architecture, build order
 docker-compose.yml   dev Postgres 17 on localhost:5433
-.github/workflows/   ci.yml, pipeline.yml (build + deploys), pr-title.yml
+.github/workflows/   ci.yml, pipeline.yml (build + deploys), rollback.yml, pr-title.yml
 ```
 
 ## Local development
