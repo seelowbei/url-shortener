@@ -73,7 +73,7 @@ cd api && bin/rails db:prepare && bin/rails server   # API on localhost:3000
 cd web && pnpm install && pnpm dev   # web on localhost:3001; /api/* goes to API_ORIGIN (default localhost:3000)
 ```
 
-Or start Postgres, Rails and Next.js in the background with `make dev-server-start` (logs in `tmp/dev/`, stop with `make dev-server-stop`). To try accounts locally, open `http://localhost:3001/signup` and sign up with any email and a password of at least 12 characters; you land on `/dashboard`.
+Or start Postgres, Rails and Next.js in the background with `make dev-server-start` (logs in `tmp/dev/`, stop with `make dev-server-stop`). To try accounts locally, open `http://localhost:3001/signup` and sign up with any email and a password of at least 12 characters; you land on the home page.
 
 Tests and linters for each app are listed in [`AGENTS.md`](AGENTS.md#commands) and the app READMEs.
 
