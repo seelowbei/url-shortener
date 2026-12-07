@@ -29,19 +29,23 @@ controllers/
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
   redirects_controller.rb         GET /:code   (no session, no auth)
 models/
-  link.rb                         validations, scopes (live, flagged, needs_rescan, anonymous, reserved_destination), code and URL normalization
+  link.rb                         validations (incl. the tracked-links limit), scopes (live, active, anonymous, tracked, expired,
+                                  needs_rescan, reserved_destination), expires_at / expired? for anonymous links, code and URL normalization
   url_normalizer.rb               percent-encodes non-ASCII characters after the host
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
   user.rb, session.rb, current.rb   User: password required unless google_uid is set; reset token (15 min);
-                                  close_account! (lock, detach and soft-delete links, delete sessions and the user)
+                                  close_account! (lock, detach and soft-delete links, delete sessions and the user);
+                                  unlimited_tracking? / tracked_links_limit (UNLIMITED_TRACKING_EMAILS)
   reserved_domain.rb              reserved test domains (example.com/.net/.org, .example, .test, .invalid,
                                   .localhost): an email regexp, and Postgres patterns for emails and URLs
 services/
   application_service.rb          base class: .call(*args, **kwargs), success / failure Result helpers
   result.rb                       Result = Data.define(:value, :error) { success? }
-  links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias)
-  links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
-  links/update.rb                 assign; a new destination: reset the scan → safety check; save
+  links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias), under
+                                  user.with_lock when analytics is on → :tracking_limit_reached
+  links/find_for_redirect.rb      the redirect lookup: a live, enabled, unexpired link by code, or :not_found
+  links/update.rb                 assign; a new destination: reset the scan → safety check; save (under
+                                  user.with_lock when turning analytics on) → :tracking_limit_reached
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   users/register.rb               save the user with legal_accepted_at, duplicate-email race → :invalid,
                                   enqueue the welcome email
@@ -74,7 +78,7 @@ mailers/
   user_mailer.rb                  welcome
   passwords_mailer.rb             reset (link to APP_ORIGIN/reset-password#token=…), changed
 jobs/
-  click_job.rb, scan_link_job.rb, rescan_links_job.rb, purge_test_data_job.rb
+  click_job.rb, scan_link_job.rb, rescan_links_job.rb, purge_expired_links_job.rb, purge_test_data_job.rb
 views/pages/                      not_found.html.erb, interstitial.html.erb
 views/user_mailer/, views/passwords_mailer/, views/layouts/mailer.*   HTML + text part for each email
 ```

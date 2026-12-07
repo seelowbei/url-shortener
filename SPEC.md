@@ -32,11 +32,15 @@ Browser ──► Next.js on Vercel (console.cellow.space)
               │  /api/* rewritten (proxied) ──────────────┐
               ▼                                           ▼
 Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rails 8.1 API (AWS EC2 t4g, Docker)
-                                                           │   302 + enqueue ClickJob
+                                                           │   302 (or 404 / unsafe-link warning)
+                                                           │   + enqueue ClickJob if analytics is on
                                          Solid Queue ──────┼──► PostHog capture (link_clicked)
                                          Stats request ────┼──► PostHog Endpoints (HogQL), cached 60s
-                                         Link create ──────┼──► Google Safe Browsing v4
-                                                           └──► Postgres 17 (Kamal accessory, same VM)
+                                         Link create/edit ─┼──► Google Safe Browsing v4
+                                         Nightly rescan ───┼──► Google Safe Browsing v4
+                                         Hourly purge ─────┼──► delete anonymous links after 7 days
+                                                           ├──► Postgres 17 (Kamal accessory, same VM)
+                                         Nightly backup ───┴──► pg_dump to S3
 ```
 
 Everything except the VMs runs on free tiers: Vercel Hobby, PostHog Free, Mailjet Free (6,000 emails a month, 200 a day), Google Identity Services (Google login, free), Sentry Developer, UptimeRobot Free, Cloudflare DNS Free, Pulumi Cloud, Tailscale and GitHub Actions. The paid items are the `cellow.space` domain (yearly renewal) and AWS (two EC2 VMs in Singapore plus an S3 backup bucket). AWS is budgeted at about $20/month, with staging stopped when not in use.
@@ -119,4 +123,4 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
 6. Analytics adapter, `ClickJob`, PostHog capture
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
 8. Safe Browsing check, rescan job, interstitial
-9. Polish: 404/interstitial pages, dropping the unused `links.stats_public` column (the contract step after the public stats page was dropped), README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)
+9. Polish: 404/interstitial pages, the per-link analytics switch (off by default, at most 3 links per account), anonymous links expiring after 7 days, the terms and privacy agreement at sign-up, dropping the unused `links.stats_public` column (the contract step after the public stats page was dropped), README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)
