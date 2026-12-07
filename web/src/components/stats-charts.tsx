@@ -20,13 +20,13 @@ import {
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LinkStats } from "@/lib/api/hooks";
-import { cn, formatNumber } from "@/lib/utils";
+import { LOCALE, cn, formatNumber } from "@/lib/utils";
 
 type Breakdown = { label: string; clicks: number }[];
 
 const EMPTY_MESSAGE = "No clicks yet";
 const COLORS = [1, 2, 3, 4, 5].map((index) => `var(--chart-${index})`);
-const dayFormat = new Intl.DateTimeFormat(undefined, {
+const dayFormat = new Intl.DateTimeFormat(LOCALE, {
   month: "short",
   day: "numeric",
   timeZone: "UTC",
@@ -42,9 +42,7 @@ export function formatDay(date: string) {
 export function countryName(code: string | null) {
   if (!code) return "Unknown";
   try {
-    return (
-      new Intl.DisplayNames(undefined, { type: "region" }).of(code) ?? code
-    );
+    return new Intl.DisplayNames(LOCALE, { type: "region" }).of(code) ?? code;
   } catch {
     return code;
   }

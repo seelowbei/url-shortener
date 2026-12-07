@@ -1,7 +1,9 @@
 export { cn } from "cn";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const numberFormat = new Intl.NumberFormat();
+export const LOCALE = "en-US";
+
+const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" });
+const numberFormat = new Intl.NumberFormat(LOCALE);
 
 export function formatDate(iso: string) {
   return dateFormat.format(new Date(iso));
