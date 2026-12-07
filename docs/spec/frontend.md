@@ -98,7 +98,7 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
 components/auth/     LoginForm, SignupForm, GoogleButton, ForgotPasswordForm, ResetPasswordForm and their shared field, card and redirect parts
-components/          app components: AppShell, SiteHeader, SiteFooter, AppNav, HeaderAccount, UserMenu, ThemeToggle, Logo, ShortenForm, LinksDashboard, LinksTable (with LinkCard), LinkStatusBadge, StatsCharts, RangePicker, CopyButton, StatusPage, LegalNotice
+components/          app components: AppShell, SiteHeader, SiteFooter, AppNav, HeaderAccount, UserMenu, ThemeToggle, Logo, ShortenForm, LinksDashboard, LinksTable (with LinkCard), LinkStatusBadge, StatsCharts, RangePicker, CopyButton, StatusPage, LegalNotice, StagingBanner
 components/link-detail/   LinkDetail, LinkAnalytics, LinkSettings, EditDestinationForm, LinkQr, DeleteLinkDialog
 components/account/  AccountDetails, ChangePasswordForm, DeleteAccountDialog
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
