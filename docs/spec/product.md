@@ -92,7 +92,7 @@ What the app does and how each feature is accepted.
 
 ## Link management (owner only)
 - Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
-- Edit the destination URL (Safe Browsing check runs again), disable/enable, toggle public stats, soft delete.
+- Edit the destination URL (Safe Browsing check runs again), disable/enable, soft delete.
 - QR code: `GET /api/links/:code/qr.svg`, generated with `rqrcode` and shown in the UI with a download option.
 - Anonymous links cannot be edited.
 
@@ -142,8 +142,6 @@ Each environment has its own PostHog project (staging and production). In both, 
 
 **Accept:** request specs cover clean, flagged and API-timeout cases using WebMock stubs (no real API calls in tests).
 
-## Public stats page
-- `GET /:code+` (Rails) → 302 to `${APP_ORIGIN}/stats/:code`.
-- The Next.js page `/stats/:code` calls `GET /api/public/links/:code/stats`, which returns the same shape as [analytics](#analytics) but without referrer paths (domains only).
-- Visible only when `stats_public = true` (default true; the owner can turn it off). Otherwise → 404.
-- Shows the short URL, the destination domain, the created date and the charts.
+## No public stats
+- Click stats are only visible to the link's owner, on the link detail page. There is no public stats page, no `/:code+` route and no unauthenticated stats endpoint, so `/:code+` is just an unknown path (404).
+- Anonymous links have no stats at all, because their clicks are never tracked ([shorten](#shorten-a-url)).
