@@ -3,9 +3,7 @@ require "rails_helper"
 RSpec.describe Users::GoogleSignIn do
   include ActiveSupport::Testing::TimeHelpers
 
-  subject(:result) { described_class.call(credential: "id-token", legal_accepted:) }
-
-  let(:legal_accepted) { true }
+  subject(:result) { described_class.call(credential: "id-token") }
 
   let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
 
@@ -24,14 +22,6 @@ RSpec.describe Users::GoogleSignIn do
       expect(result.value.user.legal_accepted_at).to eq(Time.current)
     end
 
-    context "when the agreement notice was not shown" do
-      let(:legal_accepted) { false }
-
-      it "records no agreement" do
-        expect(result.value.user.legal_accepted_at).to be_nil
-      end
-    end
-
     it "enqueues the welcome email" do
       expect { result }.to have_enqueued_mail(UserMailer, :welcome).with(params: { user: an_instance_of(User) }, args: [])
     end
@@ -45,23 +35,10 @@ RSpec.describe Users::GoogleSignIn do
       expect(user.reload.email).to eq("old@example.com")
     end
 
-    it "records the agreement again" do
-      user.update!(legal_accepted_at: 1.week.ago)
-      freeze_time
+    it "keeps the agreement recorded at sign-up" do
+      user.update!(legal_accepted_at: 1.week.ago.round)
 
-      result
-
-      expect(user.reload.legal_accepted_at).to eq(Time.current)
-    end
-
-    context "when the agreement notice was not shown" do
-      let(:legal_accepted) { false }
-
-      it "keeps the earlier agreement" do
-        user.update!(legal_accepted_at: 1.week.ago.round)
-
-        expect { result }.not_to change { user.reload.legal_accepted_at }
-      end
+      expect { result }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "keeps the sessions and sends no email" do
@@ -83,22 +60,10 @@ RSpec.describe Users::GoogleSignIn do
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
     end
 
-    it "records the agreement" do
-      freeze_time
+    it "keeps the agreement recorded at sign-up" do
+      user.update!(legal_accepted_at: 1.week.ago.round)
 
-      result
-
-      expect(user.reload.legal_accepted_at).to eq(Time.current)
-    end
-
-    context "when the agreement notice was not shown" do
-      let(:legal_accepted) { false }
-
-      it "records no agreement" do
-        result
-
-        expect(user.reload.legal_accepted_at).to be_nil
-      end
+      expect { result }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "deletes the user's sessions" do

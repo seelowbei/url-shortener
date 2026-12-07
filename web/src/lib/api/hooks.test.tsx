@@ -292,12 +292,7 @@ describe("useGoogleLogin", () => {
     );
     const { client, result } = renderWithClient(() => useGoogleLogin());
 
-    const session = await act(() =>
-      result.current.mutateAsync({
-        credential: "id-token",
-        legalAccepted: false,
-      }),
-    );
+    const session = await act(() => result.current.mutateAsync("id-token"));
 
     expect(session.password_removed).toBe(true);
     expect(client.getQueryData(meQueryKey)).toEqual(googleUser);

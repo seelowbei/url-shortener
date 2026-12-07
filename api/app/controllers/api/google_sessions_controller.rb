@@ -7,7 +7,7 @@ class Api::GoogleSessionsController < Api::BaseController
   rate_limit to: 10, within: 3.minutes, only: :create, by: :client_ip_digest
 
   def create
-    result = Users::GoogleSignIn.call(**credential_params(:google, %i[credential]), legal_accepted: params[:google][:legal_accepted] == true)
+    result = Users::GoogleSignIn.call(**credential_params(:google, %i[credential]))
 
     if result.success?
       start_new_session_for result.value.user

@@ -163,17 +163,9 @@ export function useSignup() {
 export function useGoogleLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      credential,
-      legalAccepted,
-    }: {
-      credential: string;
-      legalAccepted: boolean;
-    }) =>
+    mutationFn: (credential: string) =>
       unwrap(
-        api.POST("/api/auth/google", {
-          body: { google: { credential, legal_accepted: legalAccepted } },
-        }),
+        api.POST("/api/auth/google", { body: { google: { credential } } }),
       ),
     onSuccess: ({ email, has_password, tracked_links_limit }) =>
       queryClient.setQueryData<User>(meQueryKey, {
