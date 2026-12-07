@@ -30,6 +30,7 @@ What the app does and how each feature is accepted.
 ## Auth
 - Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
 - `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `PATCH /api/me/password`, `DELETE /api/me`.
+- **Agreement:** there is no checkbox. Under the sign-up form, a notice says that by creating an account the person confirms they are 18 or over and agrees to the terms of use and the privacy policy (hosted outside this repo, [frontend](frontend.md)). The login page shows the same notice under the Google button, worded "by continuing with Google", since a first Google login creates an account. The app records no acceptance. Both notices are hidden when `NEXT_PUBLIC_LEGAL_BASE_URL` is unset.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time. A daily Solid Queue recurring job deletes expired session rows.
