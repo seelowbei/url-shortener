@@ -16,7 +16,7 @@
 (auth)/signup/page.tsx        Sign up
 (auth)/forgot-password/page.tsx    Ask for a reset email
 (auth)/reset-password/page.tsx     Set a new password (token from the URL fragment)
-(app)/layout.tsx              Signed-in shell: waits for `me`, staging banner
+(app)/layout.tsx              Signed-in shell: waits for `me`
 (app)/links/page.tsx          Links table (paginated)
 (app)/links/[code]/page.tsx   Link detail: analytics, settings, destination, QR, delete
 (app)/account/page.tsx        Email, "Change password" and "Delete account"
@@ -76,7 +76,7 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
   - Each chart has an empty state ("No clicks yet") and a skeleton while loading.
 - **URL state:** `range` (`7d|30d|90d`) and `page` live in search params, via `nuqs`. Views can be shared and survive a refresh, and the back button behaves.
 - **Copy to clipboard** with toast feedback. QR download as SVG/PNG.
-- **Staging banner** (`src/components/staging-banner.tsx`) when `NEXT_PUBLIC_APP_ENV=staging`, which covers staging and PR previews: a strip under the header on the signed-in pages, "Staging. This is a test environment, not the live site. Links and accounts here may be deleted." Nothing renders in production or development. The footer shows `NEXT_PUBLIC_APP_VERSION` and links the terms of use and privacy policy. They are hosted on the `cellow.space` site, outside this repository, at `<NEXT_PUBLIC_LEGAL_BASE_URL>/terms` and `/privacy` ([config](config.md)), so their copy changes without a deploy of the app. The links are hidden when the variable is unset.
+- **Staging banner** (`src/components/staging-banner.tsx`) when `NEXT_PUBLIC_APP_ENV=staging`, which covers staging and PR previews: a strip under the header on every page, "Staging. This is a test environment, not the live site. Links and accounts here may be deleted." Nothing renders in production or development. The footer shows `NEXT_PUBLIC_APP_VERSION` and links the terms of use and privacy policy. They are hosted on the `cellow.space` site, outside this repository, at `<NEXT_PUBLIC_LEGAL_BASE_URL>/terms` and `/privacy` ([config](config.md)), so their copy changes without a deploy of the app. The links are hidden when the variable is unset.
 - **Accessibility:**
   - Every input has a label, focus is visible, and dialogs trap focus (Radix behavior).
   - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`). Google's button has its own accessible name.
