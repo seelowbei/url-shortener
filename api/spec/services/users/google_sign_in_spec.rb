@@ -3,7 +3,9 @@ require "rails_helper"
 RSpec.describe Users::GoogleSignIn do
   include ActiveSupport::Testing::TimeHelpers
 
-  subject(:result) { described_class.call(credential: "id-token") }
+  subject(:result) { described_class.call(credential: "id-token", legal_accepted:) }
+
+  let(:legal_accepted) { true }
 
   let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
 
@@ -20,6 +22,14 @@ RSpec.describe Users::GoogleSignIn do
       freeze_time
 
       expect(result.value.user.legal_accepted_at).to eq(Time.current)
+    end
+
+    context "when the agreement notice was not shown" do
+      let(:legal_accepted) { false }
+
+      it "records no agreement" do
+        expect(result.value.user.legal_accepted_at).to be_nil
+      end
     end
 
     it "enqueues the welcome email" do
@@ -42,6 +52,16 @@ RSpec.describe Users::GoogleSignIn do
       result
 
       expect(user.reload.legal_accepted_at).to eq(Time.current)
+    end
+
+    context "when the agreement notice was not shown" do
+      let(:legal_accepted) { false }
+
+      it "keeps the earlier agreement" do
+        user.update!(legal_accepted_at: 1.week.ago.round)
+
+        expect { result }.not_to change { user.reload.legal_accepted_at }
+      end
     end
 
     it "keeps the sessions and sends no email" do
@@ -69,6 +89,16 @@ RSpec.describe Users::GoogleSignIn do
       result
 
       expect(user.reload.legal_accepted_at).to eq(Time.current)
+    end
+
+    context "when the agreement notice was not shown" do
+      let(:legal_accepted) { false }
+
+      it "records no agreement" do
+        result
+
+        expect(user.reload.legal_accepted_at).to be_nil
+      end
     end
 
     it "deletes the user's sessions" do

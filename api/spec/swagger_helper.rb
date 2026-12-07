@@ -284,7 +284,8 @@ RSpec.configure do |config|
                 type: :object,
                 required: %w[credential],
                 properties: {
-                  credential: { type: :string, description: "The ID token from Google Identity Services" }
+                  credential: { type: :string, description: "The ID token from Google Identity Services" },
+                  legal_accepted: { type: :boolean, description: "True when the page showed the terms and privacy notice (the sign-up page); only then is the agreement recorded" }
                 }
               }
             }
