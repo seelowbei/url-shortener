@@ -14,7 +14,7 @@ module Analytics
 
     QUERIES = {
       totals: "SELECT count(), count(DISTINCT distinct_id) FROM events WHERE #{FILTER}",
-      timeseries: "SELECT toDate(timestamp, 'UTC') AS day, count() FROM events WHERE #{FILTER} " \
+      timeseries: "SELECT toStartOfDay(timestamp) AS day, count() FROM events WHERE #{FILTER} " \
         "GROUP BY day ORDER BY day",
       referrers: "SELECT properties.$referring_domain AS domain, count() AS clicks FROM events WHERE #{FILTER} " \
         "GROUP BY domain ORDER BY clicks DESC, domain LIMIT #{TOP_LIMIT}",

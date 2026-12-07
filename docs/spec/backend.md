@@ -168,7 +168,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 ## Analytics stats query
 - `Analytics::StatsQuery` holds **5 HogQL queries**, saved in each PostHog project as Endpoints named `link_stats_<name>`. The adapter runs them in parallel (threads, each with its own Faraday connection) with `POST /api/environments/:id/endpoints/:name/run`, authenticated by a project secret API key with only the `endpoint:read` scope:
   1. totals + unique visitors (`count()`, `count(DISTINCT distinct_id)`)
-  2. daily timeseries (`toDate(timestamp, 'UTC')`)
+  2. daily timeseries (`toStartOfDay(timestamp)`, in the project's timezone, which must stay UTC)
   3. top 10 referring domains
   4. top 10 countries (`properties.$geoip_country_code`)
   5. devices and browsers (`$device_type`, `$browser`)
