@@ -97,6 +97,8 @@ function optimisticLink(link: Link, update: LinkUpdate): Link {
         ? "active"
         : link.status;
   }
+  if (update.analytics_enabled !== undefined)
+    next.analytics_enabled = update.analytics_enabled;
   return next;
 }
 
@@ -165,8 +167,12 @@ export function useGoogleLogin() {
       unwrap(
         api.POST("/api/auth/google", { body: { google: { credential } } }),
       ),
-    onSuccess: ({ email, has_password }) =>
-      queryClient.setQueryData(meQueryKey, { email, has_password }),
+    onSuccess: ({ email, has_password, tracked_links_limit }) =>
+      queryClient.setQueryData<User>(meQueryKey, {
+        email,
+        has_password,
+        tracked_links_limit,
+      }),
   });
 }
 

@@ -3,7 +3,12 @@ import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiPath, errorResponse, testLink } from "@/test/handlers";
+import {
+  apiPath,
+  errorResponse,
+  testLink,
+  unauthenticated,
+} from "@/test/handlers";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -42,6 +47,7 @@ describe("ShortenForm", () => {
   beforeEach(() => {
     vi.mocked(toast.success).mockReset();
     vi.mocked(toast.error).mockReset();
+    server.use(http.get(apiPath("/api/me"), unauthenticated));
   });
 
   it("shortens a URL and copies the short link", async () => {
@@ -65,6 +71,23 @@ describe("ShortenForm", () => {
     );
     expect(await navigator.clipboard.readText()).toBe(
       "http://localhost:3000/aZ3kP9q",
+    );
+  });
+
+  it("says when an anonymous link expires", async () => {
+    respondWith(() =>
+      HttpResponse.json(testLink({ expires_at: "2026-12-11T08:00:00Z" }), {
+        status: 201,
+      }),
+    );
+
+    await submit();
+
+    const expiry = await screen.findByText(/^Expires/);
+    expect(expiry).toHaveTextContent("Sign up to keep your links.");
+    expect(expiry.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-12-11T08:00:00Z",
     );
   });
 
@@ -178,6 +201,88 @@ describe("ShortenForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't reach the server.",
+    );
+  });
+
+  describe("signed in", () => {
+    beforeEach(() => server.resetHandlers());
+
+    it("sends analytics off by default", async () => {
+      const bodies = respondWith(() =>
+        HttpResponse.json(testLink(), { status: 201 }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      const analytics = await screen.findByRole("switch", {
+        name: "Track clicks",
+      });
+
+      expect(analytics).not.toBeChecked();
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { link: { url: longUrl, analytics_enabled: false } },
+        ]),
+      );
+    });
+
+    it("explains the limit on links with analytics on", async () => {
+      renderWithQuery(<ShortenForm />);
+
+      expect(
+        await screen.findByRole("switch", { name: "Track clicks" }),
+      ).toHaveAccessibleDescription(/Up to 3 links can have it on\.$/);
+    });
+
+    it("says when the analytics limit is reached", async () => {
+      respondWith(() =>
+        errorResponse(422, "tracking_limit_reached", "Limit reached", {
+          analytics_enabled: ["can be on for at most 3 links at a time"],
+        }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      await user.click(
+        await screen.findByRole("switch", { name: "Track clicks" }),
+      );
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You've reached your limit of links with analytics on.",
+      );
+    });
+
+    it("sends analytics on when switched on, then resets it", async () => {
+      const bodies = respondWith(() =>
+        HttpResponse.json(testLink(), { status: 201 }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      const analytics = await screen.findByRole("switch", {
+        name: "Track clicks",
+      });
+
+      await user.click(analytics);
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { link: { url: longUrl, analytics_enabled: true } },
+        ]),
+      );
+      await waitFor(() => expect(analytics).not.toBeChecked());
+    });
+  });
+
+  it("hides the analytics switch from visitors who aren't signed in", async () => {
+    renderWithQuery(<ShortenForm />);
+
+    await screen.findByLabelText("Long URL");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("switch", { name: "Track clicks" }),
+      ).not.toBeInTheDocument(),
     );
   });
 });

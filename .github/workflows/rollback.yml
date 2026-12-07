@@ -139,6 +139,7 @@ jobs:
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
+          UNLIMITED_TRACKING_EMAILS: ${{ secrets.UNLIMITED_TRACKING_EMAILS }}
         run: bin/kamal deploy -d production --skip-push --version="$SHA"
 
       # Promote, not rollback: Hobby can only roll back to the previous production deployment,

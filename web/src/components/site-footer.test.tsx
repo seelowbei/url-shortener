@@ -16,11 +16,26 @@ describe("SiteFooter", () => {
     expect(screen.getByRole("contentinfo")).toHaveTextContent("v1.2.3");
   });
 
-  it("shows no version when none was set at build time", () => {
+  it("shows nothing when no version or legal base was set at build time", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_VERSION", undefined);
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", undefined);
 
     render(<SiteFooter />);
 
     expect(screen.getByRole("contentinfo")).toBeEmptyDOMElement();
+  });
+
+  it("links the terms and privacy policy under NEXT_PUBLIC_LEGAL_BASE_URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", "https://example.test/app");
+
+    render(<SiteFooter />);
+
+    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
+      "href",
+      "https://example.test/app/terms",
+    );
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" }),
+    ).toHaveAttribute("href", "https://example.test/app/privacy");
   });
 });

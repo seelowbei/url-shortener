@@ -29,6 +29,12 @@ RSpec.describe Links::Create do
       expect(link.user_id).to be_nil
     end
 
+    it "never turns analytics on for an anonymous link" do
+      link = described_class.call(url:, user: nil, analytics_enabled: true).value
+
+      expect(link.reload.analytics_enabled).to be(false)
+    end
+
     it "can be called without an alias" do
       expect(described_class.call(url:, user:)).to be_success
     end
@@ -38,7 +44,13 @@ RSpec.describe Links::Create do
 
       it "saves the link under a generated code for the user" do
         expect(link).to be_persisted
-        expect(link.reload).to have_attributes(user:, custom_alias: false)
+        expect(link.reload).to have_attributes(user:, custom_alias: false, analytics_enabled: false)
+      end
+
+      it "turns analytics on when asked" do
+        link = described_class.call(url:, user:, analytics_enabled: true).value
+
+        expect(link.reload.analytics_enabled).to be(true)
       end
 
       context "and an alias" do

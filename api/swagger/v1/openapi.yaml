@@ -120,10 +120,13 @@ paths:
       tags:
       - Links
       operationId: createLink
-      description: Open to anonymous users; a logged-in user's link belongs to their
-        account. Rate limited to 10 creates a minute per client when anonymous and
-        60 per user when logged in. An invalid or expired session cookie is treated
-        as anonymous. State-changing requests must send an allowed Origin header.
+      description: 'Open to anonymous users; a logged-in user''s link belongs to their
+        account. An anonymous link expires 7 days after creation: it answers 404 and
+        is then deleted. A user may have analytics on for at most tracked_links_limit
+        live links (422 tracking_limit_reached). Rate limited to 10 creates a minute
+        per client when anonymous and 60 per user when logged in. An invalid or expired
+        session cookie is treated as anonymous. State-changing requests must send
+        an allowed Origin header.'
       security:
       - {}
       - session_cookie: []
@@ -214,9 +217,10 @@ paths:
       tags:
       - Links
       operationId: updateLink
-      description: Change the destination, or disable or enable the link. A new destination
-        is validated like a new link and scanned again. Must send an allowed Origin
-        header.
+      description: Change the destination, disable or enable the link, or turn analytics
+        on or off. A new destination is validated like a new link and scanned again.
+        Turning analytics on past tracked_links_limit gets 422 tracking_limit_reached.
+        Must send an allowed Origin header.
       security:
       - session_cookie: []
       parameters:
@@ -819,8 +823,10 @@ components:
       - destination_url
       - custom_alias
       - clicks_count
+      - analytics_enabled
       - status
       - created_at
+      - expires_at
       properties:
         code:
           type: string
@@ -838,6 +844,9 @@ components:
         clicks_count:
           type: integer
           minimum: 0
+        analytics_enabled:
+          type: boolean
+          description: Whether clicks are tracked; always false for an anonymous link
         status:
           type: string
           enum:
@@ -849,6 +858,12 @@ components:
         created_at:
           type: string
           format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When an anonymous link stops working and is deleted; null for
+            an account's link
     LinkPage:
       type: object
       required:
@@ -898,6 +913,10 @@ components:
               pattern: "^[A-Za-z0-9_-]{3,30}$"
               description: 'Optional custom code: unique (case-sensitive) and not
                 a reserved word in any case'
+            analytics_enabled:
+              type: boolean
+              description: Track clicks on the link; defaults to false and is ignored
+                without a session
     PageMeta:
       type: object
       required:
@@ -932,6 +951,9 @@ components:
             disabled:
               type: boolean
               description: A disabled link answers 404 until enabled again
+            analytics_enabled:
+              type: boolean
+              description: Track clicks from now on
     LinkStats:
       type: object
       required:
@@ -1041,11 +1063,18 @@ components:
       required:
       - email
       - has_password
+      - tracked_links_limit
       properties:
         email:
           type: string
           format: email
           example: user@example.com
+        tracked_links_limit:
+          type: integer
+          nullable: true
+          example: 3
+          description: How many live links may have analytics on at once; null when
+            unlimited
         has_password:
           type: boolean
           description: False for an account that only signs in with Google; it confirms
@@ -1128,6 +1157,7 @@ components:
       required:
       - email
       - has_password
+      - tracked_links_limit
       - password_removed
       properties:
         email:
@@ -1136,6 +1166,12 @@ components:
           example: user@example.com
         has_password:
           type: boolean
+        tracked_links_limit:
+          type: integer
+          nullable: true
+          example: 3
+          description: How many live links may have analytics on at once; null when
+            unlimited
         password_removed:
           type: boolean
           description: True only when this login linked Google to an account and removed

@@ -41,19 +41,27 @@ RSpec.configure do |config|
           },
           Link: {
             type: :object,
-            required: %w[code short_url destination_url custom_alias clicks_count status created_at],
+            required: %w[code short_url destination_url custom_alias clicks_count analytics_enabled status created_at expires_at],
             properties: {
               code: { type: :string, example: "aZ3kP9q" },
               short_url: { type: :string, format: :uri, example: "https://go.cellow.space/aZ3kP9q" },
               destination_url: { type: :string, format: :uri, example: "https://example.com/a/long/path" },
               custom_alias: { type: :boolean },
               clicks_count: { type: :integer, minimum: 0 },
+              analytics_enabled: {
+                type: :boolean,
+                description: "Whether clicks are tracked; always false for an anonymous link"
+              },
               status: {
                 type: :string,
                 enum: %w[active disabled flagged],
                 description: "disabled wins over flagged: a disabled link answers 404 either way"
               },
-              created_at: { type: :string, format: "date-time" }
+              created_at: { type: :string, format: "date-time" },
+              expires_at: {
+                type: :string, format: "date-time", nullable: true,
+                description: "When an anonymous link stops working and is deleted; null for an account's link"
+              }
             }
           },
           LinkPage: {
@@ -87,6 +95,10 @@ RSpec.configure do |config|
                     type: :string,
                     pattern: "^[A-Za-z0-9_-]{3,30}$",
                     description: "Optional custom code: unique (case-sensitive) and not a reserved word in any case"
+                  },
+                  analytics_enabled: {
+                    type: :boolean,
+                    description: "Track clicks on the link; defaults to false and is ignored without a session"
                   }
                 }
               }
@@ -110,7 +122,8 @@ RSpec.configure do |config|
                 description: "Send any of the keys; the others keep their values",
                 properties: {
                   destination_url: { type: :string, maxLength: 2048, example: "https://example.com/another/path" },
-                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" }
+                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" },
+                  analytics_enabled: { type: :boolean, description: "Track clicks from now on" }
                 }
               }
             }
@@ -174,9 +187,13 @@ RSpec.configure do |config|
           },
           User: {
             type: :object,
-            required: %w[email has_password],
+            required: %w[email has_password tracked_links_limit],
             properties: {
               email: { type: :string, format: :email, example: "user@example.com" },
+              tracked_links_limit: {
+                type: :integer, nullable: true, example: 3,
+                description: "How many live links may have analytics on at once; null when unlimited"
+              },
               has_password: {
                 type: :boolean,
                 description: "False for an account that only signs in with Google; it confirms with Google instead"
@@ -245,10 +262,14 @@ RSpec.configure do |config|
           },
           GoogleSession: {
             type: :object,
-            required: %w[email has_password password_removed],
+            required: %w[email has_password tracked_links_limit password_removed],
             properties: {
               email: { type: :string, format: :email, example: "user@example.com" },
               has_password: { type: :boolean },
+              tracked_links_limit: {
+                type: :integer, nullable: true, example: 3,
+                description: "How many live links may have analytics on at once; null when unlimited"
+              },
               password_removed: {
                 type: :boolean,
                 description: "True only when this login linked Google to an account and removed its password"

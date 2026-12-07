@@ -22,7 +22,13 @@ function useRange() {
   return [range, setRange] as const;
 }
 
-export function LinkAnalytics({ code }: { code: string }) {
+export function LinkAnalytics({
+  code,
+  analyticsEnabled,
+}: {
+  code: string;
+  analyticsEnabled: boolean;
+}) {
   const [range, setRange] = useRange();
   const { data, error, refetch, isRefetching, isPlaceholderData } =
     useLinkStats(code, range);
@@ -54,6 +60,15 @@ export function LinkAnalytics({ code }: { code: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {!analyticsEnabled && (
+        <p
+          role="status"
+          className="rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+        >
+          Analytics is off, so new clicks aren&apos;t recorded. Turn it on in
+          Settings.
+        </p>
+      )}
       <RangePicker value={range} onChange={setRange} />
       {content}
     </div>

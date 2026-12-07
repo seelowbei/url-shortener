@@ -4,8 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
 // Last-resort boundary for errors in the root layout: reports them to Sentry. It replaces the
-// root layout, so it renders its own document without the app's styles. Route-level error.tsx
-// boundaries come with the app pages.
+// root layout, so it renders its own document without the app's styles. app/error.tsx handles the rest.
 export default function GlobalError({
   error,
   retry,

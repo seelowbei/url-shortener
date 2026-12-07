@@ -5,9 +5,12 @@
 What the app does and how each feature is accepted.
 
 ## Shorten a URL
-- `POST /api/links` with `url` and an optional `alias`.
+- `POST /api/links` with `url`, an optional `alias` and, for logged-in users, an optional `analytics_enabled` (default `false`).
 - Anonymous users can create links. Logged-in users' links belong to their account.
+- An anonymous link expires 7 days after it was created (`expires_at` in the link body). From then on the redirect answers 404, and the hourly `PurgeExpiredLinksJob` hard-deletes the row. Its code becomes free again, so an expired code (an alias included) can later be issued for another destination. An account's link never expires.
 - Clicks on anonymous links are never tracked: no `ClickJob`, no PostHog event and no `clicks_count` increment. Nobody owns them, so nobody could see the stats, and visitors to them send no data anywhere.
+- An account's link is tracked only while its analytics switch (`analytics_enabled`) is on. It is off by default, set in the shorten form ("Track clicks", shown only to logged-in users) or later in the link's settings. While it's off the link is treated like an anonymous one: no `ClickJob`, no PostHog event, no `clicks_count` increment. Stats already recorded stay visible.
+- A user can have analytics on for at most 3 live links at a time (deleted links don't count; disabled and flagged ones do). Turning it on for a fourth, at create or in settings, gets 422 `tracking_limit_reached` and nothing changes. Accounts whose email is listed in `UNLIMITED_TRACKING_EMAILS` (the project owner) have no limit. The user body's `tracked_links_limit` is `3`, or `null` when unlimited.
 - URL rules: `http`/`https` only, max 2048 chars, has an ASCII host with no `%` in it (an IDN goes in as punycode), no username or password, does not point to the short domain itself (blocks redirect loops). Non-ASCII characters after the host are percent-encoded, and nothing else in the URL changes; the length limit applies to the result.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
@@ -19,9 +22,9 @@ What the app does and how each feature is accepted.
 
 ## Redirect
 - `GET /:code` → `302 Found` to the destination with `Cache-Control: no-store`.
-- Unknown, disabled or deleted code → branded 404 page.
+- Unknown, disabled or deleted code → branded 404 page in the app's colors, with the logo and a "Shorten a link" button linking to the web app (`APP_ORIGIN`).
 - Flagged link ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) → a warning interstitial instead of the redirect, with a "continue anyway" link.
-- On a successful redirect of an account's link, `ClickJob` is enqueued with the request metadata. Anonymous links redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
+- On a successful redirect of an account's link with analytics on, `ClickJob` is enqueued with the request metadata. Anonymous links and links with analytics off redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
 - Bot user agents (crawlers, link unfurlers) are redirected but not counted.
 
 **Accept:** the redirect responds in under 20 ms p50 locally, and the job is enqueued with the correct payload (request spec).
@@ -29,10 +32,17 @@ What the app does and how each feature is accepted.
 ## Auth
 - Rails 8 authentication generator: email + password, plus a sign-up endpoint, password reset by email ([password reset](#password-reset)) and Google login ([Google login](#google-login)).
 - `POST /api/registrations`, `POST /api/session`, `DELETE /api/session`, `GET /api/me`, `POST` / `PATCH /api/password_reset`, `POST /api/auth/google`, `PATCH /api/me/password`, `DELETE /api/me`.
+- **Agreement:** there is no checkbox. Under the sign-up form, a notice says that by creating an account the person confirms they are 18 or over and agrees to the terms of use and the privacy policy (hosted outside this repo, [frontend](frontend.md)). The login page shows the same notice below its card, worded "by continuing with Google", since a first Google login creates an account. Agreeing is recorded in `users.legal_accepted_at` (below). Both notices are hidden when `NEXT_PUBLIC_LEGAL_BASE_URL` is unset.
 - Email addresses: at most 254 characters, unique ignoring case.
 - Passwords: at least 12 characters and at most 72 bytes (bcrypt's limit), no composition rules.
 - Sessions expire 30 days after login, with no renewal. Rails rejects older sessions, and the cookie expires at the same time. A daily Solid Queue recurring job deletes expired session rows.
 - A session cookie that matches no active session (tampered, logged out elsewhere or expired) is deleted by the response of any endpoint that looks up the session.
+- **Recorded agreement:** `users.legal_accepted_at` is set to the current time once, when the account is created, so it records when the person agreed to the terms of use and the privacy policy; the hosted pages' effective dates show which text was in force then. The app keeps no document version.
+  - Set by: sign-up with email and password, and a first Google login that creates the account, from either page.
+  - Never changed by: a password login, a returning Google login, linking Google to an existing password account (it keeps the value from its own sign-up), a refused Google login (`google_account_exists`), a password reset or a password change. Deleting the account deletes the row.
+  - The client can't set it: the sign-up and Google login bodies accept only their credentials.
+  - It is recorded even when `NEXT_PUBLIC_LEGAL_BASE_URL` is unset and the notices are hidden, so every environment that takes sign-ups needs that variable.
+  - Accounts created before this column existed have no value, and nothing fills it in later.
 - Rate limit: 10 requests per 3 minutes per IP, counted separately for login and sign-up. IPv6 addresses count per /64 network, since one connection usually gets a whole /64. Login is also limited to 10 attempts per hour per account (the normalized email address, from any IP), against credential stuffing spread across many IPs. Over either limit → 429.
 - **Known devices:** every login and sign-up sets a `device_id` cookie (`__Host-device_id` in staging and production, encrypted, `HttpOnly`, one year) holding the user ID and a random device ID. A device whose cookie names the account gets its own per-account counter for login and reset emails, so someone hammering an account from elsewhere can't lock its owner out on a device they've used before. Logging out keeps the cookie.
 - Email addresses aren't verified at sign-up. Proving ownership of the address happens only through a password reset link or a Google login.
@@ -91,8 +101,8 @@ What the app does and how each feature is accepted.
 **Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing.
 
 ## Link management (owner only)
-- Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
-- Edit the destination URL (Safe Browsing check runs again), disable/enable, soft delete.
+- Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date and time, status, and a copy button.
+- Edit the destination URL (Safe Browsing check runs again), disable/enable, turn analytics on/off, soft delete.
 - QR code: `GET /api/links/:code/qr.svg`, generated with `rqrcode` and shown in the UI with a download option.
 - Anonymous links cannot be edited.
 
@@ -144,4 +154,4 @@ Each environment has its own PostHog project (staging and production). In both, 
 
 ## No public stats
 - Click stats are only visible to the link's owner, on the link detail page. There is no public stats page, no `/:code+` route and no unauthenticated stats endpoint, so `/:code+` is just an unknown path (404).
-- Anonymous links have no stats at all, because their clicks are never tracked ([shorten](#shorten-a-url)).
+- Anonymous links have no stats at all, because their clicks are never tracked ([shorten](#shorten-a-url)). An account's link only gains stats while its analytics switch is on.

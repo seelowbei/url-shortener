@@ -3,6 +3,7 @@ require "support/session_cookies"
 require "support/auth_endpoint_examples"
 
 RSpec.describe "Registrations API", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
   include SessionCookies
 
   path "/api/registrations" do
@@ -25,7 +26,7 @@ RSpec.describe "Registrations API", type: :request do
         schema "$ref" => "#/components/schemas/User"
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true)
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true, "tracked_links_limit" => 3)
         end
       end
 
@@ -94,6 +95,20 @@ RSpec.describe "Registrations API", type: :request do
       expect(Session.sole.user).to eq(User.sole)
     end
 
+    it "records when the user agreed to the terms and privacy policy" do
+      freeze_time
+
+      sign_up
+
+      expect(User.sole.legal_accepted_at).to eq(Time.current)
+    end
+
+    it "doesn't take the agreement time from the client" do
+      post "/api/registrations", params: { user: user.merge(legal_accepted_at: 1.year.ago) }, headers:, as: :json
+
+      expect(User.sole.legal_accepted_at).to be_within(1.minute).of(Time.current)
+    end
+
     it "enqueues one welcome email to the new address" do
       expect { sign_up }.to have_enqueued_mail(UserMailer, :welcome)
         .with(params: { user: have_attributes(email: "user@example.com") }, args: []).once
@@ -108,7 +123,7 @@ RSpec.describe "Registrations API", type: :request do
     it "doesn't expose the password or its digest" do
       sign_up
 
-      expect(response.parsed_body.keys).to eq(%w[email has_password])
+      expect(response.parsed_body.keys).to eq(%w[email has_password tracked_links_limit])
       expect(response.body).not_to match(/digest|\$2a/)
     end
 

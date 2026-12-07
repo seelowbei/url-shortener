@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { components } from "@/lib/api/schema";
 import {
@@ -42,6 +42,23 @@ describe("SignupForm", () => {
   beforeEach(() => {
     router.replace.mockReset();
     server.use(http.get(apiPath("/api/me"), unauthenticated));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("asks for agreement to the terms and privacy policy", () => {
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", "https://example.test/app");
+
+    renderForm();
+
+    expect(
+      screen.getByText(/By creating an account, you confirm/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Terms of use" }),
+    ).toBeInTheDocument();
   });
 
   it("labels the inputs with the right autocomplete hints", () => {

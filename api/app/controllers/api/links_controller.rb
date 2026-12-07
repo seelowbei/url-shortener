@@ -20,7 +20,11 @@ class Api::LinksController < Api::BaseController
   end
 
   def create
-    result = Links::Create.call(url: link_params[:url], user: Current.user, custom_alias: link_params[:alias])
+    attributes = create_params
+    result = Links::Create.call(
+      url: attributes[:url], user: Current.user, custom_alias: attributes[:alias],
+      analytics_enabled: attributes.fetch(:analytics_enabled, false)
+    )
 
     if result.success?
       render json: LinkResource.new(result.value).serialize, status: :created
@@ -67,7 +71,7 @@ class Api::LinksController < Api::BaseController
     end
 
     def update_params
-      attributes = params.expect(link: %i[destination_url disabled]).to_h.symbolize_keys
+      attributes = params.expect(link: %i[destination_url disabled analytics_enabled]).to_h.symbolize_keys
       malformed = attributes.find { |name, value| !valid_update_value?(name, value) }&.first
       raise ActionController::ParameterMissing.new(malformed) if malformed
 
@@ -82,7 +86,12 @@ class Api::LinksController < Api::BaseController
       end
     end
 
-    def link_params
-      params.expect(link: [ :url, :alias ])
+    def create_params
+      attributes = params.expect(link: [ :url, :alias, :analytics_enabled ])
+      unless attributes[:analytics_enabled].nil? || valid_update_value?(:analytics_enabled, attributes[:analytics_enabled])
+        raise ActionController::ParameterMissing.new(:analytics_enabled)
+      end
+
+      attributes
     end
 end

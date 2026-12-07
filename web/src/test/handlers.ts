@@ -9,8 +9,12 @@ type Link = Schemas["Link"];
 type LinkPage = Schemas["LinkPage"];
 type LinkStats = Schemas["LinkStats"];
 
-export const testUser: User = { email: "user@example.com", has_password: true };
-export const googleUser: User = { email: testUser.email, has_password: false };
+export const testUser: User = {
+  email: "user@example.com",
+  has_password: true,
+  tracked_links_limit: 3,
+};
+export const googleUser: User = { ...testUser, has_password: false };
 export const testPassword = "correct horse battery staple";
 export const testResetToken = "reset-token--signed";
 
@@ -21,8 +25,10 @@ export function testLink(overrides: Partial<Link> = {}): Link {
     destination_url: "https://example.com/a/long/path",
     custom_alias: false,
     clicks_count: 0,
+    analytics_enabled: false,
     status: "active",
     created_at: "2026-12-04T08:00:00Z",
+    expires_at: null,
     ...overrides,
   };
 }
@@ -149,6 +155,9 @@ export const handlers = [
             destination_url: link.destination_url,
           }),
           ...(link.disabled && { status: "disabled" as const }),
+          ...(link.analytics_enabled !== undefined && {
+            analytics_enabled: link.analytics_enabled,
+          }),
         }),
       );
     },
@@ -175,7 +184,7 @@ export const handlers = [
         );
       }
       return HttpResponse.json(
-        { email: session.email, has_password: true },
+        { ...testUser, email: session.email },
         { status: 201 },
       );
     },
@@ -185,7 +194,7 @@ export const handlers = [
     async ({ request }) => {
       const { user } = await request.json();
       return HttpResponse.json(
-        { email: user.email, has_password: true },
+        { ...testUser, email: user.email },
         { status: 201 },
       );
     },

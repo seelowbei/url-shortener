@@ -8,7 +8,9 @@ RSpec.describe "Redirects", type: :request do
 
     let(:headers) { {} }
     let(:code) { link.code }
-    let!(:link) { create(:link, user: create(:user), code: "MyLink", destination_url: "https://example.com/page?q=1") }
+    let!(:link) do
+      create(:link, user: create(:user), analytics_enabled: true, code: "MyLink", destination_url: "https://example.com/page?q=1")
+    end
 
     shared_examples "a not found page" do
       before { perform_request }
@@ -32,7 +34,13 @@ RSpec.describe "Redirects", type: :request do
       end
 
       it "loads no external assets" do
-        expect(response.body).not_to match(/(?:src|href)=["'](?!data:)|url\(|@import/)
+        expect(response.body).not_to match(/<(?!a\s)[^>]*\b(?:src|href)=["'](?!data:)|url\(|@import/)
+      end
+
+      it "links the logo and the button to the web app" do
+        links = response.parsed_body.css("a").map { |a| a["href"] }
+
+        expect(links).to eq([ "#{Rails.configuration.x.app_origin}/" ] * 2)
       end
 
       it "sets no cookie" do
@@ -132,6 +140,18 @@ RSpec.describe "Redirects", type: :request do
         end
       end
 
+      context "when the link's analytics is off" do
+        let!(:link) do
+          create(:link, user: create(:user), analytics_enabled: false, code: "MyLink", destination_url: "https://example.com/page?q=1")
+        end
+        let(:headers) { { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }
+
+        it "redirects without tracking the click" do
+          expect { perform_request }.not_to have_enqueued_job(ClickJob)
+          expect(response).to redirect_to("https://example.com/page?q=1")
+        end
+      end
+
       context "when the link is anonymous" do
         let!(:link) { create(:link, user: nil, code: "MyLink", destination_url: "https://example.com/page?q=1") }
         let(:headers) { { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }
@@ -192,6 +212,32 @@ RSpec.describe "Redirects", type: :request do
       let!(:link) { create(:link, :disabled) }
 
       it_behaves_like "a not found page"
+    end
+
+    context "when an anonymous link is 7 days old" do
+      let!(:link) { create(:link, created_at: 7.days.ago) }
+
+      it_behaves_like "a not found page"
+    end
+
+    context "when an anonymous link is almost 7 days old" do
+      let!(:link) { create(:link, created_at: 7.days.ago + 1.minute) }
+
+      it "redirects" do
+        perform_request
+
+        expect(response).to redirect_to("https://example.com/page")
+      end
+    end
+
+    context "when an account's link is older than 7 days" do
+      let!(:link) { create(:link, user: create(:user), created_at: 30.days.ago) }
+
+      it "redirects" do
+        perform_request
+
+        expect(response).to redirect_to("https://example.com/page")
+      end
     end
 
     context "when the link is flagged" do

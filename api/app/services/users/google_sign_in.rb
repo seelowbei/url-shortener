@@ -40,7 +40,7 @@ module Users
       end
 
       def create(identity)
-        user = User.transaction(requires_new: true) { User.create!(email: identity.email, google_uid: identity.uid) }
+        user = User.transaction(requires_new: true) { User.create!(email: identity.email, google_uid: identity.uid, legal_accepted_at: Time.current) }
         UserMailer.with(user:).welcome.deliver_later
         success(SignIn.new(user:, password_removed: false))
       end

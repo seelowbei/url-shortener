@@ -15,9 +15,11 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useCreateLink, type Link } from "@/lib/api/hooks";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useCreateLink, useMe, type Link } from "@/lib/api/hooks";
 import { applyApiError } from "@/lib/form-errors";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import {
   shortenSchema,
   type ShortenInput,
@@ -29,7 +31,9 @@ const FIELD_LABELS = { url: "URL", alias: "Alias" } as const;
 export function ShortenForm() {
   const id = useId();
   const createLink = useCreateLink();
+  const { data: user } = useMe();
   const [showAlias, setShowAlias] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
   const [created, setCreated] = useState<Link | null>(null);
   const {
     register,
@@ -44,11 +48,14 @@ export function ShortenForm() {
 
   const onSubmit = handleSubmit(async ({ url, alias }) => {
     try {
-      const link = await createLink.mutateAsync(
-        alias ? { url, alias } : { url },
-      );
+      const link = await createLink.mutateAsync({
+        url,
+        ...(alias && { alias }),
+        ...(user && { analytics_enabled: analytics }),
+      });
       setCreated(link);
       setShowAlias(false);
+      setAnalytics(false);
       reset();
     } catch (error) {
       applyApiError(error, setError, FIELD_LABELS);
@@ -56,6 +63,7 @@ export function ShortenForm() {
   });
 
   const aliasId = `${id}-alias`;
+  const analyticsId = `${id}-analytics`;
   const urlId = `${id}-url`;
   const urlErrorId = `${urlId}-error`;
 
@@ -96,6 +104,27 @@ export function ShortenForm() {
             </div>
             <FieldError id={urlErrorId}>{errors.url?.message}</FieldError>
           </Field>
+          {user && (
+            <div className="flex items-center gap-3">
+              <Switch
+                id={analyticsId}
+                checked={analytics}
+                onCheckedChange={setAnalytics}
+                aria-describedby={`${analyticsId}-description`}
+              />
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor={analyticsId}>Track clicks</Label>
+                <p
+                  id={`${analyticsId}-description`}
+                  className="text-sm text-muted-foreground"
+                >
+                  Record clicks, referrers, countries and devices for this link.
+                  {user.tracked_links_limit !== null &&
+                    ` Up to ${user.tracked_links_limit} links can have it on.`}
+                </p>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-3">
             <Button
               type="button"
@@ -157,6 +186,15 @@ function ShortenResult({ link }: { link: Link }) {
       <p className="truncate text-sm text-muted-foreground">
         → {link.destination_url}
       </p>
+      {link.expires_at && (
+        <p className="text-sm text-muted-foreground">
+          Expires{" "}
+          <time dateTime={link.expires_at}>
+            {formatDateTime(link.expires_at)}
+          </time>
+          . Sign up to keep your links.
+        </p>
+      )}
     </div>
   );
 }

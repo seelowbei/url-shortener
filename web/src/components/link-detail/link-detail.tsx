@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CornerDownRight,
+  MousePointerClick,
+} from "lucide-react";
 import NextLink from "next/link";
 import { useParams } from "next/navigation";
 
@@ -15,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useLink, type Link } from "@/lib/api/hooks";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDateTime, formatNumber } from "@/lib/utils";
 
 export function LinkDetailPage() {
   const { code } = useParams<{ code: string }>();
@@ -68,7 +73,7 @@ export function LinkDetail({ code }: { code: string }) {
 function LinkSections({ link }: { link: Link }) {
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-mono text-2xl font-semibold tracking-tight break-all text-primary">
             {link.short_url}
@@ -76,30 +81,40 @@ function LinkSections({ link }: { link: Link }) {
           <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
           <LinkStatusBadge status={link.status} />
         </div>
-        <a
-          href={link.destination_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="break-all text-muted-foreground underline-offset-4 hover:underline"
-        >
-          {link.destination_url}
-        </a>
-        <dl className="flex gap-6 text-sm">
-          <div>
-            <dt className="text-muted-foreground">Clicks</dt>
-            <dd className="font-medium tabular-nums">
-              {formatNumber(link.clicks_count)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Created</dt>
-            <dd className="font-medium">
+        <div className="flex items-start gap-2 text-muted-foreground">
+          <CornerDownRight
+            aria-hidden="true"
+            className="mt-1 size-4 shrink-0"
+          />
+          <a
+            href={link.destination_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {link.destination_url}
+          </a>
+        </div>
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <MousePointerClick aria-hidden="true" className="size-4" />
+            <span>
+              <span className="font-medium text-foreground tabular-nums">
+                {formatNumber(link.clicks_count)}
+              </span>{" "}
+              {link.clicks_count === 1 ? "click" : "clicks"} all time
+            </span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CalendarDays aria-hidden="true" className="size-4" />
+            <span>
+              Created{" "}
               <time dateTime={link.created_at}>
-                {formatDate(link.created_at)}
+                {formatDateTime(link.created_at)}
               </time>
-            </dd>
-          </div>
-        </dl>
+            </span>
+          </span>
+        </p>
       </div>
       {link.status === "flagged" && (
         <p
@@ -111,7 +126,10 @@ function LinkSections({ link }: { link: Link }) {
         </p>
       )}
       <Section id="analytics" title="Analytics">
-        <LinkAnalytics code={link.code} />
+        <LinkAnalytics
+          code={link.code}
+          analyticsEnabled={link.analytics_enabled}
+        />
       </Section>
       <Section id="settings" title="Settings">
         <LinkSettings link={link} />
@@ -168,9 +186,7 @@ function LinkDetailSkeleton() {
       aria-label="Loading link"
       className="flex flex-col gap-4"
     >
-      <Skeleton className="h-8 w-72" />
-      <Skeleton className="h-4 w-96 max-w-full" />
-      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-36 w-full rounded-2xl" />
       <Skeleton className="h-32 w-full" />
     </div>
   );

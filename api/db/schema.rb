@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -25,7 +25,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.text "destination_url", null: false
     t.boolean "custom_alias", default: false, null: false
     t.integer "clicks_count", default: 0, null: false
-    t.boolean "stats_public", default: true, null: false
     t.datetime "disabled_at"
     t.datetime "deleted_at"
     t.enum "scan_status", default: "pending", null: false, enum_type: "link_scan_status"
@@ -34,6 +33,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.datetime "last_scanned_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "analytics_enabled", default: false, null: false
     t.index ["code"], name: "index_links_on_code", unique: true
     t.index ["user_id", "created_at"], name: "index_links_on_user_id_and_created_at", order: { created_at: :desc }
   end
@@ -54,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "google_uid"
+    t.datetime "legal_accepted_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
   end

@@ -3,6 +3,7 @@ require "support/session_cookies"
 
 RSpec.describe "Google sessions API", type: :request do
   include SessionCookies
+  include ActiveSupport::Testing::TimeHelpers
 
   let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
   let(:verification) { Result.success(identity) }
@@ -35,7 +36,7 @@ RSpec.describe "Google sessions API", type: :request do
         schema "$ref" => "#/components/schemas/GoogleSession"
 
         run_test! "returns the user and starts a session" do
-          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => false, "password_removed" => false)
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => false, "password_removed" => false, "tracked_links_limit" => 3)
           expect(Session.sole.user.google_uid).to eq("google-sub")
           expect(Google::IdTokenVerifier).to have_received(:call).with("id-token")
         end
@@ -144,8 +145,22 @@ RSpec.describe "Google sessions API", type: :request do
 
       expect { log_in_with_google }.not_to have_enqueued_mail
 
-      expect(response.parsed_body).to eq("email" => "old@example.com", "has_password" => false, "password_removed" => false)
+      expect(response.parsed_body).to eq("email" => "old@example.com", "has_password" => false, "password_removed" => false, "tracked_links_limit" => 3)
       expect(Session.sole.user).to eq(user)
+    end
+
+    it "records the agreement when Google login creates the account" do
+      freeze_time
+
+      log_in_with_google
+
+      expect(User.sole.legal_accepted_at).to eq(Time.current)
+    end
+
+    it "keeps the agreement recorded at sign-up on a later Google login" do
+      user = create(:user, google_uid: "google-sub", password: nil, legal_accepted_at: 1.week.ago.round)
+
+      expect { log_in_with_google }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "links a Gmail password account, removes its password and ends its other sessions" do
@@ -158,7 +173,7 @@ RSpec.describe "Google sessions API", type: :request do
       log_in_with_google
 
       expect(response).to have_http_status(:created)
-      expect(response.parsed_body).to eq("email" => "user@gmail.com", "has_password" => false, "password_removed" => true)
+      expect(response.parsed_body).to eq("email" => "user@gmail.com", "has_password" => false, "password_removed" => true, "tracked_links_limit" => 3)
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
       expect(Session.all).to contain_exactly(have_attributes(user:))
       expect(Session).not_to exist(other_session.id)
