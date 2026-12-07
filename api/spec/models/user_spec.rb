@@ -241,6 +241,28 @@ RSpec.describe User do
     end
   end
 
+  describe "#tracked_links_limit" do
+    let(:user) { create(:user, email: "owner@example.com") }
+
+    around do |example|
+      original = Rails.configuration.x.unlimited_tracking_emails
+      Rails.configuration.x.unlimited_tracking_emails = [ "owner@example.com" ]
+      example.run
+    ensure
+      Rails.configuration.x.unlimited_tracking_emails = original
+    end
+
+    it "is nil for an unlimited user" do
+      expect([ user.unlimited_tracking?, user.tracked_links_limit ]).to eq([ true, nil ])
+    end
+
+    it "is 3 for everyone else" do
+      other = create(:user)
+
+      expect([ other.unlimited_tracking?, other.tracked_links_limit ]).to eq([ false, 3 ])
+    end
+  end
+
   describe "#links" do
     let!(:link) { create(:link, user: user) }
 

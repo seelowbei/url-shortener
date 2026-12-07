@@ -12,7 +12,9 @@ module Links
       check = UrlSafety::CheckLink.call(link)
       return check if check.failure?
 
-      result = custom_alias.present? ? save_with_alias(link) : SaveWithShortCode.call(link)
+      result = with_tracking_lock(link) { custom_alias.present? ? save_with_alias(link) : SaveWithShortCode.call(link) }
+      return failure(:tracking_limit_reached, link) if result.failure? && link.tracking_limit_reached?
+
       ScanLinkJob.perform_later(link.id) if result.success? && link.scan_pending?
       result
     end
@@ -24,6 +26,10 @@ module Links
         link = Link.new(destination_url: url, user:, analytics_enabled: user.present? && analytics_enabled == true)
         link.assign_attributes(code: custom_alias, custom_alias: true) if custom_alias.present?
         link
+      end
+
+      def with_tracking_lock(link, &block)
+        link.analytics_enabled? ? user.with_lock(&block) : yield
       end
 
       def save_with_alias(link)

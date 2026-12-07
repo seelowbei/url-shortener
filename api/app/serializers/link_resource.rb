@@ -6,4 +6,8 @@ class LinkResource
   attribute :created_at do |link|
     link.created_at.as_json
   end
+
+  attribute :expires_at do |link|
+    link.expires_at&.as_json
+  end
 end

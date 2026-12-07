@@ -53,6 +53,8 @@ module Api
     config.x.mail_from = ENV.fetch("MAIL_FROM", "no-reply@localhost")
     config.x.google_client_id = ENV["GOOGLE_CLIENT_ID"].presence
     config.x.app_env = ENV.fetch("APP_ENV", Rails.env)
+    config.x.unlimited_tracking_emails = ENV.fetch("UNLIMITED_TRACKING_EMAILS", "")
+      .split(",").map { |email| email.strip.downcase }.compact_blank
     config.x.analytics_adapter = ENV.fetch("ANALYTICS_ADAPTER", "fake")
     config.x.posthog_project_api_key = ENV["POSTHOG_PROJECT_API_KEY"].presence
     config.x.posthog_host = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com")

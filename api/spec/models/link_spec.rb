@@ -440,6 +440,84 @@ RSpec.describe Link do
     end
   end
 
+  describe "#expires_at" do
+    it "is 7 days after creation for an anonymous link" do
+      link = create(:link)
+
+      expect(link.expires_at).to eq(link.created_at + 7.days)
+    end
+
+    it "is nil for an account's link" do
+      expect(create(:link, user: create(:user)).expires_at).to be_nil
+    end
+  end
+
+  describe "#expired?" do
+    it "is true once an anonymous link is 7 days old" do
+      expect([ create(:link, created_at: 7.days.ago).expired?, create(:link).expired? ]).to eq([ true, false ])
+    end
+
+    it "is false for an old account's link" do
+      expect(create(:link, user: create(:user), created_at: 1.year.ago).expired?).to be(false)
+    end
+  end
+
+  describe ".expired" do
+    it "returns live anonymous links at least 7 days old" do
+      expired = create(:link, created_at: 8.days.ago)
+      create(:link, created_at: 6.days.ago)
+      create(:link, user: create(:user), created_at: 8.days.ago)
+      create(:link, :deleted, created_at: 8.days.ago)
+
+      expect(described_class.expired).to contain_exactly(expired)
+    end
+  end
+
+  describe "tracked links limit" do
+    let(:user) { create(:user) }
+
+    before { create_list(:link, 3, user:, analytics_enabled: true) }
+
+    it "rejects a fourth link with analytics on" do
+      link = build(:link, user:, analytics_enabled: true)
+
+      expect(link).not_to be_valid
+      expect(link.tracking_limit_reached?).to be(true)
+    end
+
+    it "accepts a fourth link with analytics off" do
+      expect(build(:link, user:)).to be_valid
+    end
+
+    it "lets a tracked link be saved again" do
+      link = user.links.tracked.first
+      link.destination_url = "https://example.org/other"
+
+      expect(link).to be_valid
+    end
+
+    it "does not count links with analytics off or deleted links" do
+      user.links.tracked.first.update!(analytics_enabled: false)
+      create(:link, :deleted, user:, analytics_enabled: true)
+
+      expect(build(:link, user:, analytics_enabled: true)).to be_valid
+    end
+
+    context "when the user is unlimited" do
+      around do |example|
+        original = Rails.configuration.x.unlimited_tracking_emails
+        Rails.configuration.x.unlimited_tracking_emails = [ user.email ]
+        example.run
+      ensure
+        Rails.configuration.x.unlimited_tracking_emails = original
+      end
+
+      it "accepts a fourth link with analytics on" do
+        expect(build(:link, user:, analytics_enabled: true)).to be_valid
+      end
+    end
+  end
+
   describe "#short_url" do
     it "joins the short URL base and the code" do
       expect(build(:link, code: "my-docs").short_url).to eq("http://localhost:3000/my-docs")
