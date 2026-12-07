@@ -44,7 +44,7 @@ describe("handleUnauthenticated", () => {
   });
 
   it("ignores invalid_credentials", () => {
-    const { navigate, queryClient, options } = setup("/dashboard");
+    const { navigate, queryClient, options } = setup("/links");
 
     handleUnauthenticated(invalidCredentials, queryClient, options);
 
@@ -55,7 +55,7 @@ describe("handleUnauthenticated", () => {
   });
 
   it("ignores other errors", () => {
-    const { navigate, queryClient, options } = setup("/dashboard");
+    const { navigate, queryClient, options } = setup("/links");
 
     handleUnauthenticated(
       new ApiError(403, "forbidden", ""),
@@ -88,7 +88,7 @@ describe("createQueryClient", () => {
   it("handles unauthenticated errors from queries", async () => {
     const navigate = vi.fn();
     const queryClient = createQueryClient({
-      location: () => ({ pathname: "/dashboard", search: "" }),
+      location: () => ({ pathname: "/links", search: "" }),
       navigate,
     });
 
@@ -100,7 +100,7 @@ describe("createQueryClient", () => {
       .catch(() => {});
 
     expect(queryClient.getQueryData(meQueryKey)).toBeNull();
-    expect(navigate).toHaveBeenCalledWith("/login?next=%2Fdashboard");
+    expect(navigate).toHaveBeenCalledWith("/login?next=%2Flinks");
   });
 
   it("handles unauthenticated errors from mutations", async () => {

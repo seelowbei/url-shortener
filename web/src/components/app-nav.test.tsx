@@ -8,14 +8,14 @@ import { server } from "@/test/server";
 
 import { AppNav } from "./app-nav";
 
-const navigation = vi.hoisted(() => ({ pathname: "/dashboard" }));
+const navigation = vi.hoisted(() => ({ pathname: "/links" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
 }));
 
 describe("AppNav", () => {
   beforeEach(() => {
-    navigation.pathname = "/dashboard";
+    navigation.pathname = "/links";
   });
 
   it("renders nothing for logged-out visitors", async () => {
@@ -30,7 +30,7 @@ describe("AppNav", () => {
     renderWithQuery(<AppNav />);
 
     const links = await screen.findByRole("link", { name: "Links" });
-    expect(links).toHaveAttribute("href", "/dashboard");
+    expect(links).toHaveAttribute("href", "/links");
     expect(links).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Account" })).not.toHaveAttribute(
       "aria-current",

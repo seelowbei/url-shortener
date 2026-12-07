@@ -57,7 +57,7 @@ describe("Home", () => {
     ).toEqual(["26", "4,321", "24"]);
     expect(screen.getByRole("link", { name: "All links" })).toHaveAttribute(
       "href",
-      "/dashboard",
+      "/links",
     );
     const form = within(screen.getByRole("region", { name: "New link" }));
     expect(form.getByLabelText("Long URL")).toBeInTheDocument();

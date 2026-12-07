@@ -4,8 +4,8 @@ import { isAppPath, loginPath, safeNextPath } from "./auth-redirect";
 
 describe("isAppPath", () => {
   it.each([
-    "/dashboard",
-    "/dashboard/",
+    "/links",
+    "/links/",
     "/links/aZ3kP9q",
     "/links/aZ3kP9q/edit",
     "/account",
@@ -18,8 +18,7 @@ describe("isAppPath", () => {
     "/login",
     "/signup",
     "/stats/aZ3kP9q",
-    "/links",
-    "/dashboards",
+    "/dashboard",
     "/linksy/x",
     "/accounts",
     "/account/x",
@@ -30,10 +29,10 @@ describe("isAppPath", () => {
 
 describe("safeNextPath", () => {
   it.each([
-    ["/dashboard", "/dashboard"],
+    ["/links", "/links"],
     ["/links/abc?range=30d", "/links/abc?range=30d"],
-    ["/dashboard?page=2#top", "/dashboard?page=2#top"],
-    ["/a/../dashboard", "/dashboard"],
+    ["/links?page=2#top", "/links?page=2#top"],
+    ["/a/../links", "/links"],
   ])("accepts %s", (value, expected) => {
     expect(safeNextPath(value)).toBe(expected);
   });
@@ -42,12 +41,12 @@ describe("safeNextPath", () => {
     null,
     undefined,
     "",
-    "dashboard",
+    "links",
     "https://evil.example/",
     "//evil.example/",
     "/\\evil.example/",
     "/\tevil",
-    "\n/dashboard",
+    "\n/links",
     "javascript:alert(1)",
   ])("rejects %j", (value) => {
     expect(safeNextPath(value)).toBeNull();

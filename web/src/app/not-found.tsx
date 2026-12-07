@@ -17,7 +17,7 @@ export default function NotFound() {
         <Link href="/">Shorten a link</Link>
       </Button>
       <Button asChild variant="outline">
-        <Link href="/dashboard">Your links</Link>
+        <Link href="/links">Your links</Link>
       </Button>
     </StatusPage>
   );

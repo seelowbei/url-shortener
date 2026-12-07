@@ -11,14 +11,14 @@ async function expectNoSeriousViolations(page: Page) {
   expect(serious).toEqual([]);
 }
 
-test("shorten, sign up, see the new link on the dashboard and its stats", async ({
+test("shorten, sign up, see the new link on the links page and its stats", async ({
   page,
 }) => {
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `e2e-${runId}@example.com`;
   const password = `e2e-password-${runId}`;
   const anonymousUrl = `https://example.com/e2e/${runId}/anonymous`;
-  const dashboardUrl = `https://example.com/e2e/${runId}/dashboard`;
+  const listedUrl = `https://example.com/e2e/${runId}/listed`;
 
   await page.goto("/");
   await expectNoSeriousViolations(page);
@@ -38,7 +38,7 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
   await expect(page.getByRole("region", { name: "New link" })).toBeVisible();
   await expectNoSeriousViolations(page);
 
-  await page.getByRole("textbox", { name: "Long URL" }).fill(dashboardUrl);
+  await page.getByRole("textbox", { name: "Long URL" }).fill(listedUrl);
   await page.getByRole("switch", { name: "Track clicks" }).click();
   await page.getByRole("button", { name: "Shorten" }).click();
   await expect(page.getByText("Your short link")).toBeVisible();
@@ -46,15 +46,15 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
   await expectNoSeriousViolations(page);
 
   await page.getByRole("link", { name: "Links", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/links$/);
   const table = page.getByRole("table");
-  await expect(table.getByRole("cell", { name: dashboardUrl })).toBeVisible();
+  await expect(table.getByRole("cell", { name: listedUrl })).toBeVisible();
   await expect(table.getByText(anonymousUrl)).toHaveCount(0);
   await expectNoSeriousViolations(page);
 
   await table
     .getByRole("row")
-    .filter({ hasText: dashboardUrl })
+    .filter({ hasText: listedUrl })
     .getByRole("link")
     .click();
   await expect(page).toHaveURL(/\/links\//);

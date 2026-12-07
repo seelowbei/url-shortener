@@ -46,7 +46,7 @@ function UserHome() {
         </div>
         {hasLinks && (
           <Button variant="ghost" asChild>
-            <Link href="/dashboard">
+            <Link href="/links">
               All links
               <ArrowRight aria-hidden="true" />
             </Link>

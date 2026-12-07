@@ -88,10 +88,10 @@ describe("SignupForm", () => {
   });
 
   it("goes to next after signing up", async () => {
-    await signUp("/dashboard?page=2");
+    await signUp("/links?page=2");
 
     await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith("/dashboard?page=2"),
+      expect(router.replace).toHaveBeenCalledWith("/links?page=2"),
     );
   });
 

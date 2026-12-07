@@ -1,7 +1,6 @@
 export function isAppPath(pathname: string): boolean {
   return (
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/") ||
+    pathname === "/links" ||
     pathname.startsWith("/links/") ||
     pathname === "/account"
   );

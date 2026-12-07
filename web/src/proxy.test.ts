@@ -127,21 +127,18 @@ describe("session check on (app) routes", () => {
     return proxy(request);
   }
 
-  it.each([
-    "/dashboard",
-    "/dashboard/settings",
-    "/links/abc",
-    "/links/api/x",
-    "/account",
-  ])("covers %s", (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
-  });
+  it.each(["/links", "/links/abc", "/links/api/x", "/account"])(
+    "covers %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+    },
+  );
 
   it.each([
     "/login",
     "/signup",
-    "/links",
-    "/dashboards",
+    "/dashboard",
+    "/linksy",
     "/stats/abc",
     "/accounts",
   ])("doesn't cover %s", (url) => {
@@ -149,8 +146,8 @@ describe("session check on (app) routes", () => {
   });
 
   it.each([
-    ["/dashboard", "/login?next=%2Fdashboard"],
-    ["/dashboard?page=2", "/login?next=%2Fdashboard%3Fpage%3D2"],
+    ["/links", "/login?next=%2Flinks"],
+    ["/links?page=2", "/login?next=%2Flinks%3Fpage%3D2"],
     ["/links/abc?range=30d", "/login?next=%2Flinks%2Fabc%3Frange%3D30d"],
     ["/account", "/login?next=%2Faccount"],
   ])("redirects %s without a session cookie to %s", (url, location) => {
@@ -167,7 +164,7 @@ describe("session check on (app) routes", () => {
     "session_id=token",
     "a=1; session_id=token",
   ])("lets the request through with %s", (cookie) => {
-    const response = run("/dashboard", cookie);
+    const response = run("/links", cookie);
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");
@@ -175,7 +172,7 @@ describe("session check on (app) routes", () => {
 
   it("doesn't forward the visitor's IP on page requests", () => {
     vi.stubEnv("API_PROXY_TOKEN", "test-proxy-token");
-    const request = new NextRequest("https://console.example.com/dashboard", {
+    const request = new NextRequest("https://console.example.com/links", {
       headers: { cookie: "session_id=x", "x-forwarded-for": "203.0.113.7" },
     });
 

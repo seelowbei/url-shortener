@@ -7,7 +7,7 @@ import { useMe } from "@/lib/api/hooks";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
-  { href: "/dashboard", label: "Links", match: ["/dashboard", "/links"] },
+  { href: "/links", label: "Links", match: ["/links"] },
   { href: "/account", label: "Account", match: ["/account"] },
 ] as const;
 

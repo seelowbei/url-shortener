@@ -5,12 +5,7 @@ import { isAppPath, loginPath } from "@/lib/auth-redirect";
 const SESSION_COOKIES = ["__Host-session_id", "session_id"];
 
 export const config = {
-  matcher: [
-    "/:prefix([aA][pP][iI])/:path*",
-    "/dashboard/:path*",
-    "/links/:path+",
-    "/account",
-  ],
+  matcher: ["/:prefix([aA][pP][iI])/:path*", "/links/:path*", "/account"],
 };
 
 function requireSessionCookie(request: NextRequest) {
