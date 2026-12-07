@@ -8,7 +8,7 @@ import { LinksTable } from "@/components/links-table";
 import { ShortenForm } from "@/components/shorten-form";
 import { Button } from "@/components/ui/button";
 import { useLinks, type LinkPage } from "@/lib/api/hooks";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 function usePage() {
   const [param, setParam] = useQueryState(
@@ -71,7 +71,16 @@ export function LinksDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Your links</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold tracking-tight">Your links</h1>
+        {data && data.meta.count > 0 && (
+          <p className="text-muted-foreground">
+            {formatNumber(data.meta.count)}{" "}
+            {data.meta.count === 1 ? "link" : "links"}. Open one to edit it,
+            disable it or get its QR code.
+          </p>
+        )}
+      </div>
       {data && data.meta.count > 0 && <NewLink />}
       {content}
     </div>
@@ -82,10 +91,10 @@ function EmptyState() {
   return (
     <section
       aria-labelledby="first-link"
-      className="flex max-w-xl flex-col gap-4"
+      className="flex max-w-xl flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="first-link" className="text-lg font-medium">
+        <h2 id="first-link" className="text-lg font-semibold">
           Create your first link
         </h2>
         <p className="text-muted-foreground">
@@ -101,9 +110,9 @@ function NewLink() {
   return (
     <section
       aria-labelledby="new-link"
-      className="flex max-w-xl flex-col gap-3"
+      className="flex max-w-xl flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
     >
-      <h2 id="new-link" className="text-lg font-medium">
+      <h2 id="new-link" className="text-lg font-semibold">
         New link
       </h2>
       <ShortenForm />

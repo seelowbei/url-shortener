@@ -99,7 +99,7 @@ export function ShortenForm() {
               />
             )}
           </div>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" size="lg" disabled={isSubmitting}>
             {isSubmitting ? "Shortening…" : "Shorten"}
           </Button>
         </FieldGroup>
@@ -113,14 +113,16 @@ export function ShortenForm() {
 
 function ShortenResult({ link }: { link: Link }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10">
-      <p className="text-sm text-muted-foreground">Your short link</p>
+    <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-secondary/60 p-4">
+      <p className="text-sm font-medium text-secondary-foreground">
+        Your short link
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <a
           href={link.short_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-mono text-lg font-medium break-all underline-offset-4 hover:underline"
+          className="font-mono text-lg font-semibold break-all text-primary underline-offset-4 hover:underline"
         >
           {link.short_url}
         </a>
