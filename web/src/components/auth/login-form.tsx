@@ -20,7 +20,7 @@ import { applyApiError } from "@/lib/form-errors";
 import { loginSchema, type LoginValues } from "@/lib/validation";
 
 export function LoginForm({ next }: { next: string | null }) {
-  const loggedIn = useRedirectWhenLoggedIn(next ?? "/dashboard");
+  const loggedIn = useRedirectWhenLoggedIn(next ?? "/");
   const login = useLogin();
   const {
     register,

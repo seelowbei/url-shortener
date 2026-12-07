@@ -24,7 +24,7 @@ import {
 } from "@/lib/validation";
 
 export function SignupForm({ next }: { next: string | null }) {
-  const loggedIn = useRedirectWhenLoggedIn(next ?? "/dashboard");
+  const loggedIn = useRedirectWhenLoggedIn(next ?? "/");
   const signup = useSignup();
   const {
     register,

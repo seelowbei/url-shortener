@@ -69,7 +69,7 @@ describe("SignupForm", () => {
     expect(password).toHaveAccessibleDescription("At least 12 characters.");
   });
 
-  it("signs up with a trimmed email and goes to the dashboard", async () => {
+  it("signs up with a trimmed email and goes home", async () => {
     let body: components["schemas"]["UserCreate"] | undefined;
     server.use(
       http.post(apiPath("/api/registrations"), async ({ request }) => {
@@ -80,9 +80,7 @@ describe("SignupForm", () => {
 
     const { client } = await signUp(null, `  ${testUser.email} `);
 
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith("/dashboard"),
-    );
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(body).toEqual({
       user: { email: testUser.email, password: testPassword },
     });

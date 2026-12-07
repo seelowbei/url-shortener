@@ -65,12 +65,10 @@ describe("LoginForm", () => {
     expect(password).toHaveAttribute("autocomplete", "current-password");
   });
 
-  it("logs in and goes to the dashboard", async () => {
+  it("logs in and goes home", async () => {
     const { client } = await logIn();
 
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith("/dashboard"),
-    );
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(client.getQueryData(["me"])).toEqual(testUser);
   });
 

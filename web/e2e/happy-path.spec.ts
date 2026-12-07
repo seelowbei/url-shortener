@@ -34,16 +34,19 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page).toHaveURL(/\/dashboard/);
-  await expect(
-    page.getByRole("heading", { name: "Create your first link" }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("region", { name: "New link" })).toBeVisible();
   await expectNoSeriousViolations(page);
 
   await page.getByRole("textbox", { name: "Long URL" }).fill(dashboardUrl);
   await page.getByRole("switch", { name: "Track clicks" }).click();
   await page.getByRole("button", { name: "Shorten" }).click();
+  await expect(page.getByText("Your short link")).toBeVisible();
+  await expect(page.getByText("Total clicks")).toBeVisible();
+  await expectNoSeriousViolations(page);
 
+  await page.getByRole("link", { name: "Links", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
   const table = page.getByRole("table");
   await expect(table.getByRole("cell", { name: dashboardUrl })).toBeVisible();
   await expect(table.getByText(anonymousUrl)).toHaveCount(0);
