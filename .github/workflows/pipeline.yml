@@ -141,6 +141,7 @@ jobs:
       # Runs from the repo root because the Vercel project's root directory is web/.
       # The alias goes through the REST API: `vercel alias` first loads the token's user, which a
       # team-scoped token can't do ("User not found"), with or without --scope.
+      # --force skips the restored build cache, which once served a previous deploy's CSS.
       - name: Deploy the web app (Vercel)
         if: steps.staging.outputs.online == 'true'
         env:
@@ -149,7 +150,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           npm install --global --no-fund --no-audit vercel@66.6.0
-          url=$(vercel deploy --yes --token "$VERCEL_TOKEN")
+          url=$(vercel deploy --force --yes --token "$VERCEL_TOKEN")
           api() { curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" "$@"; }
           id=$(api "https://api.vercel.com/v13/deployments/${url#https://}?teamId=$VERCEL_ORG_ID" | jq -r .id)
           api -X POST -H "Content-Type: application/json" \
@@ -338,6 +339,7 @@ jobs:
       # Vercel assigns console.cellow.space, the project's production domain, once it's ready.
       # Built on Vercel like staging: API_ORIGIN is a sensitive variable, which `vercel pull`
       # can't download, so a --prebuilt build in CI would miss it.
+      # --force skips the build cache, as in staging.
       - name: Deploy the web app (Vercel)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -345,7 +347,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           npm install --global --no-fund --no-audit vercel@66.6.0
-          vercel deploy --prod --yes --token "$VERCEL_TOKEN"
+          vercel deploy --prod --force --yes --token "$VERCEL_TOKEN"
 
       # Both the API and the web app (through the /api rewrite) must report this commit and the
       # release version. console.cellow.space is public, so no bypass header.
