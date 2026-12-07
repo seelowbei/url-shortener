@@ -71,7 +71,7 @@ RSpec.describe "Stats API", type: :request do
 
         before do
           allow(Analytics).to receive(:adapter).and_return(posthog_adapter)
-          stub_request(:post, PosthogQuery::QUERY_URL).to_return(status: 502)
+          stub_request(:post, PosthogQuery::ENDPOINT_URL).to_return(status: 502)
         end
 
         run_test! "returns analytics_unavailable" do
@@ -192,7 +192,7 @@ RSpec.describe "Stats API", type: :request do
 
       it "does not cache a failure" do
         allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-        stub_request(:post, PosthogQuery::QUERY_URL).to_return(status: 500)
+        stub_request(:post, PosthogQuery::ENDPOINT_URL).to_return(status: 500)
 
         get_stats
         expect(response).to have_http_status(:service_unavailable)
@@ -203,7 +203,7 @@ RSpec.describe "Stats API", type: :request do
       end
 
       it "returns 503 when PostHog answers with an error" do
-        stub_request(:post, PosthogQuery::QUERY_URL).to_return(status: 500)
+        stub_request(:post, PosthogQuery::ENDPOINT_URL).to_return(status: 500)
 
         get_stats
 
@@ -212,7 +212,7 @@ RSpec.describe "Stats API", type: :request do
       end
 
       it "returns 503 when PostHog times out" do
-        stub_request(:post, PosthogQuery::QUERY_URL).to_timeout
+        stub_request(:post, PosthogQuery::ENDPOINT_URL).to_timeout
 
         get_stats
 
@@ -221,7 +221,7 @@ RSpec.describe "Stats API", type: :request do
       end
 
       it "returns 503 when PostHog is unreachable" do
-        stub_request(:post, PosthogQuery::QUERY_URL).to_raise(Errno::ECONNREFUSED)
+        stub_request(:post, PosthogQuery::ENDPOINT_URL).to_raise(Errno::ECONNREFUSED)
 
         get_stats
 
@@ -230,7 +230,7 @@ RSpec.describe "Stats API", type: :request do
 
       it "reports the failure to Sentry without the request details" do
         allow(Sentry).to receive(:capture_exception)
-        stub_request(:post, PosthogQuery::QUERY_URL).to_timeout
+        stub_request(:post, PosthogQuery::ENDPOINT_URL).to_timeout
 
         get_stats
 

@@ -22,7 +22,7 @@ module Analytics
     when "posthog"
       PosthogAdapter.new(
         api_key: config.posthog_project_api_key, host: config.posthog_host,
-        personal_api_key: config.posthog_personal_api_key, project_id: config.posthog_project_id,
+        secret_api_key: config.posthog_secret_api_key, project_id: config.posthog_project_id,
         query_host: config.posthog_query_host, environment: config.app_env
       )
     when "fake" then FakeAdapter.new

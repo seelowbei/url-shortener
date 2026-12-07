@@ -21,7 +21,7 @@ RSpec.describe Analytics do
     it "builds the PostHog adapter" do
       Rails.configuration.x.analytics_adapter = "posthog"
       allow(Rails.configuration.x).to receive_messages(
-        posthog_project_api_key: "phc_test", posthog_personal_api_key: "phx_test", posthog_project_id: "123"
+        posthog_project_api_key: "phc_test", posthog_secret_api_key: "phs_test", posthog_project_id: "123"
       )
 
       expect(described_class.build_adapter).to be_a(Analytics::PosthogAdapter)

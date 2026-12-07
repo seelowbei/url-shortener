@@ -7,23 +7,30 @@ RSpec.describe Analytics::StatsQuery do
   let(:empty_rows) { { totals: [], timeseries: [], referrers: [], countries: [], devices: [] } }
 
   describe "#requests" do
-    it "builds one named HogQL query per breakdown" do
-      expect(query.requests.keys).to eq(%i[totals timeseries referrers countries devices])
-      expect(query.requests.values.pluck(:name)).to eq(%w[link_stats_totals link_stats_timeseries link_stats_referrers link_stats_countries link_stats_devices])
+    it "names one PostHog Endpoint per breakdown" do
+      expect(query.requests.transform_values { |request| request[:endpoint] }).to eq(
+        totals: "link_stats_totals", timeseries: "link_stats_timeseries", referrers: "link_stats_referrers",
+        countries: "link_stats_countries", devices: "link_stats_devices"
+      )
     end
 
-    it "passes the filter values as parameters" do
+    it "passes the link, environment and first UTC day of the range as string variables" do
       query.requests.each_value do |request|
-        expect(request[:query]).to include(
-          kind: "HogQLQuery",
-          values: { link_id: "42", environment: "production", days_before: 6 }
-        )
-        expect(request[:query][:query]).to include("{link_id}", "{environment}", "{days_before}", "event = 'link_clicked'")
+        expect(request[:variables]).to eq(link_id: "42", environment: "production", since: "2026-12-01 00:00:00")
       end
     end
 
     it "refuses an unknown range" do
       expect { described_class.new(link_id: 42, range: "1y", environment: "production") }.to raise_error(KeyError)
+    end
+  end
+
+  describe ".endpoints" do
+    it "gives each endpoint's HogQL, filtered by every variable" do
+      expect(described_class.endpoints.keys).to eq(%w[link_stats_totals link_stats_timeseries link_stats_referrers link_stats_countries link_stats_devices])
+      described_class.endpoints.each_value do |sql|
+        expect(sql).to include("{variables.link_id}", "{variables.environment}", "{variables.since}", "event = 'link_clicked'")
+      end
     end
   end
 

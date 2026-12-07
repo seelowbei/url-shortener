@@ -3,13 +3,13 @@ module Analytics
     QUERY_OPEN_TIMEOUT = 2
     QUERY_READ_TIMEOUT = 5
 
-    def initialize(api_key:, host:, personal_api_key:, project_id:, query_host:, environment:)
+    def initialize(api_key:, host:, secret_api_key:, project_id:, query_host:, environment:)
       raise ArgumentError, "POSTHOG_PROJECT_API_KEY is not set" if api_key.blank?
-      raise ArgumentError, "POSTHOG_PERSONAL_API_KEY is not set" if personal_api_key.blank?
+      raise ArgumentError, "POSTHOG_SECRET_API_KEY is not set" if secret_api_key.blank?
       raise ArgumentError, "POSTHOG_PROJECT_ID is not set" if project_id.blank?
 
       @client = PostHog::Client.new(api_key:, host:, sync_mode: true, max_retries: 0)
-      @personal_api_key = personal_api_key
+      @secret_api_key = secret_api_key
       @project_id = project_id
       @query_host = query_host
       @environment = environment
@@ -22,19 +22,20 @@ module Analytics
 
     def link_stats(link, range)
       query = StatsQuery.new(link_id: link.id, range:, environment:)
-      threads = query.requests.transform_values { |body| Thread.new { run_query(body) } }
+      threads = query.requests.transform_values { |request| Thread.new { run_endpoint(**request) } }
       query.map(threads.transform_values(&:value))
     rescue Faraday::Error, KeyError => error
       raise Unavailable, "PostHog query failed: #{error.class}"
     end
 
     private
-      attr_reader :client, :personal_api_key, :project_id, :query_host, :environment
+      attr_reader :client, :secret_api_key, :project_id, :query_host, :environment
 
-      def run_query(body)
+      def run_endpoint(endpoint:, variables:)
         Thread.current.report_on_exception = false
-        results = connection.post("api/projects/#{project_id}/query/", body).body.fetch("results")
-        raise Unavailable, "PostHog query returned no rows" unless results.is_a?(Array)
+        path = "api/environments/#{project_id}/endpoints/#{endpoint}/run"
+        results = connection.post(path, { variables: }).body.fetch("results")
+        raise Unavailable, "PostHog endpoint #{endpoint} returned no rows" unless results.is_a?(Array)
 
         results
       end
@@ -42,7 +43,7 @@ module Analytics
       def connection
         Faraday.new(
           url: query_host,
-          headers: { "Authorization" => "Bearer #{personal_api_key}" },
+          headers: { "Authorization" => "Bearer #{secret_api_key}" },
           request: { open_timeout: QUERY_OPEN_TIMEOUT, read_timeout: QUERY_READ_TIMEOUT }
         ) do |faraday|
           faraday.request :json
