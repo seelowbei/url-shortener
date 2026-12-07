@@ -14,10 +14,11 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | its own key pair | its own key pair |
 | `KAMAL_REGISTRY_PASSWORD` | its own GHCR token | its own GHCR token |
 | `POSTHOG_PROJECT_API_KEY` | the staging project's key | the production project's key |
+| `SAFE_BROWSING_API_KEY` | same value in both (one Google Cloud key) | same value in both |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | same value in both (CI credentials, not app secrets) | same value in both |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | yes | – (`console.cellow.space` is public) |
 
-`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. `POSTHOG_PROJECT_API_KEY` comes with step 6. Keys for later features (PostHog query, Safe Browsing, Mission Control) are added to both in the build steps that use them.
+`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. `POSTHOG_PROJECT_API_KEY` comes with step 6, `SAFE_BROWSING_API_KEY` with step 8. Keys for later features (PostHog query, Mission Control) are added to both in the build steps that use them.
 
 | Var | Where |
 |---|---|
@@ -30,7 +31,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `KAMAL_REGISTRY_PASSWORD` (GHCR token, `write:packages`, one per environment) | api (Kamal secret, GitHub environment secret) |
 | `POSTHOG_PROJECT_API_KEY` (the write-only project key; a separate PostHog project per environment, so staging never writes into production's analytics), `POSTHOG_HOST` (`https://us.i.posthog.com`, also the default) | api (capture; the key is a Kamal secret and a GitHub environment secret in `staging` and `production`, the host a clear value in `config/deploy.yml`) |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` (that environment's project) | api (query, never sent to the browser) |
-| `SAFE_BROWSING_API_KEY` | api |
+| `SAFE_BROWSING_API_KEY` (a Google Cloud API key restricted to the Safe Browsing API; one key for both environments, [delivery](delivery.md); required in production, and an empty value turns the check off, as in the e2e container; unset in dev and test, where links stay `pending`) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (SMTP user name and password; a separate key pair per environment, from a Mailjet sub-account API key for staging, so staging never holds production's; both environments share the account's 200-a-day free quota; required in production) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
 | `MAIL_FROM` (sender address and name: production `Cellow URL Shortener <no-reply@cellow.space>`, staging `Cellow URL Shortener Staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |
 | `GOOGLE_CLIENT_ID` (OAuth web client ID, public by design: one client for development and staging, another for production; optional: Google login is off when it's unset) | api (clear value in `config/deploy.<destination>.yml`; dev reads it from the environment) |

@@ -37,6 +37,8 @@ services:
       # Mail jobs are enqueued but never run: Solid Queue isn't started in this container.
       MAILJET_API_KEY: unused
       MAILJET_SECRET_KEY: unused
+      # Empty turns the Safe Browsing check off, so e2e links stay pending.
+      SAFE_BROWSING_API_KEY: ""
       ANALYTICS_ADAPTER: fake
     ports:
       - "127.0.0.1:3100:80"
