@@ -1,7 +1,7 @@
 module Users
   class Register < ApplicationService
     def initialize(email: nil, password: nil)
-      @user = User.new(email:, password:)
+      @user = User.new(email:, password:, legal_accepted_at: Time.current)
     end
 
     def call

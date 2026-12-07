@@ -3,6 +3,7 @@ require "support/session_cookies"
 
 RSpec.describe "Google sessions API", type: :request do
   include SessionCookies
+  include ActiveSupport::Testing::TimeHelpers
 
   let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
   let(:verification) { Result.success(identity) }
@@ -146,6 +147,15 @@ RSpec.describe "Google sessions API", type: :request do
 
       expect(response.parsed_body).to eq("email" => "old@example.com", "has_password" => false, "password_removed" => false, "tracked_links_limit" => 3)
       expect(Session.sole.user).to eq(user)
+    end
+
+    it "records when the user agreed to the terms and privacy policy on every Google login" do
+      user = create(:user, google_uid: "google-sub", password: nil, legal_accepted_at: 1.week.ago)
+      freeze_time
+
+      log_in_with_google
+
+      expect(user.reload.legal_accepted_at).to eq(Time.current)
     end
 
     it "links a Gmail password account, removes its password and ends its other sessions" do

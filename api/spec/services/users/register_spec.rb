@@ -1,11 +1,19 @@
 require "rails_helper"
 
 RSpec.describe Users::Register do
+  include ActiveSupport::Testing::TimeHelpers
+
   subject(:result) { described_class.call(email: "user@example.com", password: "correct-horse-battery") }
 
   it "creates the user" do
     expect(result).to be_success
     expect(result.value).to be_persisted.and have_attributes(email: "user@example.com")
+  end
+
+  it "records when the user agreed to the terms and privacy policy" do
+    freeze_time
+
+    expect(result.value.legal_accepted_at).to eq(Time.current)
   end
 
   it "enqueues the welcome email" do

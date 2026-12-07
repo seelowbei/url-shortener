@@ -3,6 +3,7 @@ require "support/session_cookies"
 require "support/auth_endpoint_examples"
 
 RSpec.describe "Registrations API", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
   include SessionCookies
 
   path "/api/registrations" do
@@ -92,6 +93,20 @@ RSpec.describe "Registrations API", type: :request do
     it "creates the user and a session" do
       expect { sign_up }.to change(User, :count).by(1).and change(Session, :count).by(1)
       expect(Session.sole.user).to eq(User.sole)
+    end
+
+    it "records when the user agreed to the terms and privacy policy" do
+      freeze_time
+
+      sign_up
+
+      expect(User.sole.legal_accepted_at).to eq(Time.current)
+    end
+
+    it "doesn't take the agreement time from the client" do
+      post "/api/registrations", params: { user: user.merge(legal_accepted_at: 1.year.ago) }, headers:, as: :json
+
+      expect(User.sole.legal_accepted_at).to be_within(1.minute).of(Time.current)
     end
 
     it "enqueues one welcome email to the new address" do

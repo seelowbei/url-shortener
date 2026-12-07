@@ -46,6 +46,10 @@ class User < ApplicationRecord
     error.message.include?(EMAIL_INDEX)
   end
 
+  def accept_legal_terms
+    update_column(:legal_accepted_at, Time.current)
+  end
+
   def close_account!
     transaction do
       lock!
