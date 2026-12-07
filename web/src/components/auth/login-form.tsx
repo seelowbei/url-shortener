@@ -11,7 +11,6 @@ import {
   useRedirectWhenLoggedIn,
 } from "@/components/auth/form-parts";
 import { GoogleLogin } from "@/components/auth/google-login";
-import { LegalNotice } from "@/components/legal-notice";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useLogin } from "@/lib/api/hooks";
@@ -60,7 +59,7 @@ export function LoginForm({ next }: { next: string | null }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <GoogleLogin notice={<LegalNotice action="continuing with Google" />} />
+        <GoogleLogin />
         <form onSubmit={onSubmit} noValidate>
           <FieldGroup>
             <FormAlert message={errors.root?.server?.message} />

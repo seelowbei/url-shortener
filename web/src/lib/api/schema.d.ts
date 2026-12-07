@@ -436,6 +436,8 @@ export interface components {
             google: {
                 /** @description The ID token from Google Identity Services */
                 credential: string;
+                /** @description True when the page showed the terms and privacy notice (the sign-up page); only then is the agreement recorded */
+                legal_accepted?: boolean;
             };
         };
         PasswordResetCreate: {

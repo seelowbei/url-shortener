@@ -61,7 +61,7 @@ export function SignupForm({ next }: { next: string | null }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <GoogleLogin />
+        <GoogleLogin legalAccepted />
         <form onSubmit={onSubmit} noValidate>
           <FieldGroup>
             <FormAlert message={errors.root?.server?.message} />

@@ -41,8 +41,8 @@ function respondWith(passwordRemoved: boolean) {
   return () => body;
 }
 
-async function signIn() {
-  const result = renderWithQuery(<GoogleLogin />);
+async function signIn(legalAccepted?: boolean) {
+  const result = renderWithQuery(<GoogleLogin legalAccepted={legalAccepted} />);
   await result.user.click(screen.getByRole("button", { name: "Fake Google" }));
   return result;
 }
@@ -61,7 +61,9 @@ describe("GoogleLogin", () => {
     await waitFor(() =>
       expect(client.getQueryData(["me"])).toEqual(googleUser),
     );
-    expect(sent()).toEqual({ google: { credential: "id-token" } });
+    expect(sent()).toEqual({
+      google: { credential: "id-token", legal_accepted: false },
+    });
     expect(toast).not.toHaveBeenCalled();
   });
 
@@ -126,10 +128,17 @@ describe("GoogleLogin", () => {
   });
 });
 
-describe("GoogleLogin notice", () => {
-  it("shows the notice with the Google button", () => {
-    renderWithQuery(<GoogleLogin notice={<p>Agreement notice</p>} />);
+describe("GoogleLogin on the sign-up page", () => {
+  it("sends legal_accepted with the credential", async () => {
+    const sent = respondWith(false);
 
-    expect(screen.getByText("Agreement notice")).toBeInTheDocument();
+    const { client } = await signIn(true);
+
+    await waitFor(() =>
+      expect(client.getQueryData(["me"])).toEqual(googleUser),
+    );
+    expect(sent()).toEqual({
+      google: { credential: "id-token", legal_accepted: true },
+    });
   });
 });

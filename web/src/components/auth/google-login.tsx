@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-parts";
@@ -30,14 +30,21 @@ function showPasswordRemovedNotice(email: string) {
   );
 }
 
-export function GoogleLogin({ notice }: { notice?: ReactNode }) {
+export function GoogleLogin({
+  legalAccepted = false,
+}: {
+  legalAccepted?: boolean;
+}) {
   const googleLogin = useGoogleLogin();
   const [error, setError] = useState<string>();
 
   async function onCredential(credential: string) {
     setError(undefined);
     try {
-      const session = await googleLogin.mutateAsync(credential);
+      const session = await googleLogin.mutateAsync({
+        credential,
+        legalAccepted,
+      });
       if (session.password_removed) showPasswordRemovedNotice(session.email);
     } catch (failure) {
       setError(apiErrorMessage(failure));
@@ -46,7 +53,6 @@ export function GoogleLogin({ notice }: { notice?: ReactNode }) {
 
   return (
     <GoogleButton onCredential={onCredential}>
-      {notice}
       <FormAlert message={error} />
       <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase">
         <span className="h-px flex-1 bg-border" />
