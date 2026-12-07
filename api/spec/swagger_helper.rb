@@ -174,6 +174,23 @@ RSpec.configure do |config|
               }
             }
           },
+          PublicLinkStats: {
+            type: :object,
+            required: %w[link stats],
+            properties: {
+              link: {
+                type: :object,
+                required: %w[code short_url destination_domain created_at],
+                properties: {
+                  code: { type: :string, example: "aZ3kP9q" },
+                  short_url: { type: :string, format: :uri, example: "https://go.cellow.space/aZ3kP9q" },
+                  destination_domain: { type: :string, example: "example.com", description: "Never the full URL" },
+                  created_at: { type: :string, format: "date-time" }
+                }
+              },
+              stats: { "$ref" => "#/components/schemas/LinkStats" }
+            }
+          },
           User: {
             type: :object,
             required: %w[email has_password],

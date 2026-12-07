@@ -235,6 +235,36 @@ RSpec.describe "Redirects", type: :request do
     end
   end
 
+  describe "GET /:code+" do
+    it "redirects to the public stats page on the web app" do
+      get "/MyLink+"
+
+      expect(response).to have_http_status(:found)
+      expect(response.location).to eq("#{Rails.configuration.x.app_origin}/stats/MyLink")
+    end
+
+    it "does not look the link up" do
+      queries = []
+      record_query = ->(*, payload) { queries << payload[:sql] }
+
+      ActiveSupport::Notifications.subscribed(record_query, "sql.active_record") { get "/unknown+" }
+
+      expect([ response.status, queries ]).to eq([ 302, [] ])
+    end
+
+    it "is not cached" do
+      get "/MyLink+"
+
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "sets no cookie" do
+      get "/MyLink+"
+
+      expect(response.headers).not_to include("Set-Cookie")
+    end
+  end
+
   describe "routing", type: :routing do
     %w[/up /api/health].each do |path|
       it "keeps #{path} on the health check" do
@@ -254,7 +284,11 @@ RSpec.describe "Redirects", type: :request do
       end
     end
 
-    [ "/ab", "/#{"a" * 31}", "/abc.json", "/abc/def" ].each do |path|
+    it "routes a code followed by + to the stats redirect" do
+      expect(get: "/a_B-9+").to route_to("redirects#stats", code: "a_B-9")
+    end
+
+    [ "/ab", "/#{"a" * 31}", "/abc.json", "/abc/def", "/ab+", "/abc++" ].each do |path|
       it "does not route #{path}" do
         expect(get: path).not_to be_routable
       end

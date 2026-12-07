@@ -15,6 +15,7 @@ Rails.application.routes.draw do
       get :stats, on: :member, to: "stats#show"
       get :qr, on: :member, defaults: { format: :svg }
     end
+    get "public/links/:code/stats", to: "public_stats#show", as: :public_link_stats
   end
 
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
@@ -23,6 +24,7 @@ Rails.application.routes.draw do
   match "api(/*path)", to: "api/not_found#show", via: :all, format: false
 
   constraints(code: /[A-Za-z0-9_-]{3,30}/) do
+    get "/:code+", to: "redirects#stats", format: false
     get "/:code", to: "redirects#show", format: false
   end
 end

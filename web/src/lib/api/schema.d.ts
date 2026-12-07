@@ -167,6 +167,29 @@ export interface paths {
         patch: operations["changePassword"];
         trace?: never;
     };
+    "/api/public/links/{code}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Public link analytics
+         * @description The link's analytics for anyone, with no session, while its public stats are on. A deleted, disabled or flagged link, one with public stats off and an unknown code all get the same 404. Shares the owner endpoint's 60-second cache per link and range.
+         */
+        get: operations["getPublicLinkStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/registrations": {
         parameters: {
             query?: never;
@@ -349,6 +372,25 @@ export interface components {
                 name: string;
                 clicks: number;
             }[];
+        };
+        PublicLinkStats: {
+            link: {
+                /** @example aZ3kP9q */
+                code: string;
+                /**
+                 * Format: uri
+                 * @example https://go.cellow.space/aZ3kP9q
+                 */
+                short_url: string;
+                /**
+                 * @description Never the full URL
+                 * @example example.com
+                 */
+                destination_domain: string;
+                /** Format: date-time */
+                created_at: string;
+            };
+            stats: components["schemas"]["LinkStats"];
         };
         User: {
             /**
@@ -1100,6 +1142,59 @@ export interface operations {
             };
             /** @description rate limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPublicLinkStats: {
+        parameters: {
+            query?: {
+                /** @description Defaults to 30d */
+                range?: "7d" | "30d" | "90d";
+            };
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the link's public analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLinkStats"];
+                };
+            };
+            /** @description range is not 7d, 30d or 90d (bad_request) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unknown, deleted, disabled, flagged or public stats off (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PostHog failed or timed out (analytics_unavailable) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

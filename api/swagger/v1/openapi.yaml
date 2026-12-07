@@ -574,6 +574,59 @@ paths:
             schema:
               "$ref": "#/components/schemas/PasswordChange"
         required: true
+  "/api/public/links/{code}/stats":
+    parameters:
+    - name: code
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Case-sensitive
+    get:
+      summary: Public link analytics
+      tags:
+      - Public
+      operationId: getPublicLinkStats
+      description: The link's analytics for anyone, with no session, while its public
+        stats are on. A deleted, disabled or flagged link, one with public stats off
+        and an unknown code all get the same 404. Shares the owner endpoint's 60-second
+        cache per link and range.
+      parameters:
+      - name: range
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+        description: Defaults to 30d
+      responses:
+        '200':
+          description: the link's public analytics
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PublicLinkStats"
+        '400':
+          description: range is not 7d, 30d or 90d (bad_request)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown, deleted, disabled, flagged or public stats off (not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: PostHog failed or timed out (analytics_unavailable)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/registrations":
     post:
       summary: Sign up
@@ -1041,6 +1094,36 @@ components:
               clicks:
                 type: integer
                 minimum: 0
+    PublicLinkStats:
+      type: object
+      required:
+      - link
+      - stats
+      properties:
+        link:
+          type: object
+          required:
+          - code
+          - short_url
+          - destination_domain
+          - created_at
+          properties:
+            code:
+              type: string
+              example: aZ3kP9q
+            short_url:
+              type: string
+              format: uri
+              example: https://go.cellow.space/aZ3kP9q
+            destination_domain:
+              type: string
+              example: example.com
+              description: Never the full URL
+            created_at:
+              type: string
+              format: date-time
+        stats:
+          "$ref": "#/components/schemas/LinkStats"
     User:
       type: object
       required:

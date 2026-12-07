@@ -17,6 +17,11 @@ class RedirectsController < ActionController::API
     end
   end
 
+  def stats
+    no_store
+    redirect_to "#{Rails.configuration.x.app_origin}/stats/#{params[:code]}", status: :found, allow_other_host: true
+  end
+
   private
     def record_click(link)
       ip = client_ip

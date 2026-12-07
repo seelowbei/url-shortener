@@ -23,6 +23,7 @@ class Link < ApplicationRecord
   scope :live, -> { where(deleted_at: nil) }
   scope :active, -> { where(disabled_at: nil, flagged_at: nil) }
   scope :anonymous, -> { where(user_id: nil) }
+  scope :public_stats, -> { live.active.where(stats_public: true) }
   scope :needs_rescan, -> { live.where("last_scanned_at IS NULL OR last_scanned_at < ?", RESCAN_AFTER.ago) }
   scope :reserved_destination, -> { where("destination_url ~* ?", ReservedDomain::URL_SQL_PATTERN) }
 
@@ -69,6 +70,10 @@ class Link < ApplicationRecord
 
   def short_url
     "#{Rails.configuration.x.short_url_base}/#{code}"
+  end
+
+  def destination_domain
+    URI.parse(destination_url).host
   end
 
   def status

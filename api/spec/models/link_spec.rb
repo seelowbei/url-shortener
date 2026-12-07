@@ -432,6 +432,24 @@ RSpec.describe Link do
     end
   end
 
+  describe "#destination_domain" do
+    it "returns only the host" do
+      expect(build(:link, destination_url: "https://docs.example.com/a?b=c").destination_domain).to eq("docs.example.com")
+    end
+  end
+
+  describe ".public_stats" do
+    it "keeps only live, active links with public stats on" do
+      shown = create(:link)
+      create(:link, :deleted)
+      create(:link, :disabled)
+      create(:link, scan_status: "flagged", flagged_at: Time.current)
+      create(:link, stats_public: false)
+
+      expect(described_class.public_stats).to contain_exactly(shown)
+    end
+  end
+
   describe "#soft_delete!" do
     it "sets deleted_at and keeps the row" do
       link = create(:link)
