@@ -1,8 +1,8 @@
 # URL Shortener
 
-A URL shortener: short links on `go.cellow.space`, a dashboard on `console.cellow.space`, and click analytics from PostHog.
+A URL shortener: short links on `go.cellow.space`, a web app on `console.cellow.space`, and click analytics from PostHog.
 
-> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog for account links (step 6), per-link click stats for the link's owner (step 7) and the Google Safe Browsing check with a warning page for flagged links (step 8) are built. Polish and `v1.0.0` (step 9) are in progress. See the [build order](SPEC.md#build-order).
+> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the links page to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog for account links (step 6), per-link click stats for the link's owner (step 7) and the Google Safe Browsing check with a warning page for flagged links (step 8) are built. Polish and `v1.0.0` (step 9) are in progress. See the [build order](SPEC.md#build-order).
 
 ## Stack
 

@@ -101,7 +101,8 @@ What the app does and how each feature is accepted.
 **Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing.
 
 ## Link management (owner only)
-- Links page: paginated list (25/page) with short URL, destination, total clicks, created date and time, status, and a copy button.
+- Home (`/`) for a logged-in user: totals (links, total clicks, active links) and the shorten form. Logged-out visitors get the anonymous landing page.
+- Links page (`/links`): paginated list (25/page) with short URL, destination, total clicks, created date and time, status, and a copy button.
 - Edit the destination URL (Safe Browsing check runs again), disable/enable, turn analytics on/off, soft delete.
 - QR code: `GET /api/links/:code/qr.svg`, generated with `rqrcode` and shown in the UI with a download option.
 - Anonymous links cannot be edited.
@@ -137,7 +138,7 @@ Each environment has its own PostHog project (staging and production). In both, 
 
 - The total in the links list comes from `clicks_count`, not PostHog, because it updates almost instantly (via `ClickJob`) and needs no API call.
 - If PostHog is unavailable, the stats endpoint returns 503 and the UI shows a retry state. Redirects are unaffected.
-- `Analytics` adapter interface (`capture`, `link_stats`) with `PosthogAdapter` and `FakeAdapter`, so tests and offline dev don't need PostHog. With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the dashboard looks populated without PostHog.
+- `Analytics` adapter interface (`capture`, `link_stats`) with `PosthogAdapter` and `FakeAdapter`, so tests and offline dev don't need PostHog. With `ANALYTICS_ADAPTER=fake`, `FakeAdapter` returns deterministic generated stats, so the links and stats look populated without PostHog.
 
 **UI:** a per-link page with a range picker, a clicks-over-time line chart, top referrers, countries, devices and browsers.
 

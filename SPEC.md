@@ -114,12 +114,12 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
    3. **Password reset:** `POST` / `PATCH /api/password_reset`, the reset email, and the forgot-password and reset-password pages, with the "Forgot password?" link on login.
       Done when: on staging, the emailed link sets a new password, after which the old password, the used link and the earlier sessions are all rejected.
    4. **Google login:** a Google Cloud project with an OAuth consent screen (`openid email profile`, published) and two web clients (development + staging origins, production origin), `GOOGLE_CLIENT_ID` in both apps' config, `POST /api/auth/google`, and the Google button on login and sign-up.
-      Done when: on staging, a new Google user lands on the dashboard and gets the welcome email, and a Google login with the email of an existing password account links to it.
+      Done when: on staging, a new Google user is logged in and gets the welcome email, and a Google login with the email of an existing password account links to it.
    5. **Delete account:** `DELETE /api/me` with password or Google confirmation, `has_password` in the user body, and the Account page.
       Done when: on staging, deleting a test account logs it out, its short links return 404, and logging in with it fails.
    6. **Change password:** `PATCH /api/me/password`, the "password changed" email, and the form on the Account page.
       Done when: on staging, changing the password keeps this browser logged in, logs out another browser, sends the email, and only the new password logs in.
-5. Dashboard: list / edit / disable / delete / QR, the landing page shorten form, and the Playwright e2e (shorten → sign up → dashboard)
+5. Links page (`/links`): list / edit / disable / delete / QR, the home page shorten form, and the Playwright e2e (shorten → sign up → home → links page)
 6. Analytics adapter, `ClickJob`, PostHog capture
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
 8. Safe Browsing check, rescan job, interstitial
