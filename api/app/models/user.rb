@@ -9,6 +9,8 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :links
 
+  scope :reserved_email, -> { where("email ~* ?", ReservedEmail::SQL_PATTERN) }
+
   normalizes :email, with: ->(email) { email.strip.downcase }
 
   validates :email, presence: true, length: { maximum: EMAIL_MAX_LENGTH }
