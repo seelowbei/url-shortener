@@ -4,9 +4,9 @@ import { nextParam, withNext } from "./auth-next";
 
 describe("nextParam", () => {
   it.each([
-    ["/dashboard", "/dashboard"],
+    ["/links", "/links"],
     ["/links/abc?range=7d", "/links/abc?range=7d"],
-    [["/dashboard", "/other"], "/dashboard"],
+    [["/links", "/other"], "/links"],
   ])("keeps %j", (value, expected) => {
     expect(nextParam(value)).toBe(expected);
   });
@@ -18,7 +18,7 @@ describe("nextParam", () => {
     "https://evil.example/",
     "/\\evil.example",
     "/login",
-    "/login?next=%2Fdashboard",
+    "/login?next=%2Flinks",
     "/signup",
   ])("drops %j", (value) => {
     expect(nextParam(value)).toBeNull();
@@ -27,8 +27,8 @@ describe("nextParam", () => {
 
 describe("withNext", () => {
   it("adds an encoded next", () => {
-    expect(withNext("/signup", "/dashboard?page=2")).toBe(
-      "/signup?next=%2Fdashboard%3Fpage%3D2",
+    expect(withNext("/signup", "/links?page=2")).toBe(
+      "/signup?next=%2Flinks%3Fpage%3D2",
     );
   });
 

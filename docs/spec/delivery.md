@@ -12,7 +12,7 @@
 - Google login specs stub `Google::Auth::IDTokens.verify_oidc` (valid payload, each rejection case, key-fetch failure); nothing calls Google.
 - Adapter spec: HogQL query building and response mapping for PostHog (stubbed HTTP).
 
-**Web (`/web`):** ESLint, `tsc --noEmit`, Vitest + React Testing Library + MSW (mock handlers typed from the OpenAPI types) for components and hooks, and one Playwright happy path (`web/e2e/`, with `@axe-core/playwright` on each page): shorten anonymously → sign up → the empty dashboard → shorten from its inline form with "Track clicks" on → the link is in the table → link stats (step 7). Anonymous links stay anonymous, so the first link never shows up on the dashboard.
+**Web (`/web`):** ESLint, `tsc --noEmit`, Vitest + React Testing Library + MSW (mock handlers typed from the OpenAPI types) for components and hooks, and one Playwright happy path (`web/e2e/`, with `@axe-core/playwright` on each page): shorten anonymously → sign up → the logged-in home page → shorten from its form with "Track clicks" on → the stats show → the link is in the `/links` table → link stats (step 7). Anonymous links stay anonymous, so the first link never shows up in the list.
 
 **GitHub Actions** (`ci.yml`), on every PR, and on `main` as the first job of `pipeline.yml` (`workflow_call`, so a push isn't tested twice):
 - `api`: Postgres service → `rubocop`, `brakeman`, `bundle-audit`, `rspec`, then `rswag:specs:swaggerize` and fail if `openapi.yaml` differs from the committed file

@@ -4,8 +4,8 @@ import { LinksDashboard } from "@/components/links-dashboard";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Dashboard | URL Shortener" };
+export const metadata: Metadata = { title: "Links | URL Shortener" };
 
-export default function DashboardPage() {
+export default function LinksPage() {
   return <LinksDashboard />;
 }

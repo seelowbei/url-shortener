@@ -55,16 +55,14 @@ describe("useMe", () => {
     server.use(http.get(apiPath("/api/me"), unauthenticated));
     const navigate = vi.fn();
     const client = createTestQueryClient({
-      location: () => ({ pathname: "/dashboard", search: "?page=2" }),
+      location: () => ({ pathname: "/links", search: "?page=2" }),
       navigate,
     });
 
     const { result } = renderWithClient(() => useMe(), client);
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(navigate).toHaveBeenCalledWith(
-      "/login?next=%2Fdashboard%3Fpage%3D2",
-    );
+    expect(navigate).toHaveBeenCalledWith("/login?next=%2Flinks%3Fpage%3D2");
     await waitFor(() => expect(result.current.data).toBeNull());
   });
 
@@ -134,7 +132,7 @@ describe("useLogin", () => {
   it("surfaces invalid_credentials without redirecting or clearing me", async () => {
     const navigate = vi.fn();
     const client = createTestQueryClient({
-      location: () => ({ pathname: "/dashboard", search: "" }),
+      location: () => ({ pathname: "/links", search: "" }),
       navigate,
     });
     client.setQueryData(meQueryKey, null);

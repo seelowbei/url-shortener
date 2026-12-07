@@ -59,7 +59,7 @@ export function LinkDetail({ code }: { code: string }) {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <NextLink
-        href="/dashboard"
+        href="/links"
         className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />

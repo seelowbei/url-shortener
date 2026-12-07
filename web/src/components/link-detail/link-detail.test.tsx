@@ -299,7 +299,7 @@ describe("LinkDetail", () => {
   });
 
   describe("delete", () => {
-    it("deletes the link and goes back to the dashboard", async () => {
+    it("deletes the link and goes back to the links page", async () => {
       const { user } = await renderLoaded();
 
       await user.click(screen.getByRole("button", { name: "Delete link" }));
@@ -309,7 +309,7 @@ describe("LinkDetail", () => {
       );
 
       await waitFor(() =>
-        expect(router.replace).toHaveBeenCalledWith("/dashboard"),
+        expect(router.replace).toHaveBeenCalledWith("/links"),
       );
       expect(toast.success).toHaveBeenCalledWith("Link deleted.");
     });

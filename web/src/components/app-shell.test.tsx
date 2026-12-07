@@ -42,14 +42,14 @@ describe("AppShell", () => {
     server.use(http.get(apiPath("/api/me"), unauthenticated));
     const navigate = vi.fn();
     const client = createTestQueryClient({
-      location: () => ({ pathname: "/dashboard", search: "" }),
+      location: () => ({ pathname: "/links", search: "" }),
       navigate,
     });
 
     renderShell(client);
 
     await vi.waitFor(() =>
-      expect(navigate).toHaveBeenCalledWith("/login?next=%2Fdashboard"),
+      expect(navigate).toHaveBeenCalledWith("/login?next=%2Flinks"),
     );
     expect(screen.getByLabelText("Loading")).toBeVisible();
     expect(screen.queryByText("Dashboard content")).toBeNull();

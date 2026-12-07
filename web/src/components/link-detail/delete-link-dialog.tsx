@@ -29,7 +29,7 @@ export function DeleteLinkDialog({ link }: { link: Link }) {
     try {
       await deleteLink.mutateAsync();
       toast.success("Link deleted.");
-      router.replace("/dashboard");
+      router.replace("/links");
     } catch (failure) {
       setError(apiErrorMessage(failure));
     }

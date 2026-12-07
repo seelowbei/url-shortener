@@ -65,12 +65,10 @@ describe("LoginForm", () => {
     expect(password).toHaveAttribute("autocomplete", "current-password");
   });
 
-  it("logs in and goes to the dashboard", async () => {
+  it("logs in and goes home", async () => {
     const { client } = await logIn();
 
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith("/dashboard"),
-    );
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(client.getQueryData(["me"])).toEqual(testUser);
   });
 
@@ -83,11 +81,11 @@ describe("LoginForm", () => {
   });
 
   it("links to sign up, keeping next", () => {
-    renderForm("/dashboard?page=2");
+    renderForm("/links?page=2");
 
     expect(
       screen.getByRole("link", { name: "Create an account" }),
-    ).toHaveAttribute("href", "/signup?next=%2Fdashboard%3Fpage%3D2");
+    ).toHaveAttribute("href", "/signup?next=%2Flinks%3Fpage%3D2");
   });
 
   it("links to forgot password, keeping the typed email", async () => {
