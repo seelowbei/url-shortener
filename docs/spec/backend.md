@@ -54,7 +54,7 @@ services/
   users/destroy.rb                confirm (password or Google sub) → User#close_account! (links: update_all
                                   deleted_at, user_id nil, destination "") → :confirmation_failed | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email when Google owns the address
-                                  (else :account_exists) / create (+ welcome email); each sets legal_accepted_at
+                                  (else :account_exists) / create (+ welcome email, sets legal_accepted_at)
                                   → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable

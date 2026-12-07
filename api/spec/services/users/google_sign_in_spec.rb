@@ -35,13 +35,10 @@ RSpec.describe Users::GoogleSignIn do
       expect(user.reload.email).to eq("old@example.com")
     end
 
-    it "records the agreement again" do
-      user.update!(legal_accepted_at: 1.week.ago)
-      freeze_time
+    it "keeps the agreement recorded at sign-up" do
+      user.update!(legal_accepted_at: 1.week.ago.round)
 
-      result
-
-      expect(user.reload.legal_accepted_at).to eq(Time.current)
+      expect { result }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "keeps the sessions and sends no email" do
@@ -63,12 +60,10 @@ RSpec.describe Users::GoogleSignIn do
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
     end
 
-    it "records the agreement" do
-      freeze_time
+    it "keeps the agreement recorded at sign-up" do
+      user.update!(legal_accepted_at: 1.week.ago.round)
 
-      result
-
-      expect(user.reload.legal_accepted_at).to eq(Time.current)
+      expect { result }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "deletes the user's sessions" do

@@ -149,13 +149,18 @@ RSpec.describe "Google sessions API", type: :request do
       expect(Session.sole.user).to eq(user)
     end
 
-    it "records when the user agreed to the terms and privacy policy on every Google login" do
-      user = create(:user, google_uid: "google-sub", password: nil, legal_accepted_at: 1.week.ago)
+    it "records the agreement when Google login creates the account" do
       freeze_time
 
       log_in_with_google
 
-      expect(user.reload.legal_accepted_at).to eq(Time.current)
+      expect(User.sole.legal_accepted_at).to eq(Time.current)
+    end
+
+    it "keeps the agreement recorded at sign-up on a later Google login" do
+      user = create(:user, google_uid: "google-sub", password: nil, legal_accepted_at: 1.week.ago.round)
+
+      expect { log_in_with_google }.not_to change { user.reload.legal_accepted_at }
     end
 
     it "links a Gmail password account, removes its password and ends its other sessions" do
