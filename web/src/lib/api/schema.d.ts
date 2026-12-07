@@ -547,7 +547,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid URL or alias (validation_failed), or alias taken (alias_taken) */
+            /** @description invalid URL or alias (validation_failed), alias taken (alias_taken), or URL flagged by Safe Browsing (unsafe_url) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -701,7 +701,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid destination URL (validation_failed) */
+            /** @description invalid destination URL (validation_failed), or URL flagged by Safe Browsing (unsafe_url) */
             422: {
                 headers: {
                     [name: string]: unknown;
