@@ -7,6 +7,7 @@ type ErrorBody = Schemas["Error"];
 type User = Schemas["User"];
 type Link = Schemas["Link"];
 type LinkPage = Schemas["LinkPage"];
+type LinkStats = Schemas["LinkStats"];
 
 export const testUser: User = { email: "user@example.com", has_password: true };
 export const googleUser: User = { email: testUser.email, has_password: false };
@@ -23,6 +24,42 @@ export function testLink(overrides: Partial<Link> = {}): Link {
     stats_public: false,
     status: "active",
     created_at: "2026-12-04T08:00:00Z",
+    ...overrides,
+  };
+}
+
+export function testStats(
+  range: LinkStats["range"] = "30d",
+  overrides: Partial<LinkStats> = {},
+): LinkStats {
+  const days = { "7d": 7, "30d": 30, "90d": 90 }[range];
+  const timeseries = Array.from({ length: days }, (_, index) => ({
+    date: new Date(Date.UTC(2026, 11, 7 - (days - 1) + index))
+      .toISOString()
+      .slice(0, 10),
+    clicks: index === days - 1 ? 12 : 0,
+  }));
+  return {
+    range,
+    total_clicks: 12,
+    unique_visitors: 9,
+    timeseries,
+    referrers: [
+      { domain: "t.co", clicks: 8 },
+      { domain: "$direct", clicks: 4 },
+    ],
+    countries: [
+      { code: "SG", clicks: 10 },
+      { code: null, clicks: 2 },
+    ],
+    devices: [
+      { type: "Mobile", clicks: 7 },
+      { type: "Desktop", clicks: 5 },
+    ],
+    browsers: [
+      { name: "Safari", clicks: 7 },
+      { name: "Chrome", clicks: 5 },
+    ],
     ...overrides,
   };
 }
@@ -91,6 +128,15 @@ export const handlers = [
           short_url: `http://localhost:3000/${params.code}`,
         }),
       ),
+  ),
+  http.get<{ code: string }, never, LinkStats | ErrorBody>(
+    "/api/links/:code/stats",
+    ({ request }) => {
+      const range = new URL(request.url).searchParams.get("range");
+      return HttpResponse.json(
+        testStats(range === "7d" || range === "90d" ? range : "30d"),
+      );
+    },
   ),
   http.patch<{ code: string }, Schemas["LinkUpdate"], Link | ErrorBody>(
     "/api/links/:code",

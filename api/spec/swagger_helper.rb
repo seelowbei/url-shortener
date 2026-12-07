@@ -117,6 +117,63 @@ RSpec.configure do |config|
               }
             }
           },
+          LinkStats: {
+            type: :object,
+            required: %w[range total_clicks unique_visitors timeseries referrers countries devices browsers],
+            description: "Clicks in the range, from PostHog; cached for 60 seconds per link and range",
+            properties: {
+              range: { type: :string, enum: %w[7d 30d 90d] },
+              total_clicks: { type: :integer, minimum: 0 },
+              unique_visitors: { type: :integer, minimum: 0, description: "Approximate: visitor hashes change daily" },
+              timeseries: {
+                type: :array,
+                description: "One entry per UTC day of the range, oldest first, today last",
+                items: {
+                  type: :object,
+                  required: %w[date clicks],
+                  properties: { date: { type: :string, format: :date }, clicks: { type: :integer, minimum: 0 } }
+                }
+              },
+              referrers: {
+                type: :array,
+                description: "Top 10 referring domains; $direct when there was no usable referrer",
+                items: {
+                  type: :object,
+                  required: %w[domain clicks],
+                  properties: { domain: { type: :string, example: "t.co" }, clicks: { type: :integer, minimum: 0 } }
+                }
+              },
+              countries: {
+                type: :array,
+                description: "Top 10 countries; code is null when GeoIP found none",
+                items: {
+                  type: :object,
+                  required: %w[code clicks],
+                  properties: {
+                    code: { type: :string, nullable: true, example: "SG", description: "ISO 3166-1 alpha-2" },
+                    clicks: { type: :integer, minimum: 0 }
+                  }
+                }
+              },
+              devices: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[type clicks],
+                  properties: { type: { type: :string, example: "Mobile" }, clicks: { type: :integer, minimum: 0 } }
+                }
+              },
+              browsers: {
+                type: :array,
+                description: "Top 10",
+                items: {
+                  type: :object,
+                  required: %w[name clicks],
+                  properties: { name: { type: :string, example: "Chrome" }, clicks: { type: :integer, minimum: 0 } }
+                }
+              }
+            }
+          },
           User: {
             type: :object,
             required: %w[email has_password],

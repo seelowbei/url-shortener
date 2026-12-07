@@ -714,6 +714,67 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/links/{code}/stats":
+    parameters:
+    - name: code
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Case-sensitive
+    get:
+      summary: Link analytics
+      tags:
+      - Links
+      operationId: getLinkStats
+      description: Clicks, unique visitors, a daily timeseries and the top referrers,
+        countries, devices and browsers over the range, for the link's owner only.
+        Another user's, an anonymous, a deleted and an unknown code all get the same
+        404. Results are cached for 60 seconds per link and range.
+      security:
+      - session_cookie: []
+      parameters:
+      - name: range
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+        description: Defaults to 30d
+      responses:
+        '200':
+          description: the link's analytics
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/LinkStats"
+        '400':
+          description: range is not 7d, 30d or 90d (bad_request)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing, invalid or expired session (unauthenticated)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: not the user's link, deleted or unknown (not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: PostHog failed or timed out (analytics_unavailable)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
 components:
   securitySchemes:
     session_cookie:
@@ -874,6 +935,110 @@ components:
               description: A disabled link answers 404 until enabled again
             stats_public:
               type: boolean
+    LinkStats:
+      type: object
+      required:
+      - range
+      - total_clicks
+      - unique_visitors
+      - timeseries
+      - referrers
+      - countries
+      - devices
+      - browsers
+      description: Clicks in the range, from PostHog; cached for 60 seconds per link
+        and range
+      properties:
+        range:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+        total_clicks:
+          type: integer
+          minimum: 0
+        unique_visitors:
+          type: integer
+          minimum: 0
+          description: 'Approximate: visitor hashes change daily'
+        timeseries:
+          type: array
+          description: One entry per UTC day of the range, oldest first, today last
+          items:
+            type: object
+            required:
+            - date
+            - clicks
+            properties:
+              date:
+                type: string
+                format: date
+              clicks:
+                type: integer
+                minimum: 0
+        referrers:
+          type: array
+          description: Top 10 referring domains; $direct when there was no usable
+            referrer
+          items:
+            type: object
+            required:
+            - domain
+            - clicks
+            properties:
+              domain:
+                type: string
+                example: t.co
+              clicks:
+                type: integer
+                minimum: 0
+        countries:
+          type: array
+          description: Top 10 countries; code is null when GeoIP found none
+          items:
+            type: object
+            required:
+            - code
+            - clicks
+            properties:
+              code:
+                type: string
+                nullable: true
+                example: SG
+                description: ISO 3166-1 alpha-2
+              clicks:
+                type: integer
+                minimum: 0
+        devices:
+          type: array
+          items:
+            type: object
+            required:
+            - type
+            - clicks
+            properties:
+              type:
+                type: string
+                example: Mobile
+              clicks:
+                type: integer
+                minimum: 0
+        browsers:
+          type: array
+          description: Top 10
+          items:
+            type: object
+            required:
+            - name
+            - clicks
+            properties:
+              name:
+                type: string
+                example: Chrome
+              clicks:
+                type: integer
+                minimum: 0
     User:
       type: object
       required:

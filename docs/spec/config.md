@@ -14,10 +14,11 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | its own key pair | its own key pair |
 | `KAMAL_REGISTRY_PASSWORD` | its own GHCR token | its own GHCR token |
 | `POSTHOG_PROJECT_API_KEY` | the staging project's key | the production project's key |
+| `POSTHOG_SECRET_API_KEY`, `POSTHOG_PROJECT_ID` | a project secret API key of the staging project with only the `endpoint:read` scope, and that project's ID | the same for the production project |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | same value in both (CI credentials, not app secrets) | same value in both |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | yes | – (`console.cellow.space` is public) |
 
-`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. `POSTHOG_PROJECT_API_KEY` comes with step 6. Keys for later features (PostHog query, Safe Browsing, Mission Control) are added to both in the build steps that use them.
+`production` has you as required reviewer and only allows deployments from `main`. `staging` has no protection rules. `SENTRY_DSN` (the Rails project's DSN, same value in both; optional) came with step 2.9. `API_PROXY_TOKEN` (optional) came with step 3: a different value per environment, and the same value in Vercel for that environment. `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` come with step 4.2. `POSTHOG_PROJECT_API_KEY` comes with step 6, `POSTHOG_SECRET_API_KEY` and `POSTHOG_PROJECT_ID` with step 7. Keys for later features (Safe Browsing, Mission Control) are added to both in the build steps that use them.
 
 | Var | Where |
 |---|---|
@@ -29,7 +30,7 @@ Values differ per environment ([environments and release flow](delivery.md#envir
 | `SECRET_KEY_BASE` (different per environment, from `bin/rails secret`; signs cookies and seeds the visitor-hash salt) | api (Kamal secret, GitHub environment secret) |
 | `KAMAL_REGISTRY_PASSWORD` (GHCR token, `write:packages`, one per environment) | api (Kamal secret, GitHub environment secret) |
 | `POSTHOG_PROJECT_API_KEY` (the write-only project key; a separate PostHog project per environment, so staging never writes into production's analytics), `POSTHOG_HOST` (`https://us.i.posthog.com`, also the default) | api (capture; the key is a Kamal secret and a GitHub environment secret in `staging` and `production`, the host a clear value in `config/deploy.yml`) |
-| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` (that environment's project) | api (query, never sent to the browser) |
+| `POSTHOG_SECRET_API_KEY` (a project secret API key of that environment's project, `endpoint:read` scope only; not tied to a user), `POSTHOG_PROJECT_ID` (that environment's project), `POSTHOG_QUERY_HOST` (`https://us.posthog.com`, also the default: Endpoints run on the app host, not the ingestion host) | api (stats queries, never sent to the browser; the key and ID are Kamal secrets and GitHub environment secrets in `staging` and `production`, required by `ANALYTICS_ADAPTER=posthog`; the host a clear value in `config/deploy.yml`) |
 | `SAFE_BROWSING_API_KEY` | api |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` (SMTP user name and password; a separate key pair per environment, from a Mailjet sub-account API key for staging, so staging never holds production's; both environments share the account's 200-a-day free quota; required in production) | api (Kamal secret, GitHub environment secret in `staging` and `production`) |
 | `MAIL_FROM` (sender address and name: production `Cellow URL Shortener <no-reply@cellow.space>`, staging `Cellow URL Shortener Staging <no-reply-staging@cellow.space>`; dev default `no-reply@localhost`) | api (clear value in `config/deploy.<destination>.yml`) |

@@ -22,7 +22,7 @@ Browser ──► Next.js on Vercel (console.cellow.space)
 Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rails API (AWS EC2 t4g, Docker)
                                                            │   302 + enqueue ClickJob
                                          Solid Queue ──────┼──► PostHog capture
-                                         Stats request ────┼──► PostHog Query API (HogQL), cached
+                                         Stats request ────┼──► PostHog Endpoints (HogQL), cached
                                          Link create ──────┼──► Google Safe Browsing
                                                            └──► Postgres 17 (Kamal accessory, same VM)
 ```

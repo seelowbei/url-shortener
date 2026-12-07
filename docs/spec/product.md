@@ -109,7 +109,7 @@ What the app does and how each feature is accepted.
 
 Each environment has its own PostHog project (staging and production). In both, enable GeoIP and "discard client IP data". Check that GeoIP country is still populated when the IP is discarded.
 
-**Query:** `GET /api/links/:code/stats?range=7d|30d|90d` → Rails runs HogQL against the PostHog Query API (personal API key, server-side only). The result is cached in Solid Cache for 60 s per `(link, range)`.
+**Query:** `GET /api/links/:code/stats?range=7d|30d|90d` → Rails runs HogQL queries saved as PostHog Endpoints (project secret API key, server-side only). The result is cached in Solid Cache for 60 s per `(link, range)`.
 
 ```json
 {

@@ -11,7 +11,7 @@ async function expectNoSeriousViolations(page: Page) {
   expect(serious).toEqual([]);
 }
 
-test("shorten, sign up, and see the new link on the dashboard", async ({
+test("shorten, sign up, see the new link on the dashboard and its stats", async ({
   page,
 }) => {
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -47,4 +47,29 @@ test("shorten, sign up, and see the new link on the dashboard", async ({
   await expect(table.getByRole("cell", { name: dashboardUrl })).toBeVisible();
   await expect(table.getByText(anonymousUrl)).toHaveCount(0);
   await expectNoSeriousViolations(page);
+
+  await table
+    .getByRole("row")
+    .filter({ hasText: dashboardUrl })
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(/\/links\//);
+  const analytics = page.getByRole("region", { name: "Analytics" });
+  await expect(analytics.getByText("Total clicks")).toBeVisible();
+  await expect(analytics.getByText("Total clicks").locator("..")).toHaveText(
+    /Total clicks\s*[\d,]+/,
+  );
+  await expect(analytics.getByText("Clicks over time")).toBeVisible();
+  await expect(
+    analytics.getByRole("button", { name: "30 days" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expectNoSeriousViolations(page);
+
+  await analytics.getByRole("button", { name: "7 days" }).click();
+  await expect(page).toHaveURL(/[?&]range=7d/);
+  await expect(
+    analytics.getByRole("button", { name: "7 days" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(analytics.getByText("Total clicks")).toBeVisible();
+  await expect(analytics.getByRole("alert")).toHaveCount(0);
 });
