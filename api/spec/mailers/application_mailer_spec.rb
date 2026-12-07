@@ -5,8 +5,8 @@ RSpec.describe ApplicationMailer do
 
   before do
     stub_const("ProbeMailer", Class.new(ApplicationMailer) do
-      def probe
-        mail(to: "someone@example.com", subject: "Probe", body: "Hello")
+      def probe(to = "someone@cellow.space")
+        mail(to:, subject: "Probe", body: "Hello")
       end
     end)
   end
@@ -17,6 +17,22 @@ RSpec.describe ApplicationMailer do
     expect(message.from).to eq([ Rails.configuration.x.mail_from ])
     expect(message["X-Mailjet-TrackOpen"].value).to eq("0")
     expect(message["X-Mailjet-TrackClick"].value).to eq("0")
+  end
+
+  it "delivers to a real domain" do
+    expect { ProbeMailer.probe.deliver_now }.to change(ActionMailer::Base.deliveries, :count).by(1)
+  end
+
+  it "doesn't deliver to reserved domains" do
+    %w[e2e@example.com a@mail.example.org b@site.test c@x.invalid d@localhost e@corp.example].each do |to|
+      expect { ProbeMailer.probe(to).deliver_now }.not_to change(ActionMailer::Base.deliveries, :count)
+    end
+  end
+
+  it "delivers lookalike domains" do
+    %w[a@example.co b@myexample.com c@testing.io].each do |to|
+      expect { ProbeMailer.probe(to).deliver_now }.to change(ActionMailer::Base.deliveries, :count).by(1)
+    end
   end
 
   it "delivers later on the mailers queue" do

@@ -9,6 +9,8 @@ class User < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :links
 
+  scope :reserved_email, -> { where("email ~* ?", ReservedDomain::EMAIL_SQL_PATTERN) }
+
   normalizes :email, with: ->(email) { email.strip.downcase }
 
   validates :email, presence: true, length: { maximum: EMAIL_MAX_LENGTH }
@@ -34,6 +36,16 @@ class User < ApplicationRecord
 
   def self.email_taken?(error)
     error.message.include?(EMAIL_INDEX)
+  end
+
+  def close_account!
+    transaction do
+      lock!
+      now = Time.current
+      links.update_all(deleted_at: now, user_id: nil, destination_url: "", updated_at: now)
+      sessions.delete_all
+      destroy!
+    end
   end
 
   private

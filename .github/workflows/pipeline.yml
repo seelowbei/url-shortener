@@ -193,8 +193,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      # The CI e2e test against staging. It signs up a new @example.com user each run, so Mailjet
-      # gets one undeliverable welcome email per run (see delivery.md).
       - name: E2E against staging (Playwright)
         if: steps.staging.outputs.online == 'true'
         working-directory: web

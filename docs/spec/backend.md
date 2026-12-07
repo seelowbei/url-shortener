@@ -30,10 +30,13 @@ controllers/
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
   redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
 models/
-  link.rb                         validations, scopes (live, flagged, needs_rescan), code and URL normalization
+  link.rb                         validations, scopes (live, flagged, needs_rescan, anonymous, reserved_destination), code and URL normalization
   url_normalizer.rb               percent-encodes non-ASCII characters after the host
   short_code.rb                   7-char base62 (SecureRandom), never a reserved word
-  user.rb, session.rb, current.rb   User: password required unless google_uid is set; reset token (15 min)
+  user.rb, session.rb, current.rb   User: password required unless google_uid is set; reset token (15 min);
+                                  close_account! (lock, detach and soft-delete links, delete sessions and the user)
+  reserved_domain.rb              reserved test domains (example.com/.net/.org, .example, .test, .invalid,
+                                  .localhost): an email regexp, and Postgres patterns for emails and URLs
 services/
   application_service.rb          base class: .call(*args, **kwargs), success / failure Result helpers
   result.rb                       Result = Data.define(:value, :error) { success? }
@@ -48,9 +51,8 @@ services/
                                   delete every session (the controller starts a new one), enqueue the
                                   "password changed" email
                                   → :confirmation_failed | :invalid
-  users/destroy.rb                confirm (password or Google sub) → lock the user, detach and soft-delete
-                                  their links (update_all: deleted_at, user_id nil, destination ""), delete
-                                  sessions and the user → :confirmation_failed | :unavailable
+  users/destroy.rb                confirm (password or Google sub) → User#close_account! (links: update_all
+                                  deleted_at, user_id nil, destination "") → :confirmation_failed | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email when Google owns the address
                                   (else :account_exists) / create (+ welcome email)
                                   → value: the user and whether linking removed a password
@@ -66,11 +68,11 @@ services/
   visitor.rb                      daily-salted visitor hash, bot detection, UA parsing (browser gem)
 serializers/                      Alba: LinkResource, StatsResource, UserResource
 mailers/
-  application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off
+  application_mailer.rb           from MAIL_FROM, Mailjet tracking headers off, skip reserved domains
   user_mailer.rb                  welcome
   passwords_mailer.rb             reset (link to APP_ORIGIN/reset-password#token=…), changed
 jobs/
-  click_job.rb, scan_link_job.rb, rescan_links_job.rb
+  click_job.rb, scan_link_job.rb, rescan_links_job.rb, purge_test_data_job.rb
 views/pages/                      not_found.html.erb, interstitial.html.erb
 views/user_mailer/, views/passwords_mailer/, views/layouts/mailer.*   HTML + text part for each email
 ```
@@ -148,6 +150,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 | `ClickJob` | `analytics` | `Link.update_counters(link_id, clicks_count: 1)` on the first execution only (a retry never counts a click twice), then `Analytics.adapter.capture(...)` with `timestamp: occurred_at`. `retry_on Analytics::CaptureFailed` (PostHog unreachable or not accepting the event) ×5 with growing delays, then logged and discarded (a lost analytics event is acceptable; the counter is already incremented). `self.log_arguments = false`, because its arguments hold the visitor's IP and user agent and Active Job logs arguments at info level. |
 | `ScanLinkJob` | `default` | Rescans a `pending` link. `retry_on` Safe Browsing errors with growing delays. A match → `flagged`. |
 | `RescanLinksJob` | `default` | Nightly (`config/recurring.yml`). `Link.needs_rescan` (not scanned in 7 days) in batches of 500 → one Safe Browsing call per batch. |
+| `PurgeTestDataJob` | `default` | Daily at 4am (`config/recurring.yml`), and does nothing unless `APP_ENV` is `staging`. For data created more than a day ago (the staging e2e runs): hard-deletes the links of accounts on reserved domains (`User.reserved_email`) and closes those accounts with `User#close_account!`, and hard-deletes anonymous links to reserved domains (`Link.anonymous.reserved_destination`). |
 
 - Finished jobs are cleared by Solid Queue's recurring cleanup task (keeps 1 day).
 - **Mission Control – Jobs** at `/jobs`, behind HTTP basic auth (`MISSION_CONTROL_USER` / `_PASSWORD`), for inspecting queues, failed jobs and retries.
@@ -156,6 +159,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - **Delivery:** Action Mailer's built-in `:smtp` method, no Mailjet gem: `in-v3.mailjet.com`, port 587 with STARTTLS required, user name `MAILJET_API_KEY`, password `MAILJET_SECRET_KEY`. EC2 only blocks outbound port 25, and the security group allows all egress.
 - **Environments:** `:smtp` in production (staging and prod, each with its own Mailjet keys), `:letter_opener_web` in development (open `/letter_opener` to read sent mail), `:test` in test. Mailer previews live in `spec/mailers/previews`.
 - **Always `deliver_later`**, on the `mailers` queue. Jobs are enqueued after the transaction commits, so a rolled-back sign-up sends nothing. `ApplicationMailer` uses a delivery job that retries SMTP and network errors 5 times with growing delays, then gives up (the user can ask again).
+- `ApplicationMailer` drops mail whose recipients are all on reserved domains (`ReservedDomain`), so test sign-ups such as the staging e2e run don't bounce in Mailjet.
 - Job arguments are the user (a GlobalID) only. The reset token is generated in the mailer when the job runs, so it's never stored in Solid Queue or logged.
 - `ApplicationMailer` sets `X-Mailjet-TrackOpen: 0` and `X-Mailjet-TrackClick: 0` on every message (tracking is also off in the Mailjet account), and links use `APP_ORIGIN`.
 - Request parameter logs filter `passw`, `email`, `token`, `credential` (the Google ID token, which carries the user's email and would log anyone in until it expires) and the rest of `filter_parameter_logging.rb`.
