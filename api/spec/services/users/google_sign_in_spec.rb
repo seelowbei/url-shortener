@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Users::GoogleSignIn do
+  include ActiveSupport::Testing::TimeHelpers
+
   subject(:result) { described_class.call(credential: "id-token") }
 
   let(:identity) { Google::IdTokenVerifier::Identity.new(uid: "google-sub", email: "user@example.com") }
@@ -14,6 +16,12 @@ RSpec.describe Users::GoogleSignIn do
       expect(result.value.password_removed).to be(false)
     end
 
+    it "records when the user agreed to the terms and privacy policy" do
+      freeze_time
+
+      expect(result.value.user.legal_accepted_at).to eq(Time.current)
+    end
+
     it "enqueues the welcome email" do
       expect { result }.to have_enqueued_mail(UserMailer, :welcome).with(params: { user: an_instance_of(User) }, args: [])
     end
@@ -25,6 +33,15 @@ RSpec.describe Users::GoogleSignIn do
     it "finds the user by Google account ID, not email address" do
       expect(result.value).to have_attributes(user:, password_removed: false)
       expect(user.reload.email).to eq("old@example.com")
+    end
+
+    it "records the agreement again" do
+      user.update!(legal_accepted_at: 1.week.ago)
+      freeze_time
+
+      result
+
+      expect(user.reload.legal_accepted_at).to eq(Time.current)
     end
 
     it "keeps the sessions and sends no email" do
@@ -44,6 +61,14 @@ RSpec.describe Users::GoogleSignIn do
     it "links the Google account and removes the password" do
       expect(result.value).to have_attributes(user:, password_removed: true)
       expect(user.reload).to have_attributes(google_uid: "google-sub", password_digest: nil)
+    end
+
+    it "records the agreement" do
+      freeze_time
+
+      result
+
+      expect(user.reload.legal_accepted_at).to eq(Time.current)
     end
 
     it "deletes the user's sessions" do
@@ -74,7 +99,7 @@ RSpec.describe Users::GoogleSignIn do
 
     it "fails with account_exists and changes nothing" do
       expect(result.error).to eq(:account_exists)
-      expect(user.reload).to have_attributes(google_uid: nil, password_digest: be_present)
+      expect(user.reload).to have_attributes(google_uid: nil, password_digest: be_present, legal_accepted_at: nil)
       expect(Session).to exist(session.id)
     end
 
