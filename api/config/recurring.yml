@@ -19,6 +19,9 @@ production:
   rescan_links:
     class: RescanLinksJob
     schedule: every day at 2am
+  purge_expired_links:
+    class: PurgeExpiredLinksJob
+    schedule: every hour at minute 25
   purge_test_data:
     class: PurgeTestDataJob
     schedule: every day at 4am

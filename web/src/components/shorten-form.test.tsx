@@ -74,6 +74,23 @@ describe("ShortenForm", () => {
     );
   });
 
+  it("says when an anonymous link expires", async () => {
+    respondWith(() =>
+      HttpResponse.json(testLink({ expires_at: "2026-12-11T08:00:00Z" }), {
+        status: 201,
+      }),
+    );
+
+    await submit();
+
+    const expiry = await screen.findByText(/^Expires/);
+    expect(expiry).toHaveTextContent("Sign up to keep your links.");
+    expect(expiry.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-12-11T08:00:00Z",
+    );
+  });
+
   it("sends the alias when one is given", async () => {
     const bodies = respondWith(() =>
       errorResponse(422, "validation_failed", "Nope."),
@@ -207,6 +224,32 @@ describe("ShortenForm", () => {
         expect(bodies).toEqual([
           { link: { url: longUrl, analytics_enabled: false } },
         ]),
+      );
+    });
+
+    it("explains the limit on links with analytics on", async () => {
+      renderWithQuery(<ShortenForm />);
+
+      expect(
+        await screen.findByRole("switch", { name: "Track clicks" }),
+      ).toHaveAccessibleDescription(/Up to 3 links can have it on\.$/);
+    });
+
+    it("says when the analytics limit is reached", async () => {
+      respondWith(() =>
+        errorResponse(422, "tracking_limit_reached", "Limit reached", {
+          analytics_enabled: ["can be on for at most 3 links at a time"],
+        }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      await user.click(
+        await screen.findByRole("switch", { name: "Track clicks" }),
+      );
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You've reached your limit of links with analytics on.",
       );
     });
 

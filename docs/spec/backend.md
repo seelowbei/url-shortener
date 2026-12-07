@@ -90,6 +90,7 @@ else
 end
 ```
 - Services inherit from `ApplicationService`, which defines the single `.call` method. Each declares its arguments in `initialize` and implements `#call`, returning a `Result` through the private `success` / `failure` helpers. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
+- The tracked-links limit is a `Link` validation (`analytics_enabled`, `:limit_reached`). `Links::Create` and `Links::Update` save under `user.with_lock` when turning analytics on, so two concurrent requests can't both pass the count; the services return `:tracking_limit_reached`.
 - No service for simple reads or toggles. `Current.user.links.live.find_by!(code:)` and `link.update!(disabled_at: …)` stay in the controller. The one exception is the redirect lookup, `Links::FindForRedirect`.
 
 ## Request handling
@@ -135,8 +136,8 @@ end
 The reserved-words list ([reserved words](product.md#shorten-a-url)) includes every top-level path above (`api`, `up`, `jobs`, …) so an alias can never shadow a route.
 
 ## Redirect hot path (`RedirectsController#show`)
-1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :user_id, :analytics_enabled, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
-2. Missing, deleted or disabled → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
+1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :user_id, :analytics_enabled, :created_at, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
+2. Missing, deleted, disabled or expired (an anonymous link 7 days old, `Link#expired?`, checked in memory) → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
 3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted. Anonymous links and links with analytics off (`Link#tracks_clicks?`, which needs both an owner and `analytics_enabled`) skip this step and the next: they are never tracked.
 4. `ClickJob.perform_later(link_id:, link_code:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue. The user agent and referrer are forced to valid UTF-8 and capped at 1 KB first.
 5. `redirect_to result.value.destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
@@ -150,6 +151,7 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 | `ClickJob` | `analytics` | `Link.update_counters(link_id, clicks_count: 1)` on the first execution only (a retry never counts a click twice), then `Analytics.adapter.capture(...)` with `timestamp: occurred_at`. `retry_on Analytics::CaptureFailed` (PostHog unreachable or not accepting the event) ×5 with growing delays, then logged and discarded (a lost analytics event is acceptable; the counter is already incremented). `self.log_arguments = false`, because its arguments hold the visitor's IP and user agent and Active Job logs arguments at info level. |
 | `ScanLinkJob` | `default` | Enqueued when a create or edit saves a link as `pending`. Rescans it if still `pending`. `retry_on UrlSafety::Unavailable` ×8 with growing delays, then left `pending` for the nightly rescan. A match → `flagged`. A destination edited during the lookup keeps its own pending scan. |
 | `RescanLinksJob` | `default` | Nightly at 2am (`config/recurring.yml`). `Link.needs_rescan` (live, never scanned or not in 7 days) in batches of 500 → one Safe Browsing call per batch. A match flags the link (keeping the first `flagged_at`); no match marks it `clean` and clears an old flag. `retry_on UrlSafety::Unavailable`; batches already scanned aren't repeated. |
+| `PurgeExpiredLinksJob` | `default` | Hourly (`config/recurring.yml`): hard-deletes `Link.expired`, live anonymous links at least 7 days old, in batches. Detached links of closed accounts have `deleted_at` set, so they stay and their codes stay taken. |
 | `PurgeTestDataJob` | `default` | Daily at 4am (`config/recurring.yml`), and does nothing unless `APP_ENV` is `staging`. For data created more than a day ago (the staging e2e runs): hard-deletes the links of accounts on reserved domains (`User.reserved_email`) and closes those accounts with `User#close_account!`, and hard-deletes anonymous links to reserved domains (`Link.anonymous.reserved_destination`). |
 
 - Finished jobs are cleared by Solid Queue's recurring cleanup task (keeps 1 day).

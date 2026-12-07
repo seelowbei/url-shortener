@@ -136,6 +136,7 @@ jobs:
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
+          UNLIMITED_TRACKING_EMAILS: ${{ secrets.UNLIMITED_TRACKING_EMAILS }}
         run: bin/kamal deploy -d staging --skip-push --version="$GITHUB_SHA"
 
       # A preview deploy (Preview env, so API_ORIGIN is the staging API), then the staging alias.
@@ -335,6 +336,7 @@ jobs:
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
+          UNLIMITED_TRACKING_EMAILS: ${{ secrets.UNLIMITED_TRACKING_EMAILS }}
         run: bin/kamal deploy -d production --skip-push --version="$GITHUB_SHA"
 
       # A production deploy of the same commit (Production env, so API_ORIGIN is the prod API).

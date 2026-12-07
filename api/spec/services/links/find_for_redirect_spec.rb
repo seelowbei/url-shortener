@@ -23,7 +23,7 @@ RSpec.describe Links::FindForRedirect do
 
       it "loads only the columns a redirect needs" do
         expect(result.value.attributes.keys)
-          .to contain_exactly("id", "user_id", "analytics_enabled", "code", "destination_url", "disabled_at", "flagged_at")
+          .to contain_exactly("id", "user_id", "analytics_enabled", "created_at", "code", "destination_url", "disabled_at", "flagged_at")
       end
     end
 

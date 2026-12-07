@@ -167,6 +167,7 @@ describe("useSignup", () => {
     expect(client.getQueryData(meQueryKey)).toEqual({
       email: "new@example.com",
       has_password: true,
+      tracked_links_limit: 3,
     });
   });
 
