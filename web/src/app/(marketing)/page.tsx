@@ -9,13 +9,14 @@ export default function Home() {
             aria-hidden="true"
             className="size-1.5 rounded-full bg-brand-accent"
           />
-          Free short links. Sign up for click stats.
+          Free short links. Sign up to keep them and see click stats.
         </p>
         <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-6xl">
           Shorten a link
         </h1>
         <p className="text-lg text-muted-foreground">
-          Paste a long URL to get a short one you can share.
+          Paste a long URL to get a short one you can share. Links made without
+          an account expire after 7 days.
         </p>
       </div>
       <div className="w-full max-w-2xl rounded-2xl border bg-card p-5 shadow-xl shadow-black/5 sm:p-6 dark:shadow-black/40">

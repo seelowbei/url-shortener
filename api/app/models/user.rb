@@ -34,6 +34,14 @@ class User < ApplicationRecord
     end
   end
 
+  def unlimited_tracking?
+    Rails.configuration.x.unlimited_tracking_emails.include?(email)
+  end
+
+  def tracked_links_limit
+    Link::TRACKED_LIMIT unless unlimited_tracking?
+  end
+
   def self.email_taken?(error)
     error.message.include?(EMAIL_INDEX)
   end

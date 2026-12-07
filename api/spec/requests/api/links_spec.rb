@@ -48,6 +48,8 @@ RSpec.describe "Links API", type: :request do
       tags "Links"
       operationId "createLink"
       description "Open to anonymous users; a logged-in user's link belongs to their account. " \
+        "An anonymous link expires 7 days after creation: it answers 404 and is then deleted. " \
+        "A user may have analytics on for at most tracked_links_limit live links (422 tracking_limit_reached). " \
         "Rate limited to 10 creates a minute per client when anonymous and 60 per user when logged in. " \
         "An invalid or expired session cookie is treated as anonymous. " \
         "State-changing requests must send an allowed Origin header."
@@ -75,7 +77,8 @@ RSpec.describe "Links API", type: :request do
             "clicks_count" => 0,
             "analytics_enabled" => false,
             "status" => "active",
-            "created_at" => link.created_at.as_json
+            "created_at" => link.created_at.as_json,
+            "expires_at" => (link.created_at + 7.days).as_json
           )
         end
       end
@@ -179,8 +182,9 @@ RSpec.describe "Links API", type: :request do
     patch "Edit a link" do
       tags "Links"
       operationId "updateLink"
-      description "Change the destination, or disable or enable the link. A new destination is validated like a new " \
-        "link and scanned again. Must send an allowed Origin header."
+      description "Change the destination, disable or enable the link, or turn analytics on or off. A new destination " \
+        "is validated like a new link and scanned again. Turning analytics on past tracked_links_limit gets 422 " \
+        "tracking_limit_reached. Must send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
       security [ session_cookie: [] ]
@@ -497,7 +501,8 @@ RSpec.describe "Links API", type: :request do
         "clicks_count" => 7,
         "analytics_enabled" => false,
         "status" => "active",
-        "created_at" => link.created_at.as_json
+        "created_at" => link.created_at.as_json,
+        "expires_at" => nil
       )
     end
 
@@ -581,6 +586,36 @@ RSpec.describe "Links API", type: :request do
 
         expect(response).to have_http_status(:not_found)
         expect(link.reload).to have_attributes(destination_url: "https://example.com/page", scan_status: "clean")
+      end
+    end
+
+    context "when turning analytics on while three other links have it" do
+      let(:params) { { link: { analytics_enabled: true } } }
+
+      before { create_list(:link, 3, user:, analytics_enabled: true) }
+
+      it "refuses with tracking_limit_reached and keeps analytics off" do
+        update_link
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.dig("error", "code")).to eq("tracking_limit_reached")
+        expect(link.reload.analytics_enabled).to be(false)
+      end
+    end
+
+    context "when turning analytics on while only deleted or other users' links have it" do
+      let(:params) { { link: { analytics_enabled: true } } }
+
+      before do
+        create_list(:link, 3, :deleted, user:, analytics_enabled: true)
+        create_list(:link, 3, user: create(:user), analytics_enabled: true)
+      end
+
+      it "turns it on" do
+        update_link
+
+        expect(response).to have_http_status(:ok)
+        expect(link.reload.analytics_enabled).to be(true)
       end
     end
 
@@ -1084,7 +1119,7 @@ RSpec.describe "Links API", type: :request do
         create_link
 
         expect(response.parsed_body.keys).to contain_exactly(
-          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "analytics_enabled", "status", "created_at"
+          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "analytics_enabled", "status", "created_at", "expires_at"
         )
       end
 
@@ -1101,6 +1136,55 @@ RSpec.describe "Links API", type: :request do
           create_link
 
           expect([ response.parsed_body["analytics_enabled"], Link.sole.analytics_enabled ]).to eq([ true, true ])
+        end
+
+        it "never expires" do
+          create_link
+
+          expect(response.parsed_body["expires_at"]).to be_nil
+        end
+      end
+
+      context "with analytics on when three links already have it" do
+        let(:params) { { link: { url: "https://example.com/page", analytics_enabled: true } } }
+
+        before { create_list(:link, 3, user: user_session.user, analytics_enabled: true) }
+
+        it "refuses with tracking_limit_reached and saves nothing" do
+          expect { create_link }.not_to change(Link, :count)
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body["error"]).to include(
+            "code" => "tracking_limit_reached",
+            "fields" => { "analytics_enabled" => [ "can be on for at most 3 links at a time" ] }
+          )
+        end
+
+        it "still creates the link with analytics off" do
+          post "/api/links", params: { link: { url: "https://example.com/page" } }, headers:, as: :json
+
+          expect(response).to have_http_status(:created)
+        end
+      end
+
+      context "with analytics on for an unlimited account" do
+        let(:params) { { link: { url: "https://example.com/page", analytics_enabled: true } } }
+
+        around do |example|
+          original = Rails.configuration.x.unlimited_tracking_emails
+          Rails.configuration.x.unlimited_tracking_emails = [ user_session.user.email ]
+          example.run
+        ensure
+          Rails.configuration.x.unlimited_tracking_emails = original
+        end
+
+        before { create_list(:link, 3, user: user_session.user, analytics_enabled: true) }
+
+        it "creates a fourth tracked link" do
+          create_link
+
+          expect(response).to have_http_status(:created)
+          expect(user_session.user.links.tracked.count).to eq(4)
         end
       end
 

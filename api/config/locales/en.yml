@@ -15,6 +15,7 @@ en:
       missing_parameter: "Missing or invalid parameter: %{param}"
       not_found: "Not found"
       rate_limited: "Too many requests, try again later"
+      tracking_limit_reached: "You have reached the limit of links with analytics on. Turn analytics off on another link first"
       unauthenticated: "Log in to continue"
       unsafe_url: "This URL is flagged as unsafe"
       unsupported_media_type: "Send the request body as application/json"
@@ -31,6 +32,8 @@ en:
             code:
               reserved: "is reserved"
               taken: "is already taken"
+            analytics_enabled:
+              limit_reached: "can be on for at most %{count} links at a time"
             destination_url:
               invalid: "must be an http or https URL with a host"
               short_host: "can't point to the short link domain"

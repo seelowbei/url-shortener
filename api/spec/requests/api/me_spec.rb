@@ -21,7 +21,7 @@ RSpec.describe "Me API", type: :request do
         before { sign_in_as(user_session) }
 
         run_test! "returns the user" do
-          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true)
+          expect(response.parsed_body).to eq("email" => "user@example.com", "has_password" => true, "tracked_links_limit" => 3)
         end
       end
 
@@ -281,7 +281,7 @@ RSpec.describe "Me API", type: :request do
 
       get "/api/me"
 
-      expect(response.parsed_body).to eq("email" => "google@example.com", "has_password" => false)
+      expect(response.parsed_body).to eq("email" => "google@example.com", "has_password" => false, "tracked_links_limit" => 3)
     end
   end
 
@@ -435,7 +435,7 @@ RSpec.describe "Me API", type: :request do
     it "logs in at sign-up" do
       get "/api/me"
 
-      expect(response.parsed_body).to eq("email" => "new@example.com", "has_password" => true)
+      expect(response.parsed_body).to eq("email" => "new@example.com", "has_password" => true, "tracked_links_limit" => 3)
     end
 
     it "responds with 401 after logging out, also to the old cookie" do

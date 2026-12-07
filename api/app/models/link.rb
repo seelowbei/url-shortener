@@ -3,6 +3,8 @@ class Link < ApplicationRecord
   CODE_INDEX = "index_links_on_code"
   URL_MAX_LENGTH = 2048
   RESCAN_AFTER = 7.days
+  ANONYMOUS_LIFETIME = 7.days
+  TRACKED_LIMIT = 3
   RESERVED_CODES = %w[
     about account admin api app assets auth dashboard docs health help jobs links login logout
     me new public register settings signin signout signup static stats status support up www
@@ -20,11 +22,14 @@ class Link < ApplicationRecord
   validates :code, presence: true, format: { with: CODE_FORMAT, allow_blank: true }
   validates :destination_url, presence: true, length: { maximum: URL_MAX_LENGTH }, unless: :malformed_destination_url?
   validate :code_is_not_reserved
+  validate :tracked_links_within_limit, if: :tracking_turned_on?
   validate :destination_url_is_web_url, if: -> { malformed_destination_url? || destination_url.present? }
 
   scope :live, -> { where(deleted_at: nil) }
   scope :active, -> { where(disabled_at: nil, flagged_at: nil) }
   scope :anonymous, -> { where(user_id: nil) }
+  scope :tracked, -> { where(analytics_enabled: true) }
+  scope :expired, -> { live.anonymous.where(created_at: ..ANONYMOUS_LIFETIME.ago) }
   scope :needs_rescan, -> { live.where("last_scanned_at IS NULL OR last_scanned_at < ?", RESCAN_AFTER.ago) }
   scope :reserved_destination, -> { where("destination_url ~* ?", ReservedDomain::URL_SQL_PATTERN) }
 
@@ -73,6 +78,18 @@ class Link < ApplicationRecord
     "#{Rails.configuration.x.short_url_base}/#{code}"
   end
 
+  def expires_at
+    created_at + ANONYMOUS_LIFETIME if created_at && !user_id?
+  end
+
+  def expired?
+    expires_at.present? && expires_at <= Time.current
+  end
+
+  def tracking_limit_reached?
+    errors.of_kind?(:analytics_enabled, :limit_reached)
+  end
+
   def tracks_clicks?
     user_id? && analytics_enabled?
   end
@@ -90,6 +107,17 @@ class Link < ApplicationRecord
   private
     def code_is_not_reserved
       errors.add(:code, :reserved) if self.class.reserved_code?(code)
+    end
+
+    def tracking_turned_on?
+      analytics_enabled? && will_save_change_to_analytics_enabled? && user.present?
+    end
+
+    def tracked_links_within_limit
+      return if user.unlimited_tracking?
+
+      others = user.links.live.tracked.where.not(id: id).count
+      errors.add(:analytics_enabled, :limit_reached, count: TRACKED_LIMIT) if others >= TRACKED_LIMIT
     end
 
     def malformed_destination_url?

@@ -7,8 +7,10 @@ What the app does and how each feature is accepted.
 ## Shorten a URL
 - `POST /api/links` with `url`, an optional `alias` and, for logged-in users, an optional `analytics_enabled` (default `false`).
 - Anonymous users can create links. Logged-in users' links belong to their account.
+- An anonymous link expires 7 days after it was created (`expires_at` in the link body). From then on the redirect answers 404, and the hourly `PurgeExpiredLinksJob` hard-deletes the row. Its code becomes free again, so an expired code (an alias included) can later be issued for another destination. An account's link never expires.
 - Clicks on anonymous links are never tracked: no `ClickJob`, no PostHog event and no `clicks_count` increment. Nobody owns them, so nobody could see the stats, and visitors to them send no data anywhere.
 - An account's link is tracked only while its analytics switch (`analytics_enabled`) is on. It is off by default, set in the shorten form ("Track clicks", shown only to logged-in users) or later in the link's settings. While it's off the link is treated like an anonymous one: no `ClickJob`, no PostHog event, no `clicks_count` increment. Stats already recorded stay visible.
+- A user can have analytics on for at most 3 live links at a time (deleted links don't count; disabled and flagged ones do). Turning it on for a fourth, at create or in settings, gets 422 `tracking_limit_reached` and nothing changes. Accounts whose email is listed in `UNLIMITED_TRACKING_EMAILS` (the project owner) have no limit. The user body's `tracked_links_limit` is `3`, or `null` when unlimited.
 - URL rules: `http`/`https` only, max 2048 chars, has an ASCII host with no `%` in it (an IDN goes in as punycode), no username or password, does not point to the short domain itself (blocks redirect loops). Non-ASCII characters after the host are percent-encoded, and nothing else in the URL changes; the length limit applies to the result.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.

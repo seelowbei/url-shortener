@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useCreateLink, useMe, type Link } from "@/lib/api/hooks";
 import { applyApiError } from "@/lib/form-errors";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import {
   shortenSchema,
   type ShortenInput,
@@ -119,6 +119,8 @@ export function ShortenForm() {
                   className="text-sm text-muted-foreground"
                 >
                   Record clicks, referrers, countries and devices for this link.
+                  {user.tracked_links_limit !== null &&
+                    ` Up to ${user.tracked_links_limit} links can have it on.`}
                 </p>
               </div>
             </div>
@@ -184,6 +186,15 @@ function ShortenResult({ link }: { link: Link }) {
       <p className="truncate text-sm text-muted-foreground">
         → {link.destination_url}
       </p>
+      {link.expires_at && (
+        <p className="text-sm text-muted-foreground">
+          Expires{" "}
+          <time dateTime={link.expires_at}>
+            {formatDateTime(link.expires_at)}
+          </time>
+          . Sign up to keep your links.
+        </p>
+      )}
     </div>
   );
 }

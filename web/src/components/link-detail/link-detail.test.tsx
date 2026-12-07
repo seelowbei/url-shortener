@@ -180,6 +180,28 @@ describe("LinkDetail", () => {
       expect(screen.queryByText(/Analytics is off/)).not.toBeInTheDocument();
     });
 
+    it("puts analytics back off and explains the limit", async () => {
+      server.use(
+        http.patch("/api/links/:code", () =>
+          errorResponse(422, "tracking_limit_reached", "Limit reached", {
+            analytics_enabled: ["can be on for at most 3 links at a time"],
+          }),
+        ),
+      );
+      const { user } = await renderLoaded({ analytics_enabled: false });
+
+      await user.click(screen.getByRole("switch", { name: "Analytics" }));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "You've reached your limit of links with analytics on. Turn it off on another link first.",
+        ),
+      );
+      expect(
+        screen.getByRole("switch", { name: "Analytics" }),
+      ).not.toBeChecked();
+    });
+
     it("says when the link is enabled again", async () => {
       const { user } = await renderLoaded({ status: "disabled" });
 

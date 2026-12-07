@@ -66,6 +66,7 @@ env:
     - POSTHOG_SECRET_API_KEY
     - POSTHOG_PROJECT_ID
     - SAFE_BROWSING_API_KEY
+    - UNLIMITED_TRACKING_EMAILS
 
 # Postgres on the same VM. The app reaches it as url-shortener-db over the kamal Docker network.
 # Port 5432 is only bound to the VM's localhost, for SSH tunnels from the laptop.

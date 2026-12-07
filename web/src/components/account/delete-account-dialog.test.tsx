@@ -30,7 +30,11 @@ vi.mock("@/components/auth/google-button", () => ({
   }) => <button onClick={() => onCredential("id-token")}>Fake Google</button>,
 }));
 
-const googleUser: User = { email: "google@example.com", has_password: false };
+const googleUser: User = {
+  email: "google@example.com",
+  has_password: false,
+  tracked_links_limit: 3,
+};
 
 function respond(status: number, code?: string) {
   const bodies: unknown[] = [];

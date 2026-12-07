@@ -214,6 +214,32 @@ RSpec.describe "Redirects", type: :request do
       it_behaves_like "a not found page"
     end
 
+    context "when an anonymous link is 7 days old" do
+      let!(:link) { create(:link, created_at: 7.days.ago) }
+
+      it_behaves_like "a not found page"
+    end
+
+    context "when an anonymous link is almost 7 days old" do
+      let!(:link) { create(:link, created_at: 7.days.ago + 1.minute) }
+
+      it "redirects" do
+        perform_request
+
+        expect(response).to redirect_to("https://example.com/page")
+      end
+    end
+
+    context "when an account's link is older than 7 days" do
+      let!(:link) { create(:link, user: create(:user), created_at: 30.days.ago) }
+
+      it "redirects" do
+        perform_request
+
+        expect(response).to redirect_to("https://example.com/page")
+      end
+    end
+
     context "when the link is flagged" do
       let!(:link) do
         create(:link, code: "MyLink", destination_url: "https://example.com/page?q=1&r=<2>",
