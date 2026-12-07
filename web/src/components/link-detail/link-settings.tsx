@@ -9,9 +9,7 @@ import { useUpdateLink, type Link, type LinkUpdate } from "@/lib/api/hooks";
 import { apiErrorMessage } from "@/lib/form-errors";
 
 function successMessage(change: LinkUpdate) {
-  if (change.disabled !== undefined)
-    return change.disabled ? "Link disabled." : "Link enabled.";
-  return change.stats_public ? "Stats are public." : "Stats are private.";
+  return change.disabled ? "Link disabled." : "Link enabled.";
 }
 
 export function LinkSettings({ link }: { link: Link }) {
@@ -31,12 +29,6 @@ export function LinkSettings({ link }: { link: Link }) {
         description="When off, the short link shows a not-found page."
         checked={link.status !== "disabled"}
         onCheckedChange={(checked) => update({ disabled: !checked })}
-      />
-      <SettingSwitch
-        label="Public stats"
-        description="Anyone with the short link can see its click stats."
-        checked={link.stats_public}
-        onCheckedChange={(checked) => update({ stats_public: checked })}
       />
     </div>
   );

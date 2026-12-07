@@ -90,8 +90,6 @@ export function useLinkStats(code: string, range: StatsRange) {
 
 function optimisticLink(link: Link, update: LinkUpdate): Link {
   const next = { ...link };
-  if (update.stats_public !== undefined)
-    next.stats_public = update.stats_public;
   if (update.disabled !== undefined) {
     next.status = update.disabled
       ? "disabled"

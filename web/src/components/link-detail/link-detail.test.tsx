@@ -25,7 +25,6 @@ const link = testLink({
   short_url: "http://localhost:3000/my-docs",
   destination_url: "https://example.com/docs",
   clicks_count: 1234,
-  stats_public: true,
 });
 
 function serveLink(overrides: Partial<Link> = {}) {
@@ -147,13 +146,15 @@ describe("LinkDetail", () => {
       expect(bodies).toEqual([{ link: { disabled: true } }]);
     });
 
-    it("says when the stats are private", async () => {
-      const { user } = await renderLoaded();
+    it("says when the link is enabled again", async () => {
+      const { user } = await renderLoaded({ status: "disabled" });
 
-      await user.click(screen.getByRole("switch", { name: "Public stats" }));
+      await user.click(
+        screen.getByRole("switch", { name: "Redirect visitors" }),
+      );
 
       await waitFor(() =>
-        expect(toast.success).toHaveBeenCalledWith("Stats are private."),
+        expect(toast.success).toHaveBeenCalledWith("Link enabled."),
       );
     });
 
@@ -165,7 +166,9 @@ describe("LinkDetail", () => {
       );
       const { user } = await renderLoaded();
 
-      await user.click(screen.getByRole("switch", { name: "Public stats" }));
+      await user.click(
+        screen.getByRole("switch", { name: "Redirect visitors" }),
+      );
 
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
@@ -173,7 +176,7 @@ describe("LinkDetail", () => {
         ),
       );
       expect(
-        screen.getByRole("switch", { name: "Public stats" }),
+        screen.getByRole("switch", { name: "Redirect visitors" }),
       ).toBeChecked();
       expect(toast.success).not.toHaveBeenCalled();
     });

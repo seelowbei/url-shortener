@@ -13,7 +13,6 @@ RSpec.describe Link do
         user_id: nil,
         custom_alias: false,
         clicks_count: 0,
-        stats_public: true,
         scan_status: "pending",
         disabled_at: nil,
         deleted_at: nil

@@ -41,14 +41,13 @@ RSpec.configure do |config|
           },
           Link: {
             type: :object,
-            required: %w[code short_url destination_url custom_alias clicks_count stats_public status created_at],
+            required: %w[code short_url destination_url custom_alias clicks_count status created_at],
             properties: {
               code: { type: :string, example: "aZ3kP9q" },
               short_url: { type: :string, format: :uri, example: "https://go.cellow.space/aZ3kP9q" },
               destination_url: { type: :string, format: :uri, example: "https://example.com/a/long/path" },
               custom_alias: { type: :boolean },
               clicks_count: { type: :integer, minimum: 0 },
-              stats_public: { type: :boolean },
               status: {
                 type: :string,
                 enum: %w[active disabled flagged],
@@ -111,8 +110,7 @@ RSpec.configure do |config|
                 description: "Send any of the keys; the others keep their values",
                 properties: {
                   destination_url: { type: :string, maxLength: 2048, example: "https://example.com/another/path" },
-                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" },
-                  stats_public: { type: :boolean }
+                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" }
                 }
               }
             }
