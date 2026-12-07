@@ -13,6 +13,7 @@ RSpec.describe Link do
         user_id: nil,
         custom_alias: false,
         clicks_count: 0,
+        analytics_enabled: false,
         scan_status: "pending",
         disabled_at: nil,
         deleted_at: nil
@@ -426,12 +427,16 @@ RSpec.describe Link do
   end
 
   describe "#tracks_clicks?" do
-    it "tracks an account's link" do
-      expect(build(:link, user: create(:user)).tracks_clicks?).to be(true)
+    it "tracks an account's link with analytics on" do
+      expect(build(:link, user: create(:user), analytics_enabled: true).tracks_clicks?).to be(true)
+    end
+
+    it "does not track an account's link with analytics off" do
+      expect(build(:link, user: create(:user)).tracks_clicks?).to be(false)
     end
 
     it "does not track an anonymous link" do
-      expect(build(:link, user: nil).tracks_clicks?).to be(false)
+      expect(build(:link, user: nil, analytics_enabled: true).tracks_clicks?).to be(false)
     end
   end
 

@@ -14,7 +14,9 @@ const STATUS = {
 export function LinkStatusBadge({ status }: { status: Link["status"] }) {
   const { label, className } = STATUS[status];
   return (
-    <Badge className={cn("h-6 gap-1.5 px-2.5", className)}>
+    <Badge
+      className={cn("h-6 shrink-0 gap-1.5 px-2.5 whitespace-nowrap", className)}
+    >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {label}
     </Badge>

@@ -1,9 +1,10 @@
 module Links
   class Create < ApplicationService
-    def initialize(url:, user:, custom_alias: nil)
+    def initialize(url:, user:, custom_alias: nil, analytics_enabled: false)
       @url = url
       @user = user
       @custom_alias = custom_alias
+      @analytics_enabled = analytics_enabled
     end
 
     def call
@@ -17,10 +18,10 @@ module Links
     end
 
     private
-      attr_reader :url, :user, :custom_alias
+      attr_reader :url, :user, :custom_alias, :analytics_enabled
 
       def build_link
-        link = Link.new(destination_url: url, user:)
+        link = Link.new(destination_url: url, user:, analytics_enabled: user.present? && analytics_enabled == true)
         link.assign_attributes(code: custom_alias, custom_alias: true) if custom_alias.present?
         link
       end

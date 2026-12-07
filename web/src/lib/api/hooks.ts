@@ -97,6 +97,8 @@ function optimisticLink(link: Link, update: LinkUpdate): Link {
         ? "active"
         : link.status;
   }
+  if (update.analytics_enabled !== undefined)
+    next.analytics_enabled = update.analytics_enabled;
   return next;
 }
 

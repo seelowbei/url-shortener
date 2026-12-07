@@ -70,7 +70,10 @@ export function StatsCharts({
       )}
     >
       <dl className="grid grid-cols-2 gap-3">
-        <Metric label="Total clicks" value={stats.total_clicks} />
+        <Metric
+          label={`Clicks, ${rangeLabel(stats.range)}`}
+          value={stats.total_clicks}
+        />
         <Metric label="Unique visitors" value={stats.unique_visitors} />
       </dl>
       <ClicksOverTime stats={stats} />

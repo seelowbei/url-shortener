@@ -3,7 +3,12 @@ import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiPath, errorResponse, testLink } from "@/test/handlers";
+import {
+  apiPath,
+  errorResponse,
+  testLink,
+  unauthenticated,
+} from "@/test/handlers";
 import { renderWithQuery } from "@/test/render";
 import { server } from "@/test/server";
 
@@ -42,6 +47,7 @@ describe("ShortenForm", () => {
   beforeEach(() => {
     vi.mocked(toast.success).mockReset();
     vi.mocked(toast.error).mockReset();
+    server.use(http.get(apiPath("/api/me"), unauthenticated));
   });
 
   it("shortens a URL and copies the short link", async () => {
@@ -178,6 +184,62 @@ describe("ShortenForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't reach the server.",
+    );
+  });
+
+  describe("signed in", () => {
+    beforeEach(() => server.resetHandlers());
+
+    it("sends analytics off by default", async () => {
+      const bodies = respondWith(() =>
+        HttpResponse.json(testLink(), { status: 201 }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      const analytics = await screen.findByRole("switch", {
+        name: "Track clicks",
+      });
+
+      expect(analytics).not.toBeChecked();
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { link: { url: longUrl, analytics_enabled: false } },
+        ]),
+      );
+    });
+
+    it("sends analytics on when switched on, then resets it", async () => {
+      const bodies = respondWith(() =>
+        HttpResponse.json(testLink(), { status: 201 }),
+      );
+      const { user } = renderWithQuery(<ShortenForm />);
+      const analytics = await screen.findByRole("switch", {
+        name: "Track clicks",
+      });
+
+      await user.click(analytics);
+      await user.type(screen.getByLabelText("Long URL"), longUrl);
+      await user.click(screen.getByRole("button", { name: "Shorten" }));
+
+      await waitFor(() =>
+        expect(bodies).toEqual([
+          { link: { url: longUrl, analytics_enabled: true } },
+        ]),
+      );
+      await waitFor(() => expect(analytics).not.toBeChecked());
+    });
+  });
+
+  it("hides the analytics switch from visitors who aren't signed in", async () => {
+    renderWithQuery(<ShortenForm />);
+
+    await screen.findByLabelText("Long URL");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("switch", { name: "Track clicks" }),
+      ).not.toBeInTheDocument(),
     );
   });
 });

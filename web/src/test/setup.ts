@@ -4,6 +4,12 @@ import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { server } from "./server";
 
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 afterEach(() => {

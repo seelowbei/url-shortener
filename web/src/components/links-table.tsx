@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Link } from "@/lib/api/hooks";
-import { displayUrl, formatDate, formatNumber } from "@/lib/utils";
+import { displayUrl, formatDateTime, formatNumber } from "@/lib/utils";
 
 function linkPath(link: Link) {
   return `/links/${encodeURIComponent(link.code)}`;
@@ -49,7 +49,9 @@ function ShortLink({ link }: { link: Link }) {
 }
 
 function Created({ link }: { link: Link }) {
-  return <time dateTime={link.created_at}>{formatDate(link.created_at)}</time>;
+  return (
+    <time dateTime={link.created_at}>{formatDateTime(link.created_at)}</time>
+  );
 }
 
 function LinkCard({
@@ -94,8 +96,8 @@ export function LinksTable({ links }: { links: Link[] }) {
               <TableHead className="w-64 lg:w-80">Short URL</TableHead>
               <TableHead>Destination</TableHead>
               <TableHead className="w-20 text-right">Clicks</TableHead>
-              <TableHead className="w-32">Created</TableHead>
-              <TableHead className="w-24">Status</TableHead>
+              <TableHead className="w-48">Created</TableHead>
+              <TableHead className="w-28">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

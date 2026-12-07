@@ -819,6 +819,7 @@ components:
       - destination_url
       - custom_alias
       - clicks_count
+      - analytics_enabled
       - status
       - created_at
       properties:
@@ -838,6 +839,9 @@ components:
         clicks_count:
           type: integer
           minimum: 0
+        analytics_enabled:
+          type: boolean
+          description: Whether clicks are tracked; always false for an anonymous link
         status:
           type: string
           enum:
@@ -898,6 +902,10 @@ components:
               pattern: "^[A-Za-z0-9_-]{3,30}$"
               description: 'Optional custom code: unique (case-sensitive) and not
                 a reserved word in any case'
+            analytics_enabled:
+              type: boolean
+              description: Track clicks on the link; defaults to false and is ignored
+                without a session
     PageMeta:
       type: object
       required:
@@ -932,6 +940,9 @@ components:
             disabled:
               type: boolean
               description: A disabled link answers 404 until enabled again
+            analytics_enabled:
+              type: boolean
+              description: Track clicks from now on
     LinkStats:
       type: object
       required:
