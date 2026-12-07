@@ -11,11 +11,11 @@ RSpec.describe UserMailer do
       expect(message.subject).to eq("Welcome to Cellow URL Shortener")
     end
 
-    it "links to the dashboard in both parts" do
-      dashboard_url = "#{Rails.configuration.x.app_origin}/dashboard"
+    it "links to the links page in both parts" do
+      links_url = "#{Rails.configuration.x.app_origin}/links"
 
-      expect(message.html_part.body.to_s).to include(%(href="#{dashboard_url}"))
-      expect(message.text_part.body.to_s).to include(dashboard_url)
+      expect(message.html_part.body.to_s).to include(%(href="#{links_url}"))
+      expect(message.text_part.body.to_s).to include(links_url)
     end
 
     it "asks not to reply in both parts" do
