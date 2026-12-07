@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiPath,
@@ -37,6 +37,23 @@ describe("LoginForm", () => {
   beforeEach(() => {
     router.replace.mockReset();
     server.use(http.get(apiPath("/api/me"), unauthenticated));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the Google agreement notice", () => {
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_BASE_URL", "https://example.test/app");
+
+    renderForm();
+
+    expect(
+      screen.getByText(/By continuing with Google, you confirm/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" }),
+    ).toHaveAttribute("href", "https://example.test/app/privacy");
   });
 
   it("labels the inputs with the right autocomplete hints", () => {

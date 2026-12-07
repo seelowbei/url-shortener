@@ -44,56 +44,59 @@ export function LoginForm({ next }: { next: string | null }) {
   });
 
   return (
-    <AuthCard
-      title="Log in"
-      description="Welcome back. Log in to manage your links."
-      footer={
-        <p>
-          New here?{" "}
-          <Link
-            href={withNext("/signup", next)}
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            Create an account
-          </Link>
-        </p>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <GoogleLogin notice={<LegalNotice action="continuing with Google" />} />
-        <form onSubmit={onSubmit} noValidate>
-          <FieldGroup>
-            <FormAlert message={errors.root?.server?.message} />
-            <AuthField
-              id="login-email"
-              label="Email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              spellCheck={false}
-              error={errors.email?.message}
-              {...register("email")}
-            />
-            <AuthField
-              id="login-password"
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              error={errors.password?.message}
-              {...register("password")}
-            />
+    <div className="flex w-full max-w-sm flex-col gap-4">
+      <AuthCard
+        title="Log in"
+        description="Welcome back. Log in to manage your links."
+        footer={
+          <p>
+            New here?{" "}
             <Link
-              href={forgotPasswordPath(email)}
-              className="-mt-3 self-end text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              href={withNext("/signup", next)}
+              className="font-medium text-foreground underline underline-offset-4"
             >
-              Forgot password?
+              Create an account
             </Link>
-            <Button type="submit" disabled={isSubmitting || loggedIn}>
-              {isSubmitting ? "Logging in…" : "Log in"}
-            </Button>
-          </FieldGroup>
-        </form>
-      </div>
-    </AuthCard>
+          </p>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <GoogleLogin />
+          <form onSubmit={onSubmit} noValidate>
+            <FieldGroup>
+              <FormAlert message={errors.root?.server?.message} />
+              <AuthField
+                id="login-email"
+                label="Email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                spellCheck={false}
+                error={errors.email?.message}
+                {...register("email")}
+              />
+              <AuthField
+                id="login-password"
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                error={errors.password?.message}
+                {...register("password")}
+              />
+              <Link
+                href={forgotPasswordPath(email)}
+                className="-mt-3 self-end text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                Forgot password?
+              </Link>
+              <Button type="submit" disabled={isSubmitting || loggedIn}>
+                {isSubmitting ? "Logging in…" : "Log in"}
+              </Button>
+            </FieldGroup>
+          </form>
+        </div>
+      </AuthCard>
+      <LegalNotice action="continuing with Google" />
+    </div>
   );
 }
