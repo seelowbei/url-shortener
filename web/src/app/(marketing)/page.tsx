@@ -18,7 +18,7 @@ export default function Home() {
           Paste a long URL to get a short one you can share.
         </p>
       </div>
-      <div className="w-full max-w-xl rounded-2xl border bg-card p-5 shadow-xl shadow-black/5 sm:p-6 dark:shadow-black/40">
+      <div className="w-full max-w-2xl rounded-2xl border bg-card p-5 shadow-xl shadow-black/5 sm:p-6 dark:shadow-black/40">
         <ShortenForm />
       </div>
     </main>

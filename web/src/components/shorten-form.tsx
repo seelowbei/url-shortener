@@ -1,14 +1,20 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Link2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { AuthField, FormAlert } from "@/components/auth/form-parts";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
-import { FieldGroup } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { useCreateLink, type Link } from "@/lib/api/hooks";
 import { applyApiError } from "@/lib/form-errors";
 import { cn } from "@/lib/utils";
@@ -50,29 +56,52 @@ export function ShortenForm() {
   });
 
   const aliasId = `${id}-alias`;
+  const urlId = `${id}-url`;
+  const urlErrorId = `${urlId}-error`;
 
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-4">
       <form onSubmit={onSubmit} noValidate>
-        <FieldGroup>
+        <FieldGroup className="gap-4">
           <FormAlert message={errors.root?.server?.message} />
-          <AuthField
-            id={`${id}-url`}
-            label="Long URL"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            spellCheck={false}
-            placeholder="https://example.com/a/long/path"
-            error={errors.url?.message}
-            {...register("url")}
-          />
+          <Field data-invalid={errors.url ? true : undefined}>
+            <FieldLabel htmlFor={urlId}>Long URL</FieldLabel>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative min-w-0 flex-1">
+                <Link2
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  id={urlId}
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  spellCheck={false}
+                  placeholder="https://example.com/a/long/path"
+                  aria-invalid={errors.url ? true : undefined}
+                  aria-describedby={errors.url ? urlErrorId : undefined}
+                  className="h-11 pl-10"
+                  {...register("url")}
+                />
+              </div>
+              <Button
+                type="submit"
+                size="lg"
+                className="h-11 sm:px-6"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Shortening…" : "Shorten"}
+              </Button>
+            </div>
+            <FieldError id={urlErrorId}>{errors.url?.message}</FieldError>
+          </Field>
           <div className="flex flex-col gap-3">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="self-start"
+              className="self-start text-muted-foreground"
               aria-expanded={showAlias}
               aria-controls={showAlias ? aliasId : undefined}
               onClick={() => setShowAlias((shown) => !shown)}
@@ -99,9 +128,6 @@ export function ShortenForm() {
               />
             )}
           </div>
-          <Button type="submit" size="lg" disabled={isSubmitting}>
-            {isSubmitting ? "Shortening…" : "Shorten"}
-          </Button>
         </FieldGroup>
       </form>
       <div aria-live="polite">
@@ -113,8 +139,8 @@ export function ShortenForm() {
 
 function ShortenResult({ link }: { link: Link }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-secondary/60 p-4">
-      <p className="text-sm font-medium text-secondary-foreground">
+    <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-secondary/60 p-3 pl-4">
+      <p className="text-xs font-medium tracking-wider text-secondary-foreground uppercase">
         Your short link
       </p>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -122,7 +148,7 @@ function ShortenResult({ link }: { link: Link }) {
           href={link.short_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-mono text-lg font-semibold break-all text-primary underline-offset-4 hover:underline"
+          className="min-w-0 font-mono text-base font-semibold break-all text-primary underline-offset-4 hover:underline"
         >
           {link.short_url}
         </a>
