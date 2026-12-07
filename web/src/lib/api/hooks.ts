@@ -24,6 +24,8 @@ export type PasswordReset = Schemas["PasswordResetUpdate"]["password_reset"];
 export type Link = Schemas["Link"];
 export type LinkInput = Schemas["LinkCreate"]["link"];
 export type LinkUpdate = Schemas["LinkUpdate"]["link"];
+export type LinkStats = Schemas["LinkStats"];
+export type StatsRange = LinkStats["range"];
 
 export type LinkPage = Schemas["LinkPage"];
 
@@ -57,6 +59,32 @@ export function useLink(code: string) {
       unwrap(
         api.GET("/api/links/{code}", { params: { path: { code } }, signal }),
       ),
+  });
+}
+
+export const statsRanges = [
+  "7d",
+  "30d",
+  "90d",
+] as const satisfies readonly StatsRange[];
+
+export function statsQueryKey(code: string, range: StatsRange) {
+  return ["stats", code, range] as const;
+}
+
+export function useLinkStats(code: string, range: StatsRange) {
+  return useQuery({
+    queryKey: statsQueryKey(code, range),
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/api/links/{code}/stats", {
+          params: { path: { code }, query: { range } },
+          signal,
+        }),
+      ),
+    staleTime: 60_000,
+    retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 

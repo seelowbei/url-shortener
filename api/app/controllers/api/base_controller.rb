@@ -16,6 +16,7 @@ class Api::BaseController < ApplicationController
   rescue_from ActionController::ParameterMissing, with: :render_missing_parameter
   rescue_from ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, with: :render_malformed_body
   rescue_from ActionController::TooManyRequests, with: :render_rate_limited
+  rescue_from Analytics::Unavailable, with: :render_analytics_unavailable
 
   prepend_before_action :verify_json_body, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
   prepend_before_action :verify_origin, if: -> { request.method.in?(STATE_CHANGING_METHODS) }
@@ -105,6 +106,12 @@ class Api::BaseController < ApplicationController
 
     def render_rate_limited
       render_error :too_many_requests, :rate_limited
+    end
+
+    def render_analytics_unavailable(error)
+      Rails.logger.warn("[api] #{error.class}: #{error.message}")
+      Sentry.capture_exception(error)
+      render_error :service_unavailable, :analytics_unavailable
     end
 
     def render_internal_error(error)

@@ -5,7 +5,7 @@ Portfolio project: a Bitly-style URL shortener.
 - **API + redirects:** Rails 8.1 (API mode), Postgres, Solid Queue, Solid Cache, Alba, pagy, Faraday
 - **Error tracking:** Sentry (free plan), for both Rails and Next.js
 - **Frontend:** Next.js (App Router), TanStack Query, Tailwind v4, shadcn/ui (charts on Recharts), typed client generated from the API's OpenAPI spec
-- **Analytics:** PostHog (server-side event capture + HogQL Query API)
+- **Analytics:** PostHog (server-side event capture + HogQL queries saved as PostHog Endpoints)
 
 ## Spec documents
 
@@ -34,7 +34,7 @@ Browser ──► Next.js on Vercel (console.cellow.space)
 Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rails 8.1 API (AWS EC2 t4g, Docker)
                                                            │   302 + enqueue ClickJob
                                          Solid Queue ──────┼──► PostHog capture (link_clicked)
-                                         Stats request ────┼──► PostHog Query API (HogQL), cached 60s
+                                         Stats request ────┼──► PostHog Endpoints (HogQL), cached 60s
                                          Link create ──────┼──► Google Safe Browsing v4
                                                            └──► Postgres 17 (Kamal accessory, same VM)
 ```

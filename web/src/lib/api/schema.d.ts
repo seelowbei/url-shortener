@@ -211,6 +211,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/links/{code}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Link analytics
+         * @description Clicks, unique visitors, a daily timeseries and the top referrers, countries, devices and browsers over the range, for the link's owner only. Another user's, an anonymous, a deleted and an unknown code all get the same 404. Results are cached for 60 seconds per link and range.
+         */
+        get: operations["getLinkStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -286,6 +309,46 @@ export interface components {
                 disabled?: boolean;
                 stats_public?: boolean;
             };
+        };
+        /** @description Clicks in the range, from PostHog; cached for 60 seconds per link and range */
+        LinkStats: {
+            /** @enum {string} */
+            range: "7d" | "30d" | "90d";
+            total_clicks: number;
+            /** @description Approximate: visitor hashes change daily */
+            unique_visitors: number;
+            /** @description One entry per UTC day of the range, oldest first, today last */
+            timeseries: {
+                /** Format: date */
+                date: string;
+                clicks: number;
+            }[];
+            /** @description Top 10 referring domains; $direct when there was no usable referrer */
+            referrers: {
+                /** @example t.co */
+                domain: string;
+                clicks: number;
+            }[];
+            /** @description Top 10 countries; code is null when GeoIP found none */
+            countries: {
+                /**
+                 * @description ISO 3166-1 alpha-2
+                 * @example SG
+                 */
+                code: string | null;
+                clicks: number;
+            }[];
+            devices: {
+                /** @example Mobile */
+                type: string;
+                clicks: number;
+            }[];
+            /** @description Top 10 */
+            browsers: {
+                /** @example Chrome */
+                name: string;
+                clicks: number;
+            }[];
         };
         User: {
             /**
@@ -1202,6 +1265,68 @@ export interface operations {
             };
             /** @description Origin not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLinkStats: {
+        parameters: {
+            query?: {
+                /** @description Defaults to 30d */
+                range?: "7d" | "30d" | "90d";
+            };
+            header?: never;
+            path: {
+                /** @description Case-sensitive */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the link's analytics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkStats"];
+                };
+            };
+            /** @description range is not 7d, 30d or 90d (bad_request) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description missing, invalid or expired session (unauthenticated) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not the user's link, deleted or unknown (not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PostHog failed or timed out (analytics_unavailable) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
