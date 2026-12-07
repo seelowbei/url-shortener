@@ -38,7 +38,12 @@ function ShortLink({ link }: { link: Link }) {
       >
         {displayUrl(link.short_url)}
       </NextLink>
-      <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
+      <CopyButton
+        value={link.short_url}
+        label="Copy short URL"
+        iconOnly
+        className="shrink-0"
+      />
     </div>
   );
 }
@@ -86,7 +91,7 @@ export function LinksTable({ links }: { links: Link[] }) {
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-64">Short URL</TableHead>
+              <TableHead className="w-64 lg:w-80">Short URL</TableHead>
               <TableHead>Destination</TableHead>
               <TableHead className="w-20 text-right">Clicks</TableHead>
               <TableHead className="w-32">Created</TableHead>
@@ -100,7 +105,7 @@ export function LinksTable({ links }: { links: Link[] }) {
                 className="cursor-pointer"
                 onClick={open(link)}
               >
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <ShortLink link={link} />
                 </TableCell>
                 <TableCell
