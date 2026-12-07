@@ -1,9 +1,11 @@
 require "swagger_helper"
 require "support/session_cookies"
+require "support/safe_browsing"
 
 RSpec.describe "Links API", type: :request do
   include ActiveSupport::Testing::TimeHelpers
   include SessionCookies
+  include SafeBrowsingHelpers
 
   path "/api/links" do
     get "List own links" do
@@ -78,7 +80,7 @@ RSpec.describe "Links API", type: :request do
         end
       end
 
-      response "422", "invalid URL or alias (validation_failed), or alias taken (alias_taken)" do
+      response "422", "invalid URL or alias (validation_failed), alias taken (alias_taken), or URL flagged by Safe Browsing (unsafe_url)" do
         schema "$ref" => "#/components/schemas/Error"
 
         let(:body) { { link: { url: "ftp://example.com", alias: "admin" } } }
@@ -201,7 +203,7 @@ RSpec.describe "Links API", type: :request do
         end
       end
 
-      response "422", "invalid destination URL (validation_failed)" do
+      response "422", "invalid destination URL (validation_failed), or URL flagged by Safe Browsing (unsafe_url)" do
         schema "$ref" => "#/components/schemas/Error"
 
         let(:body) { { link: { destination_url: "ftp://example.com" } } }
@@ -617,6 +619,61 @@ RSpec.describe "Links API", type: :request do
       end
     end
 
+    context "with Safe Browsing configured" do
+      around { |example| with_safe_browsing_key { example.run } }
+
+      context "when the new destination is clean" do
+        before { stub_safe_browsing }
+
+        it "saves it as scanned clean without a follow-up scan" do
+          expect { update_link }.not_to have_enqueued_job(ScanLinkJob)
+          expect(response).to have_http_status(:ok)
+          expect(link.reload).to have_attributes(destination_url: "https://example.org/new", scan_status: "clean")
+        end
+      end
+
+      context "when the new destination is flagged" do
+        before { stub_safe_browsing("https://example.org/new" => "SOCIAL_ENGINEERING") }
+
+        it "returns 422 unsafe_url keyed destination_url" do
+          update_link
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "unsafe_url",
+            "message" => "This URL is flagged as unsafe",
+            "fields" => { "destination_url" => [ "is flagged as unsafe by Google Safe Browsing" ] }
+          )
+        end
+
+        it "saves nothing" do
+          update_link
+
+          expect(link.reload).to have_attributes(destination_url: "https://example.com/page", scan_status: "clean")
+        end
+      end
+
+      context "when Safe Browsing times out" do
+        before { stub_safe_browsing_timeout }
+
+        it "saves the destination as pending and enqueues a scan" do
+          expect { update_link }.to have_enqueued_job(ScanLinkJob).with(link.id)
+          expect(response).to have_http_status(:ok)
+          expect(link.reload).to have_attributes(destination_url: "https://example.org/new", scan_status: "pending")
+        end
+      end
+
+      context "when the destination doesn't change" do
+        let(:params) { { link: { disabled: true } } }
+
+        it "doesn't call Safe Browsing" do
+          update_link
+
+          expect(a_request(:post, SafeBrowsingHelpers::SAFE_BROWSING_URL)).not_to have_been_made
+        end
+      end
+    end
+
     context "with an invalid destination" do
       let(:params) { { link: { destination_url: "https://localhost/loop", disabled: true } } }
 
@@ -915,6 +972,83 @@ RSpec.describe "Links API", type: :request do
 
       expect(response).to have_http_status(:created)
       expect(queries.grep(/"sessions"|"users"/)).to be_empty
+    end
+
+    context "with Safe Browsing configured" do
+      around { |example| with_safe_browsing_key { example.run } }
+
+      context "when the URL is clean" do
+        before { stub_safe_browsing }
+
+        it "saves the link as scanned clean without a follow-up scan" do
+          expect { create_link }.not_to have_enqueued_job(ScanLinkJob)
+          expect(response).to have_http_status(:created)
+          expect(Link.sole).to have_attributes(scan_status: "clean", last_scanned_at: be_present)
+        end
+      end
+
+      context "when the URL is flagged" do
+        before { stub_safe_browsing("https://example.com/page" => "MALWARE") }
+
+        it "returns 422 unsafe_url" do
+          create_link
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body["error"]).to eq(
+            "code" => "unsafe_url",
+            "message" => "This URL is flagged as unsafe",
+            "fields" => { "url" => [ "is flagged as unsafe by Google Safe Browsing" ] }
+          )
+        end
+
+        it "saves nothing" do
+          expect { create_link }.not_to change(Link, :count)
+        end
+      end
+
+      context "when the aliased URL is flagged" do
+        let(:params) { { link: { url: "https://example.com/page", alias: "my-docs" } } }
+
+        before { stub_safe_browsing("https://example.com/page" => "MALWARE") }
+
+        it "returns 422 unsafe_url without alias errors" do
+          create_link
+
+          expect(response.parsed_body["error"]).to include("code" => "unsafe_url", "fields" => { "url" => [ "is flagged as unsafe by Google Safe Browsing" ] })
+        end
+      end
+
+      context "when Safe Browsing times out" do
+        before { stub_safe_browsing_timeout }
+
+        it "saves the link as pending and enqueues a scan" do
+          expect { create_link }.to have_enqueued_job(ScanLinkJob)
+          expect(response).to have_http_status(:created)
+          expect(Link.sole.scan_status).to eq("pending")
+        end
+      end
+
+      context "when Safe Browsing returns an error" do
+        before { stub_request(:post, SafeBrowsingHelpers::SAFE_BROWSING_URL).to_return(status: 500) }
+
+        it "fails open" do
+          create_link
+
+          expect(response).to have_http_status(:created)
+          expect(Link.sole.scan_status).to eq("pending")
+        end
+      end
+
+      context "with an invalid URL" do
+        let(:params) { { link: { url: "ftp://example.com" } } }
+
+        it "returns validation errors without calling Safe Browsing" do
+          create_link
+
+          expect(response.parsed_body.dig("error", "code")).to eq("validation_failed")
+          expect(a_request(:post, SafeBrowsingHelpers::SAFE_BROWSING_URL)).not_to have_been_made
+        end
+      end
     end
 
     context "when logged in" do

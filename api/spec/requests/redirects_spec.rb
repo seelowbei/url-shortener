@@ -172,6 +172,67 @@ RSpec.describe "Redirects", type: :request do
 
       it_behaves_like "a not found page"
     end
+
+    context "when the link is flagged" do
+      let!(:link) do
+        create(:link, code: "MyLink", destination_url: "https://example.com/page?q=1&r=<2>",
+          scan_status: "flagged", flagged_at: Time.current, flag_reason: "MALWARE")
+      end
+      let(:headers) { { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }
+      let(:page) { response.parsed_body }
+
+      before { perform_request }
+
+      it "renders the warning page with 200 instead of redirecting" do
+        expect([ response.status, response.media_type, page.at_css("h1").text ]).to eq([ 200, "text/html", "This link may be unsafe" ])
+      end
+
+      it "links to the destination to continue anyway, without a referrer" do
+        continue = page.at_css("a.continue")
+
+        expect([ continue.text, continue["href"], continue["rel"] ]).to eq(
+          [ "Continue anyway", "https://example.com/page?q=1&r=<2>", "noopener noreferrer nofollow" ]
+        )
+      end
+
+      it "escapes the destination" do
+        expect(response.body).not_to include("<2>")
+      end
+
+      it "credits Google's advisory" do
+        advisory = page.at_css(".advisory a")
+
+        expect([ advisory.text, advisory["href"] ]).to eq([ "Advisory provided by Google", "https://developers.google.com/safe-browsing/v4/advisory" ])
+      end
+
+      it "forbids caching and sets no cookie" do
+        expect(response.headers["Cache-Control"]).to eq("no-store")
+        expect(response.headers).not_to include("Set-Cookie")
+      end
+
+      it "loads no external assets" do
+        expect(response.body).not_to match(/src=["'](?!data:)|url\(|@import/)
+      end
+
+      it "doesn't count a click" do
+        expect(enqueued_jobs).to be_empty
+      end
+
+      it "runs a single SELECT on links" do
+        queries = []
+        record_query = ->(event) { queries << event.payload[:sql] unless event.payload[:name] == "SCHEMA" }
+
+        ActiveSupport::Notifications.subscribed(record_query, "sql.active_record") { get "/MyLink" }
+
+        expect(queries).to contain_exactly(match(/\ASELECT .* FROM "links"/))
+      end
+    end
+
+    context "when the link is flagged and disabled" do
+      let!(:link) { create(:link, :disabled, scan_status: "flagged", flagged_at: Time.current) }
+
+      it_behaves_like "a not found page"
+    end
   end
 
   describe "routing", type: :routing do

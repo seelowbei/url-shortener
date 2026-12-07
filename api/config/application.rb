@@ -59,6 +59,7 @@ module Api
     config.x.posthog_query_host = ENV.fetch("POSTHOG_QUERY_HOST", "https://us.posthog.com")
     config.x.posthog_secret_api_key = ENV["POSTHOG_SECRET_API_KEY"].presence
     config.x.posthog_project_id = ENV["POSTHOG_PROJECT_ID"].presence
+    config.x.safe_browsing_api_key = ENV["SAFE_BROWSING_API_KEY"].presence
 
     config.action_mailer.deliver_later_queue_name = "mailers"
   end

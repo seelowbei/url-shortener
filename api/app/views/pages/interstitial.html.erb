@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+<%= render "pages/head", title: "Suspected unsafe link" %>
+  </head>
+  <body>
+<%= render "pages/header" %>
+    <main>
+      <p class="status warning" aria-hidden="true">!</p>
+      <h1>This link may be unsafe</h1>
+      <p class="detail">
+        Google Safe Browsing has reported its destination as possibly harmful. The site may try to trick you
+        into sharing personal information or install unwanted software.
+      </p>
+      <p class="destination"><%= link.destination_url %></p>
+      <p class="actions">
+        <a class="continue" href="<%= link.destination_url %>" rel="noopener noreferrer nofollow">Continue anyway</a>
+      </p>
+      <p class="advisory">
+        <a href="https://developers.google.com/safe-browsing/v4/advisory" rel="noopener noreferrer">Advisory provided by Google</a>
+      </p>
+    </main>
+  </body>
+</html>

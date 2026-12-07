@@ -7,14 +7,25 @@ module Links
     end
 
     def call
-      custom_alias.present? ? create_with_alias : SaveWithShortCode.call(Link.new(destination_url: url, user:))
+      link = build_link
+      check = UrlSafety::CheckLink.call(link)
+      return check if check.failure?
+
+      result = custom_alias.present? ? save_with_alias(link) : SaveWithShortCode.call(link)
+      ScanLinkJob.perform_later(link.id) if result.success? && link.scan_pending?
+      result
     end
 
     private
       attr_reader :url, :user, :custom_alias
 
-      def create_with_alias
-        link = Link.new(destination_url: url, user:, code: custom_alias, custom_alias: true)
+      def build_link
+        link = Link.new(destination_url: url, user:)
+        link.assign_attributes(code: custom_alias, custom_alias: true) if custom_alias.present?
+        link
+      end
+
+      def save_with_alias(link)
         saved = Link.transaction(requires_new: true) { link.save }
         saved ? success(link) : failure(:invalid, link)
       rescue ActiveRecord::RecordNotUnique => error

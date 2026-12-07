@@ -132,6 +132,7 @@ jobs:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_SECRET_API_KEY: ${{ secrets.POSTHOG_SECRET_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}
@@ -330,6 +331,7 @@ jobs:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_SECRET_API_KEY: ${{ secrets.POSTHOG_SECRET_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
           # Optional: unset leaves Sentry off (the pre-connect hook allows it).
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           API_PROXY_TOKEN: ${{ secrets.API_PROXY_TOKEN }}

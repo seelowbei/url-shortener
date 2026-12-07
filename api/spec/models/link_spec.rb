@@ -364,6 +364,68 @@ RSpec.describe Link do
     end
   end
 
+  describe "#mark_scanned" do
+    let(:scanned_at) { Time.utc(2026, 12, 1, 12) }
+
+    it "marks a clean scan and clears any flag" do
+      link.assign_attributes(scan_status: "flagged", flagged_at: 1.day.ago, flag_reason: "MALWARE")
+      link.mark_scanned(nil, at: scanned_at)
+
+      expect(link).to have_attributes(scan_status: "clean", flagged_at: nil, flag_reason: nil, last_scanned_at: scanned_at)
+    end
+
+    it "flags a match with its threat type" do
+      link.mark_scanned("MALWARE", at: scanned_at)
+
+      expect(link).to have_attributes(
+        scan_status: "flagged", flagged_at: scanned_at, flag_reason: "MALWARE", last_scanned_at: scanned_at
+      )
+    end
+
+    it "keeps the time a link was first flagged" do
+      first_flagged_at = Time.utc(2026, 11, 1)
+      link.flagged_at = first_flagged_at
+      link.mark_scanned("SOCIAL_ENGINEERING", at: scanned_at)
+
+      expect(link.flagged_at).to eq(first_flagged_at)
+    end
+  end
+
+  describe ".mark_scanned" do
+    let(:scanned_at) { Time.utc(2026, 12, 1, 12) }
+    let(:first_flagged_at) { Time.utc(2026, 11, 1) }
+    let!(:flagged) { create(:link, scan_status: "flagged", flagged_at: first_flagged_at, flag_reason: "MALWARE") }
+    let!(:pending) { create(:link) }
+
+    it "marks the matching links clean and clears their flags" do
+      described_class.where(id: [ flagged.id, pending.id ]).mark_scanned(nil, at: scanned_at)
+
+      expect([ flagged.reload, pending.reload ]).to all(
+        have_attributes(scan_status: "clean", flagged_at: nil, flag_reason: nil, last_scanned_at: scanned_at)
+      )
+    end
+
+    it "flags the matching links and keeps an earlier flag time" do
+      described_class.where(id: [ flagged.id, pending.id ]).mark_scanned("UNWANTED_SOFTWARE", at: scanned_at)
+
+      expect([ flagged.reload, pending.reload ].map { |link| link.slice(:scan_status, :flagged_at, :flag_reason) }).to eq([
+        { "scan_status" => "flagged", "flagged_at" => first_flagged_at, "flag_reason" => "UNWANTED_SOFTWARE" },
+        { "scan_status" => "flagged", "flagged_at" => scanned_at, "flag_reason" => "UNWANTED_SOFTWARE" }
+      ])
+    end
+  end
+
+  describe ".needs_rescan" do
+    it "returns live links never scanned or last scanned over 7 days ago" do
+      never = create(:link)
+      stale = create(:link, scan_status: "clean", last_scanned_at: 8.days.ago)
+      create(:link, scan_status: "clean", last_scanned_at: 6.days.ago)
+      create(:link, :deleted)
+
+      expect(described_class.needs_rescan).to contain_exactly(never, stale)
+    end
+  end
+
   describe "#short_url" do
     it "joins the short URL base and the code" do
       expect(build(:link, code: "my-docs").short_url).to eq("http://localhost:3000/my-docs")

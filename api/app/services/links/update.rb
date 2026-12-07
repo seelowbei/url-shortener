@@ -7,8 +7,18 @@ module Links
 
     def call
       link.assign_attributes(attributes)
-      link.reset_scan if link.will_save_change_to_destination_url?
-      link.save ? success(link) : failure(:invalid, link)
+      new_destination = link.will_save_change_to_destination_url?
+
+      if new_destination
+        link.reset_scan
+        check = UrlSafety::CheckLink.call(link)
+        return check if check.failure?
+      end
+
+      return failure(:invalid, link) unless link.save
+
+      ScanLinkJob.perform_later(link.id) if new_destination && link.scan_pending?
+      success(link)
     end
 
     private

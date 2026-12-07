@@ -16,6 +16,7 @@ en:
       not_found: "Not found"
       rate_limited: "Too many requests, try again later"
       unauthenticated: "Log in to continue"
+      unsafe_url: "This URL is flagged as unsafe"
       unsupported_media_type: "Send the request body as application/json"
       validation_failed: "Validation failed"
   activerecord:
@@ -33,4 +34,5 @@ en:
             destination_url:
               invalid: "must be an http or https URL with a host"
               short_host: "can't point to the short link domain"
+              unsafe: "is flagged as unsafe by Google Safe Browsing"
               userinfo: "can't contain a username or password"

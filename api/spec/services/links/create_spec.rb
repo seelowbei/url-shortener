@@ -1,6 +1,9 @@
 require "rails_helper"
+require "support/safe_browsing"
 
 RSpec.describe Links::Create do
+  include SafeBrowsingHelpers
+
   describe ".call" do
     subject(:result) { described_class.call(url:, user:, custom_alias:) }
 
@@ -53,6 +56,30 @@ RSpec.describe Links::Create do
 
       it "strips it" do
         expect(link.destination_url).to eq("https://example.com/page")
+      end
+    end
+
+    context "with Safe Browsing configured" do
+      around { |example| with_safe_browsing_key { example.run } }
+
+      it "saves a clean URL as scanned" do
+        stub_safe_browsing
+
+        expect(link.reload.scan_status).to eq("clean")
+      end
+
+      it "fails with unsafe_url on a match and saves nothing" do
+        stub_safe_browsing(url => "MALWARE")
+
+        expect(result.error).to eq(:unsafe_url)
+        expect(link).not_to be_persisted
+      end
+
+      it "saves the link as pending and enqueues a scan when the lookup fails" do
+        stub_safe_browsing_timeout
+
+        expect { result }.to have_enqueued_job(ScanLinkJob)
+        expect(link.reload.scan_status).to eq("pending")
       end
     end
 
