@@ -63,7 +63,7 @@ env:
     - SENTRY_DSN
     - API_PROXY_TOKEN
     - POSTHOG_PROJECT_API_KEY
-    - POSTHOG_PERSONAL_API_KEY
+    - POSTHOG_SECRET_API_KEY
     - POSTHOG_PROJECT_ID
 
 # Postgres on the same VM. The app reaches it as url-shortener-db over the kamal Docker network.
