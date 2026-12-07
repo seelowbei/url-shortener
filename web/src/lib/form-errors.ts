@@ -12,6 +12,8 @@ export function apiErrorMessage(error: unknown): string {
   if (error.status === 429) return SLOW_DOWN_MESSAGE;
   if (error.code === "network_error") return NETWORK_ERROR_MESSAGE;
   if (error.code === "invalid_credentials") return "Wrong email or password.";
+  if (error.code === "tracking_limit_reached")
+    return "You've reached your limit of links with analytics on. Turn it off on another link first.";
   if (error.code === "invalid_google_credential")
     return "Google sign-in failed. Try again.";
   if (error.code === "google_account_exists")

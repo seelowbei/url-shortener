@@ -39,7 +39,7 @@ export interface paths {
         put?: never;
         /**
          * Shorten a URL
-         * @description Open to anonymous users; a logged-in user's link belongs to their account. Rate limited to 10 creates a minute per client when anonymous and 60 per user when logged in. An invalid or expired session cookie is treated as anonymous. State-changing requests must send an allowed Origin header.
+         * @description Open to anonymous users; a logged-in user's link belongs to their account. An anonymous link expires 7 days after creation: it answers 404 and is then deleted. A user may have analytics on for at most tracked_links_limit live links (422 tracking_limit_reached). Rate limited to 10 creates a minute per client when anonymous and 60 per user when logged in. An invalid or expired session cookie is treated as anonymous. State-changing requests must send an allowed Origin header.
          */
         post: operations["createLink"];
         delete?: never;
@@ -74,7 +74,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a link
-         * @description Change the destination, or disable or enable the link. A new destination is validated like a new link and scanned again. Must send an allowed Origin header.
+         * @description Change the destination, disable or enable the link, or turn analytics on or off. A new destination is validated like a new link and scanned again. Turning analytics on past tracked_links_limit gets 422 tracking_limit_reached. Must send an allowed Origin header.
          */
         patch: operations["updateLink"];
         trace?: never;
@@ -273,6 +273,11 @@ export interface components {
             status: "active" | "disabled" | "flagged";
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description When an anonymous link stops working and is deleted; null for an account's link
+             */
+            expires_at: string | null;
         };
         LinkPage: {
             data: components["schemas"]["Link"][];
@@ -360,6 +365,11 @@ export interface components {
              * @example user@example.com
              */
             email: string;
+            /**
+             * @description How many live links may have analytics on at once; null when unlimited
+             * @example 3
+             */
+            tracked_links_limit: number | null;
             /** @description False for an account that only signs in with Google; it confirms with Google instead */
             has_password: boolean;
         };
@@ -414,6 +424,11 @@ export interface components {
              */
             email: string;
             has_password: boolean;
+            /**
+             * @description How many live links may have analytics on at once; null when unlimited
+             * @example 3
+             */
+            tracked_links_limit: number | null;
             /** @description True only when this login linked Google to an account and removed its password */
             password_removed: boolean;
         };
