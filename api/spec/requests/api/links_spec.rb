@@ -73,6 +73,7 @@ RSpec.describe "Links API", type: :request do
             "destination_url" => "https://example.com/page",
             "custom_alias" => false,
             "clicks_count" => 0,
+            "analytics_enabled" => false,
             "status" => "active",
             "created_at" => link.created_at.as_json
           )
@@ -494,6 +495,7 @@ RSpec.describe "Links API", type: :request do
         "destination_url" => "https://example.com/page",
         "custom_alias" => true,
         "clicks_count" => 7,
+        "analytics_enabled" => false,
         "status" => "active",
         "created_at" => link.created_at.as_json
       )
@@ -592,6 +594,17 @@ RSpec.describe "Links API", type: :request do
         get "/my-docs"
 
         expect(response).to redirect_to("https://example.com/page")
+      end
+    end
+
+    context "when turning analytics on" do
+      let(:params) { { link: { analytics_enabled: true } } }
+
+      it "saves it" do
+        update_link
+
+        expect(response.parsed_body["analytics_enabled"]).to be(true)
+        expect(link.reload.analytics_enabled).to be(true)
       end
     end
 
@@ -697,6 +710,7 @@ RSpec.describe "Links API", type: :request do
 
     {
       "a non-boolean disabled" => [ { disabled: "true" }, "disabled" ],
+      "a null analytics_enabled" => [ { analytics_enabled: nil }, "analytics_enabled" ],
       "a non-string destination" => [ { destination_url: 42 }, "destination_url" ]
     }.each do |description, (attributes, name)|
       context "with #{description}" do
@@ -1070,8 +1084,35 @@ RSpec.describe "Links API", type: :request do
         create_link
 
         expect(response.parsed_body.keys).to contain_exactly(
-          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "status", "created_at"
+          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "analytics_enabled", "status", "created_at"
         )
+      end
+
+      it "leaves analytics off by default" do
+        create_link
+
+        expect([ response.parsed_body["analytics_enabled"], Link.sole.analytics_enabled ]).to eq([ false, false ])
+      end
+
+      context "with analytics on" do
+        let(:params) { { link: { url: "https://example.com/page", analytics_enabled: true } } }
+
+        it "saves it" do
+          create_link
+
+          expect([ response.parsed_body["analytics_enabled"], Link.sole.analytics_enabled ]).to eq([ true, true ])
+        end
+      end
+
+      context "with a non-boolean analytics_enabled" do
+        let(:params) { { link: { url: "https://example.com/page", analytics_enabled: "yes" } } }
+
+        it "responds with 400 and saves nothing" do
+          create_link
+
+          expect(response).to have_http_status(:bad_request)
+          expect(Link.count).to eq(0)
+        end
       end
     end
 

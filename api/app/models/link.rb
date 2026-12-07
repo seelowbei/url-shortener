@@ -74,7 +74,7 @@ class Link < ApplicationRecord
   end
 
   def tracks_clicks?
-    user_id?
+    user_id? && analytics_enabled?
   end
 
   def status

@@ -41,13 +41,17 @@ RSpec.configure do |config|
           },
           Link: {
             type: :object,
-            required: %w[code short_url destination_url custom_alias clicks_count status created_at],
+            required: %w[code short_url destination_url custom_alias clicks_count analytics_enabled status created_at],
             properties: {
               code: { type: :string, example: "aZ3kP9q" },
               short_url: { type: :string, format: :uri, example: "https://go.cellow.space/aZ3kP9q" },
               destination_url: { type: :string, format: :uri, example: "https://example.com/a/long/path" },
               custom_alias: { type: :boolean },
               clicks_count: { type: :integer, minimum: 0 },
+              analytics_enabled: {
+                type: :boolean,
+                description: "Whether clicks are tracked; always false for an anonymous link"
+              },
               status: {
                 type: :string,
                 enum: %w[active disabled flagged],
@@ -87,6 +91,10 @@ RSpec.configure do |config|
                     type: :string,
                     pattern: "^[A-Za-z0-9_-]{3,30}$",
                     description: "Optional custom code: unique (case-sensitive) and not a reserved word in any case"
+                  },
+                  analytics_enabled: {
+                    type: :boolean,
+                    description: "Track clicks on the link; defaults to false and is ignored without a session"
                   }
                 }
               }
@@ -110,7 +118,8 @@ RSpec.configure do |config|
                 description: "Send any of the keys; the others keep their values",
                 properties: {
                   destination_url: { type: :string, maxLength: 2048, example: "https://example.com/another/path" },
-                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" }
+                  disabled: { type: :boolean, description: "A disabled link answers 404 until enabled again" },
+                  analytics_enabled: { type: :boolean, description: "Track clicks from now on" }
                 }
               }
             }

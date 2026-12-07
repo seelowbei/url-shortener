@@ -264,6 +264,8 @@ export interface components {
             destination_url: string;
             custom_alias: boolean;
             clicks_count: number;
+            /** @description Whether clicks are tracked; always false for an anonymous link */
+            analytics_enabled: boolean;
             /**
              * @description disabled wins over flagged: a disabled link answers 404 either way
              * @enum {string}
@@ -290,6 +292,8 @@ export interface components {
                 url: string;
                 /** @description Optional custom code: unique (case-sensitive) and not a reserved word in any case */
                 alias?: string;
+                /** @description Track clicks on the link; defaults to false and is ignored without a session */
+                analytics_enabled?: boolean;
             };
         };
         PageMeta: {
@@ -306,6 +310,8 @@ export interface components {
                 destination_url?: string;
                 /** @description A disabled link answers 404 until enabled again */
                 disabled?: boolean;
+                /** @description Track clicks from now on */
+                analytics_enabled?: boolean;
             };
         };
         /** @description Clicks in the range, from PostHog; cached for 60 seconds per link and range */
