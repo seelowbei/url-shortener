@@ -26,7 +26,8 @@ services:
         condition: service_healthy
     environment:
       RAILS_ENV: production
-      SECRET_KEY_BASE: ${E2E_SECRET_KEY_BASE:?set E2E_SECRET_KEY_BASE}
+      # Not :? — compose checks that for every command, even `up db`. Rails refuses to boot with it empty.
+      SECRET_KEY_BASE: ${E2E_SECRET_KEY_BASE:-}
       DB_HOST: db
       DB_USER: postgres
       POSTGRES_PASSWORD: postgres
