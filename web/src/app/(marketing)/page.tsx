@@ -9,7 +9,7 @@ export default function Home() {
             aria-hidden="true"
             className="size-1.5 rounded-full bg-brand-accent"
           />
-          Free short links with click stats
+          Free short links. Sign up for click stats.
         </p>
         <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-6xl">
           Shorten a link
