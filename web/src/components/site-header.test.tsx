@@ -5,7 +5,10 @@ import { renderWithQuery } from "@/test/render";
 
 import { SiteHeader } from "./site-header";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => "/",
+}));
 
 describe("SiteHeader", () => {
   it("links the logo to the home page", () => {

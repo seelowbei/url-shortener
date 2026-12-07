@@ -53,10 +53,6 @@ describe("HeaderAccount", () => {
     const { user } = renderWithQuery(<HeaderAccount />);
 
     const trigger = await screen.findByRole("button", { name: testUser.email });
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
-      "href",
-      "/dashboard",
-    );
 
     await user.click(trigger);
 
