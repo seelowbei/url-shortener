@@ -10,6 +10,7 @@ import {
   testLink,
   testLinkPage,
   testResetToken,
+  testStats,
   testUser,
   unauthenticated,
 } from "@/test/handlers";
@@ -19,12 +20,14 @@ import { server } from "@/test/server";
 import {
   linkQueryKey,
   linksQueryKey,
+  statsQueryKey,
   useChangePassword,
   useCreateLink,
   useDeleteAccount,
   useDeleteLink,
   useGoogleLogin,
   useLink,
+  useLinkStats,
   useLinks,
   useLogin,
   useLogout,
@@ -411,6 +414,69 @@ describe("useLink", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toMatchObject({ status: 404 });
+  });
+});
+
+describe("useLinkStats", () => {
+  it("loads the stats for the range", async () => {
+    const ranges: (string | null)[] = [];
+    server.use(
+      http.get("/api/links/:code/stats", ({ request }) => {
+        ranges.push(new URL(request.url).searchParams.get("range"));
+        return HttpResponse.json(testStats("7d"));
+      }),
+    );
+
+    const { result, client } = renderWithClient(() =>
+      useLinkStats("my-docs", "7d"),
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(ranges).toEqual(["7d"]);
+    expect(result.current.data?.timeseries).toHaveLength(7);
+    expect(client.getQueryData(statsQueryKey("my-docs", "7d"))).toEqual(
+      result.current.data,
+    );
+  });
+
+  it("fails once, without retrying, when analytics are unavailable", async () => {
+    let requests = 0;
+    server.use(
+      http.get("/api/links/:code/stats", () => {
+        requests += 1;
+        return errorResponse(
+          503,
+          "analytics_unavailable",
+          "Analytics are temporarily unavailable",
+        );
+      }),
+    );
+
+    const { result } = renderWithClient(() => useLinkStats("my-docs", "30d"));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({
+      status: 503,
+      code: "analytics_unavailable",
+    });
+    expect(requests).toBe(1);
+  });
+
+  it("keeps the previous range's stats while the next one loads", async () => {
+    const { result, rerender } = renderHook(
+      ({ range }: { range: "7d" | "30d" }) => useLinkStats("my-docs", range),
+      {
+        initialProps: { range: "7d" as "7d" | "30d" },
+        wrapper: queryWrapper(createTestQueryClient()),
+      },
+    );
+    await waitFor(() => expect(result.current.data?.range).toBe("7d"));
+
+    rerender({ range: "30d" });
+
+    expect(result.current.data?.range).toBe("7d");
+    expect(result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(result.current.data?.range).toBe("30d"));
   });
 });
 
