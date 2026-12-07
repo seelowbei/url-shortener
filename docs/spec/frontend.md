@@ -75,7 +75,7 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
   - Each chart has an empty state ("No clicks yet") and a skeleton while loading.
 - **URL state:** `range` (`7d|30d|90d`) and `page` live in search params, via `nuqs`. Views can be shared and survive a refresh, and the back button behaves.
 - **Copy to clipboard** with toast feedback. QR download as SVG/PNG.
-- **Staging banner** when `NEXT_PUBLIC_APP_ENV=staging`. The footer shows `NEXT_PUBLIC_APP_VERSION`.
+- **Staging banner** when `NEXT_PUBLIC_APP_ENV=staging`. The footer shows `NEXT_PUBLIC_APP_VERSION` and links the terms of use and privacy policy. They are hosted on the `cellow.space` site, outside this repository, at `<NEXT_PUBLIC_LEGAL_BASE_URL>/terms` and `/privacy` ([config](config.md)), so their copy changes without a deploy of the app. The links are hidden when the variable is unset.
 - **Accessibility:**
   - Every input has a label, focus is visible, and dialogs trap focus (Radix behavior).
   - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`). Google's button has its own accessible name.

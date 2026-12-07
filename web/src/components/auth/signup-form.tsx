@@ -11,6 +11,7 @@ import {
   useRedirectWhenLoggedIn,
 } from "@/components/auth/form-parts";
 import { GoogleLogin } from "@/components/auth/google-login";
+import { LegalNotice } from "@/components/legal-notice";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { useSignup } from "@/lib/api/hooks";
@@ -89,6 +90,7 @@ export function SignupForm({ next }: { next: string | null }) {
             </Button>
           </FieldGroup>
         </form>
+        <LegalNotice action="creating an account" />
       </div>
     </AuthCard>
   );
