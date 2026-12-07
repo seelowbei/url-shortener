@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe PurgeTestAccountsJob do
+RSpec.describe PurgeTestDataJob do
   subject(:perform) { described_class.perform_now }
 
   let(:app_env) { "staging" }
@@ -41,15 +41,35 @@ RSpec.describe PurgeTestAccountsJob do
     expect(User).to exist(user.id)
   end
 
+  it "deletes anonymous links to reserved domains older than a day" do
+    link = create(:link, destination_url: "https://example.com/e2e/1/anonymous", created_at: 2.days.ago)
+
+    perform
+
+    expect(Link).not_to exist(link.id)
+  end
+
+  it "keeps recent, real and owned links" do
+    recent = create(:link, destination_url: "https://example.com/e2e/2/anonymous", created_at: 1.hour.ago)
+    real = create(:link, destination_url: "https://cellow.space/page", created_at: 2.days.ago)
+    owned = create(:link, user: create(:user), destination_url: "https://example.com/page", created_at: 2.days.ago)
+
+    perform
+
+    expect(Link.where(id: [ recent, real, owned ])).to contain_exactly(recent, real, owned)
+  end
+
   context "outside staging" do
     let(:app_env) { "production" }
 
     it "deletes nothing" do
       user = create(:user, email: "e2e-3@example.com", created_at: 2.days.ago)
+      link = create(:link, destination_url: "https://example.com/e2e/3/anonymous", created_at: 2.days.ago)
 
       perform
 
       expect(User).to exist(user.id)
+      expect(Link).to exist(link.id)
     end
   end
 end
