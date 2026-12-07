@@ -42,7 +42,7 @@ services/
   result.rb                       Result = Data.define(:value, :error) { success? }
   links/create.rb                 validate → safety check → SaveWithShortCode (or save, for an alias)
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
-  links/update_destination.rb     validate → safety check → save
+  links/update.rb                 assign; a new destination: reset the scan → safety check; save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
   users/register.rb               save the user, duplicate-email race → :invalid, enqueue the welcome email
   users/reset_password.rb         token → user, set the password, delete all sessions, enqueue the
@@ -58,7 +58,9 @@ services/
                                   → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable
-  url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs
+  url_safety/safe_browsing_client.rb   Faraday, threatMatches:find, batch up to 500 URLs → UrlSafety::Unavailable
+  url_safety/check_link.rb        scan an unsaved link's valid destination: a match → :unsafe_url; a failed
+                                  lookup or no SAFE_BROWSING_API_KEY → success, left pending (ScanLinkJob)
   analytics/adapter.rb            interface: capture(event:, distinct_id:, timestamp:, properties:),
                                   link_stats(link, range)
   analytics/posthog_adapter.rb    posthog-ruby (sync mode, no in-place retries) for capture → raises
@@ -84,7 +86,7 @@ result = Links::Create.call(url:, user: Current.user, custom_alias:)   # user is
 if result.success?
   render json: LinkResource.new(result.value).serialize, status: :created
 else
-  render_failure(result)   # :invalid | :alias_taken (both 422 with fields); :unsafe_url comes with step 8
+  render_failure(result)   # :invalid | :alias_taken | :unsafe_url (all 422 with fields)
 end
 ```
 - Services inherit from `ApplicationService`, which defines the single `.call` method. Each declares its arguments in `initialize` and implements `#call`, returning a `Result` through the private `success` / `failure` helpers. Unexpected failures (bugs, the database being down) still raise, and `rescue_from` handles them.
@@ -97,7 +99,7 @@ end
 | **Authorization** | Owner scoping only: `Current.user.links.live.find_by!(code:)`. A miss → `RecordNotFound` → 404 (other users' links stay hidden). No Pundit. `links#create` uses `allow_optional_authentication`: it resumes the session when there is one, and a missing, invalid or expired cookie makes the request anonymous instead of a 401. |
 | **Serialization** | Alba resources, kept in line with the rswag schemas. Request specs validate responses against the schema. |
 | **Pagination** | pagy (25/page) → `{ data: [...], meta: { page, pages, count } }` |
-| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid` and `:alias_taken` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
+| **Errors** | `rescue_from` in `Api::BaseController`: `RecordNotFound` → 404, `RecordInvalid` / `Result` `:invalid`, `:alias_taken` and `:unsafe_url` → 422 with `fields`, `ActionController::ParameterMissing`, malformed JSON or undecodable params (`ActionController::BadRequest`) → 400, rate limit → 429, `Analytics::Unavailable` → 503, `StandardError` → 500 (generic message, reported to Sentry). |
 | **Rate limiting** | Rails 8 `rate_limit` on `links#create`, `sessions#create`, `registrations#create`, `password_resets#create`, `password_resets#update`, `google_sessions#create`, `passwords#update` and `me#destroy`, stored in Solid Cache (shared across processes). `links#create` has two separate counters: logged-in requests are keyed by an HMAC of the user ID (named `user`), anonymous ones by the client IP HMAC below, and neither counts toward the other. `sessions#create` also has a second limit (10 an hour) keyed by an HMAC of the normalized email address, skipped when the request has no usable email. `password_resets#create` has the same kind of per-email limit at 3 an hour. On a known device (its encrypted `device_id` cookie names the account with that email) both per-email keys also include the device ID, so the device gets its own counter. `passwords#update` and `me#destroy` are keyed by the user ID HMAC instead of the IP (10 an hour each). Rails keys `rate_limit` counters by controller, so the two don't share a counter. Everything else is keyed by an HMAC of the client IP: `X-Client-Ip` if `API_PROXY_TOKEN` is set, `X-Proxy-Token` matches it and the value is a single IP address, otherwise `request.remote_ip`; an IPv6 address is reduced to its /64 network first |
 | **CSRF** | A `before_action` in `Api::BaseController` checks `Origin` against `ALLOWED_ORIGINS` for POST/PATCH/PUT/DELETE → 403, also when the header is missing |
 | **Params** | `params.expect(link: [:url, :alias])` (Rails 8) |
@@ -148,8 +150,8 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 | Job | Queue | Behavior |
 |---|---|---|
 | `ClickJob` | `analytics` | `Link.update_counters(link_id, clicks_count: 1)` on the first execution only (a retry never counts a click twice), then `Analytics.adapter.capture(...)` with `timestamp: occurred_at`. `retry_on Analytics::CaptureFailed` (PostHog unreachable or not accepting the event) ×5 with growing delays, then logged and discarded (a lost analytics event is acceptable; the counter is already incremented). `self.log_arguments = false`, because its arguments hold the visitor's IP and user agent and Active Job logs arguments at info level. |
-| `ScanLinkJob` | `default` | Rescans a `pending` link. `retry_on` Safe Browsing errors with growing delays. A match → `flagged`. |
-| `RescanLinksJob` | `default` | Nightly (`config/recurring.yml`). `Link.needs_rescan` (not scanned in 7 days) in batches of 500 → one Safe Browsing call per batch. |
+| `ScanLinkJob` | `default` | Enqueued when a create or edit saves a link as `pending`. Rescans it if still `pending`. `retry_on UrlSafety::Unavailable` ×8 with growing delays, then left `pending` for the nightly rescan. A match → `flagged`. A destination edited during the lookup keeps its own pending scan. |
+| `RescanLinksJob` | `default` | Nightly at 2am (`config/recurring.yml`). `Link.needs_rescan` (live, never scanned or not in 7 days) in batches of 500 → one Safe Browsing call per batch. A match flags the link (keeping the first `flagged_at`); no match marks it `clean` and clears an old flag. `retry_on UrlSafety::Unavailable`; batches already scanned aren't repeated. |
 | `PurgeTestDataJob` | `default` | Daily at 4am (`config/recurring.yml`), and does nothing unless `APP_ENV` is `staging`. For data created more than a day ago (the staging e2e runs): hard-deletes the links of accounts on reserved domains (`User.reserved_email`) and closes those accounts with `User#close_account!`, and hard-deletes anonymous links to reserved domains (`Link.anonymous.reserved_destination`). |
 
 - Finished jobs are cleared by Solid Queue's recurring cleanup task (keeps 1 day).

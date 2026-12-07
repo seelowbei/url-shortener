@@ -134,7 +134,9 @@ Each environment has its own PostHog project (staging and production). In both, 
 - On create and on destination edit: `threatMatches:find` for `MALWARE`, `SOCIAL_ENGINEERING`, `UNWANTED_SOFTWARE`, `POTENTIALLY_HARMFUL_APPLICATION`.
 - Match → 422 `"This URL is flagged as unsafe"`.
 - API error or timeout (2 s) → **fail open**: the link is saved with `scan_status = pending`, and `ScanLinkJob` retries with backoff.
-- `RescanLinksJob` runs nightly (Solid Queue `config/recurring.yml`) on links not scanned in the last 7 days. A match sets `flagged_at`, and the redirect then shows the interstitial ([redirect](#redirect)).
+- `RescanLinksJob` runs nightly (Solid Queue `config/recurring.yml`) on links not scanned in the last 7 days. A match sets `flagged_at`, and the redirect then shows the interstitial ([redirect](#redirect)). A later scan with no match clears the flag.
+- The interstitial follows Google's usage terms: it hedges ("may be unsafe", "possibly harmful"), says the report comes from Google Safe Browsing, and links "Advisory provided by Google" to Google's advisory page. "Continue anyway" links straight to the destination with `rel="noopener noreferrer nofollow"`, and is not counted as a click.
+- The Safe Browsing Lookup API is free and for non-commercial use, which fits this portfolio project; a commercial service would move to Google Web Risk.
 
 **Accept:** request specs cover clean, flagged and API-timeout cases using WebMock stubs (no real API calls in tests).
 
