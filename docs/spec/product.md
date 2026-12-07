@@ -19,7 +19,7 @@ What the app does and how each feature is accepted.
 
 ## Redirect
 - `GET /:code` → `302 Found` to the destination with `Cache-Control: no-store`.
-- Unknown, disabled or deleted code → branded 404 page.
+- Unknown, disabled or deleted code → branded 404 page in the app's colors, with the logo and a "Shorten a link" button linking to the web app (`APP_ORIGIN`).
 - Flagged link ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) → a warning interstitial instead of the redirect, with a "continue anyway" link.
 - On a successful redirect of an account's link, `ClickJob` is enqueued with the request metadata. Anonymous links redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
 - Bot user agents (crawlers, link unfurlers) are redirected but not counted.

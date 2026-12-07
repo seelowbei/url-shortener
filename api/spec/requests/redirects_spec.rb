@@ -32,7 +32,13 @@ RSpec.describe "Redirects", type: :request do
       end
 
       it "loads no external assets" do
-        expect(response.body).not_to match(/(?:src|href)=["'](?!data:)|url\(|@import/)
+        expect(response.body).not_to match(/<(?!a\s)[^>]*\b(?:src|href)=["'](?!data:)|url\(|@import/)
+      end
+
+      it "links the logo and the button to the web app" do
+        links = response.parsed_body.css("a").map { |a| a["href"] }
+
+        expect(links).to eq([ "#{Rails.configuration.x.app_origin}/" ] * 2)
       end
 
       it "sets no cookie" do
