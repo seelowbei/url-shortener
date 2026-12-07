@@ -93,6 +93,33 @@ describe("LinksDashboard", () => {
     vi.mocked(toast.error).mockReset();
   });
 
+  it("shows totals across all pages, not just the current one", async () => {
+    server.use(
+      http.get(apiPath("/api/links"), () =>
+        HttpResponse.json(
+          testLinkPage(
+            [link(1, { clicks_count: 3 })],
+            { pages: 2, count: 26 },
+            { clicks: 4321, active: 24 },
+          ),
+        ),
+      ),
+    );
+
+    renderDashboard();
+
+    const totalClicks = await screen.findByText("Total clicks");
+    const stats = within(totalClicks.closest("dl")!);
+    expect(stats.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Links",
+      "Total clicks",
+      "Active",
+    ]);
+    expect(
+      stats.getAllByRole("definition").map((value) => value.textContent),
+    ).toEqual(["26", "4,321", "24"]);
+  });
+
   it("shows a skeleton, then the links", async () => {
     server.use(
       http.get(apiPath("/api/links"), () =>

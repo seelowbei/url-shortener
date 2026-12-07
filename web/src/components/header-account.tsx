@@ -12,12 +12,9 @@ export function HeaderAccount() {
 
   if (user) {
     return (
-      <nav aria-label="Account" className="flex min-w-0 items-center gap-1">
-        <Button variant="ghost" asChild>
-          <Link href="/dashboard">Dashboard</Link>
-        </Button>
+      <div className="flex min-w-0 items-center">
         <UserMenu user={user} />
-      </nav>
+      </div>
     );
   }
 

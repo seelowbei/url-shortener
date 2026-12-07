@@ -29,6 +29,7 @@ RSpec.describe "Links API", type: :request do
         run_test! "returns the links and page meta" do
           expect(response.parsed_body["data"].pluck("code")).to eq([ "my-docs" ])
           expect(response.parsed_body["meta"]).to eq("page" => 1, "pages" => 1, "count" => 1)
+          expect(response.parsed_body["summary"]).to eq("clicks" => 0, "active" => 1)
         end
       end
 
@@ -376,6 +377,19 @@ RSpec.describe "Links API", type: :request do
         .to eq([ %w[bad flagged], %w[off disabled] ])
     end
 
+    it "sums clicks and counts active links across every page, leaving out deleted and other users' links" do
+      create_list(:link, 25, user:, clicks_count: 2)
+      create(:link, :disabled, user:, clicks_count: 5)
+      create(:link, user:, flagged_at: Time.current, scan_status: "flagged", clicks_count: 7)
+      create(:link, :deleted, user:, clicks_count: 100)
+      create(:link, user: create(:user), clicks_count: 1000)
+
+      list_links
+
+      expect(codes.size).to eq(25)
+      expect(response.parsed_body["summary"]).to eq("clicks" => 62, "active" => 25)
+    end
+
     it "orders links created at the same time by newest ID" do
       created_at = 1.day.ago
       first = create(:link, user:, created_at:)
@@ -440,7 +454,9 @@ RSpec.describe "Links API", type: :request do
       it "returns an empty first page" do
         list_links
 
-        expect(response.parsed_body).to eq("data" => [], "meta" => { "page" => 1, "pages" => 1, "count" => 0 })
+        expect(response.parsed_body).to eq(
+          "data" => [], "meta" => { "page" => 1, "pages" => 1, "count" => 0 }, "summary" => { "clicks" => 0, "active" => 0 }
+        )
       end
     end
 

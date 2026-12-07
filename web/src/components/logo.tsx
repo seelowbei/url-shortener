@@ -20,7 +20,9 @@ export function Logo({ className }: { className?: string }) {
           className="stroke-brand-accent"
         />
       </svg>
-      <span className="text-xl font-semibold tracking-tight">cellow</span>
+      <span className="font-heading text-xl font-bold tracking-tight">
+        cellow
+      </span>
     </span>
   );
 }

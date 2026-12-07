@@ -59,10 +59,20 @@ RSpec.configure do |config|
           },
           LinkPage: {
             type: :object,
-            required: %w[data meta],
+            required: %w[data meta summary],
             properties: {
               data: { type: :array, items: { "$ref" => "#/components/schemas/Link" } },
-              meta: { "$ref" => "#/components/schemas/PageMeta" }
+              meta: { "$ref" => "#/components/schemas/PageMeta" },
+              summary: { "$ref" => "#/components/schemas/LinkSummary" }
+            }
+          },
+          LinkSummary: {
+            type: :object,
+            required: %w[clicks active],
+            description: "Totals over all of the user's live links, not just this page",
+            properties: {
+              clicks: { type: :integer, minimum: 0, description: "Sum of clicks_count" },
+              active: { type: :integer, minimum: 0, description: "Links that are neither disabled nor flagged" }
             }
           },
           LinkCreate: {

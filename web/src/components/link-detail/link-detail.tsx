@@ -30,9 +30,7 @@ export function LinkDetail({ code }: { code: string }) {
   } else if (error instanceof ApiError && error.status === 404) {
     content = (
       <div className="flex flex-col items-start gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Link not found
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight">Link not found</h1>
         <p className="text-muted-foreground">
           This link doesn&apos;t exist, was deleted, or belongs to another
           account.
@@ -71,7 +69,7 @@ function LinkSections({ link }: { link: Link }) {
     <>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-2xl font-semibold tracking-tight break-all">
+          <h1 className="font-mono text-2xl font-semibold tracking-tight break-all text-primary">
             {link.short_url}
           </h1>
           <CopyButton value={link.short_url} label="Copy short URL" iconOnly />
@@ -128,7 +126,7 @@ function LinkSections({ link }: { link: Link }) {
       </Section>
       <section
         aria-labelledby="delete-link-heading"
-        className="flex flex-col items-start gap-3 rounded-xl p-4 ring-1 ring-destructive/30"
+        className="flex flex-col items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
       >
         <h2 id="delete-link-heading" className="font-medium">
           Delete link
@@ -155,7 +153,7 @@ function Section({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10"
+      className="flex flex-col gap-3 rounded-2xl border bg-card p-5"
     >
       <h2 id={headingId} className="font-medium">
         {title}

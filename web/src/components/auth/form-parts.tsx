@@ -97,7 +97,7 @@ export function AuthCard({
     <Card className="w-full max-w-sm">
       <CardHeader>
         <CardTitle>
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
@@ -113,7 +113,7 @@ export function AuthCardSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="flex w-full max-w-sm flex-col gap-4 rounded-xl p-4 ring-1 ring-foreground/10"
+      className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border bg-card p-5"
     >
       <Skeleton className="h-6 w-24" />
       <Skeleton className="h-4 w-48" />

@@ -8,7 +8,11 @@ class Api::LinksController < Api::BaseController
   rate_limit to: 60, within: 1.minute, only: :create, by: -> { rate_limit_digest(Current.user.id.to_s) }, name: "user", if: :authenticated?
 
   def index
-    render_page(Current.user.links.live.order(created_at: :desc, id: :desc), LinkResource)
+    links = Current.user.links.live
+    render_page(
+      links.order(created_at: :desc, id: :desc), LinkResource,
+      summary: { clicks: links.sum(:clicks_count), active: links.active.count }
+    )
   end
 
   def show

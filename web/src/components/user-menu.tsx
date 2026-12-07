@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ChevronDownIcon,
-  LogOutIcon,
-  SettingsIcon,
-  UserIcon,
-} from "lucide-react";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -43,12 +38,18 @@ export function UserMenu({ user }: { user: User }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          aria-label={user.email}
-          className="max-w-56 min-w-0 shrink"
+          className="h-10 max-w-64 min-w-0 shrink gap-2.5 pr-2 pl-2 text-muted-foreground"
         >
-          <UserIcon aria-hidden="true" className="sm:hidden" />
-          <span className="hidden truncate sm:block">{user.email}</span>
-          <ChevronDownIcon aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only sm:truncate">
+            {user.email}
+          </span>
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[0.8rem] font-semibold text-primary-foreground uppercase"
+          >
+            {user.email.charAt(0)}
+          </span>
+          <ChevronDownIcon aria-hidden="true" className="hidden sm:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">

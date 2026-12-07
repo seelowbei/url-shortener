@@ -58,7 +58,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 ## Auth in the frontend
 - `proxy.ts` (Next.js 16's name for middleware) also matches the `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`, `/account`), besides `/api` ([rewrites](#rendering-and-data-fetching)). If the session cookie (`__Host-session_id` in staging and production, `session_id` in development) is missing, it redirects (307) to `/login?next=<path and query>`; on those routes it doesn't forward the visitor's IP. This check is just for speed: Rails is the authority, and the 401 handling above catches expired sessions. Rails deletes a stale cookie on that 401, so the next navigation is redirected by `proxy.ts` without a round trip.
 - `(app)/layout.tsx` loads `useMe` and shows a skeleton until it has loaded, or an error with "Try again" if it fails for a reason other than 401. Because the page only renders in the browser, every `(app)` page sets `export const instant = false`; otherwise Next.js reports it as a dropped segment in instant-navigation validation.
-- The site header shows "Log in" and "Sign up" to logged-out visitors, and a "Dashboard" link plus the user menu (email, "Account", "Log out") to logged-in users. Logging out calls `useLogout`, then goes to `/login`; a failure other than 401 shows a toast and stays put.
+- The site header shows "Log in" and "Sign up" to logged-out visitors, and "Links" (`/dashboard`) and "Account" tabs next to the logo plus the user menu (email and an initial avatar; "Account", "Log out") to logged-in users. Logging out calls `useLogout`, then goes to `/login`; a failure other than 401 shows a toast and stays put.
 - Login and sign-up are client forms (`src/components/auth/`). A logged-in visitor is sent on to `?next=` or `/dashboard`, and that same redirect fires after a successful submit. They link to each other, keeping `?next=`.
 - Server errors on the forms (`src/lib/form-errors.ts`): `fields` go onto the matching inputs with `setError` (prefixed with the field name, e.g. "Email has already been taken."); `invalid_credentials` → "Wrong email or password."; 429 → "Slow down — try again later."; `network_error` → a "couldn't reach the server" message; anything else → "Something went wrong. Try again." Form-level messages use `role="alert"`.
 - **Google button** (`src/components/auth/google-button.tsx`) on login and sign-up, above the form with an "or" divider. It loads `https://accounts.google.com/gsi/client` with `next/script` (`afterInteractive`, only on those pages), calls `google.accounts.id.initialize({ client_id: NEXT_PUBLIC_GOOGLE_CLIENT_ID, callback, use_fedcm_for_button: true })` and `renderButton` (Google's own button, theme following next-themes). The callback sends `credential` with `useGoogleLogin`. It renders nothing unless `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set and the page's origin is one the OAuth client accepts (`https://console.cellow.space`, `https://console-staging.cellow.space`, `http://localhost:3001`; `GOOGLE_ORIGINS` in `src/lib/google.ts`), so PR previews, which share staging's env vars, don't show a button that Google would refuse. It also renders nothing if the script fails to load; the forms still work. When the response has `password_removed: true`, a sonner toast that stays until dismissed (`duration: Infinity`) shows the [linking notice](product.md#google-login) with a link to `/forgot-password?email=<email>`, and it's shown on the page the user lands on. `invalid_google_credential` → "Google sign-in failed. Try again."; `google_account_exists` → "An account with this email already exists. Log in with your password, or use Forgot password."; `google_unavailable` → "Google sign-in is unavailable right now. Use your email and password."
@@ -71,6 +71,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 
 ## UI
 - **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
+- **Theme ("Midnight Neon"):** dark by default, with light and system in a header menu (next-themes, stored in `localStorage`). Colours are CSS variables in `src/app/globals.css`: violet primary and pink accent from the logo (`#A78BFA` / `#F472B6` on `#0B0B14` in dark, `#6D3FE0` / `#E8458F` on `#F7F6FB` in light), plus a `success` pair for the Active badge. Space Grotesk for headings, Inter for text, Geist Mono for short URLs.
 - **Forms:** react-hook-form + zod.
   - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required; forgot password: a valid email; reset: the sign-up password rule). The server stays the source of truth.
   - An `ApiError.fields` from Rails is mapped onto the form with `setError`, so server validation messages appear next to the right input.
@@ -87,6 +88,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
   - Field errors and hints are linked to their input with `aria-describedby`, invalid inputs get `aria-invalid`, and the first invalid input gets focus. Inputs set `autocomplete` (`email`, `current-password`, `new-password`). Google's button has its own accessible name.
   - Charts get a visually hidden data table or `aria-label` summary.
   - `@axe-core/playwright` runs in the e2e test.
+- **Dashboard stats:** "Links" (`meta.count`), "Total clicks" and "Active" (`summary`) cards beside the "Your links" heading, shown once the user has a link.
 - **Responsive:** the dashboard table turns into cards below `md`, and charts stack vertically.
 
 ## Errors, loading and empty states
@@ -100,7 +102,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
 components/auth/     LoginForm, SignupForm, GoogleButton, ForgotPasswordForm, ResetPasswordForm and their shared field, card and redirect parts
-components/          app components: AppShell, SiteHeader, HeaderAccount, UserMenu, ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
+components/          app components: AppShell, SiteHeader, AppNav, HeaderAccount, UserMenu, ThemeToggle, ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
 lib/auth-redirect.ts (app) route check and safe ?next= paths
 lib/auth-next.ts     ?next= handling on the auth pages

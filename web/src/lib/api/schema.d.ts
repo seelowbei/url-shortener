@@ -253,6 +253,14 @@ export interface components {
         LinkPage: {
             data: components["schemas"]["Link"][];
             meta: components["schemas"]["PageMeta"];
+            summary: components["schemas"]["LinkSummary"];
+        };
+        /** @description Totals over all of the user's live links, not just this page */
+        LinkSummary: {
+            /** @description Sum of clicks_count */
+            clicks: number;
+            /** @description Links that are neither disabled nor flagged */
+            active: number;
         };
         LinkCreate: {
             link: {

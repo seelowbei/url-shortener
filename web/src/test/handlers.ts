@@ -30,8 +30,17 @@ export function testLink(overrides: Partial<Link> = {}): Link {
 export function testLinkPage(
   data: Link[],
   meta: Partial<LinkPage["meta"]> = {},
+  summary: Partial<LinkPage["summary"]> = {},
 ): LinkPage {
-  return { data, meta: { page: 1, pages: 1, count: data.length, ...meta } };
+  return {
+    data,
+    meta: { page: 1, pages: 1, count: data.length, ...meta },
+    summary: {
+      clicks: data.reduce((sum, link) => sum + link.clicks_count, 0),
+      active: data.filter((link) => link.status === "active").length,
+      ...summary,
+    },
+  };
 }
 
 export function apiPath<P extends keyof paths>(path: P): P {

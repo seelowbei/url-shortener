@@ -8,7 +8,7 @@ import { LinksTable } from "@/components/links-table";
 import { ShortenForm } from "@/components/shorten-form";
 import { Button } from "@/components/ui/button";
 import { useLinks, type LinkPage } from "@/lib/api/hooks";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 function usePage() {
   const [param, setParam] = useQueryState(
@@ -71,10 +71,54 @@ export function LinksDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Your links</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-bold tracking-tight">Your links</h1>
+          {data && data.meta.count > 0 && (
+            <p className="text-muted-foreground">
+              Open a link to edit it, disable it or get its QR code.
+            </p>
+          )}
+        </div>
+        {data && data.meta.count > 0 && (
+          <LinkStats count={data.meta.count} summary={data.summary} />
+        )}
+      </div>
       {data && data.meta.count > 0 && <NewLink />}
       {content}
     </div>
+  );
+}
+
+function LinkStats({
+  count,
+  summary,
+}: {
+  count: number;
+  summary: LinkPage["summary"];
+}) {
+  const stats = [
+    { label: "Links", value: count },
+    { label: "Total clicks", value: summary.clicks },
+    { label: "Active", value: summary.active },
+  ];
+
+  return (
+    <dl className="grid w-full grid-cols-3 gap-3 sm:w-auto">
+      {stats.map(({ label, value }) => (
+        <div
+          key={label}
+          className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card px-4 py-3 sm:min-w-36"
+        >
+          <dt className="truncate text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            {label}
+          </dt>
+          <dd className="font-heading text-2xl font-bold tracking-tight tabular-nums">
+            {formatNumber(value)}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -82,10 +126,10 @@ function EmptyState() {
   return (
     <section
       aria-labelledby="first-link"
-      className="flex max-w-xl flex-col gap-4"
+      className="flex max-w-2xl flex-col gap-4 rounded-2xl border bg-card p-5 shadow-lg shadow-black/5 sm:p-6 dark:shadow-black/30"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="first-link" className="text-lg font-medium">
+        <h2 id="first-link" className="text-lg font-semibold">
           Create your first link
         </h2>
         <p className="text-muted-foreground">
@@ -101,9 +145,9 @@ function NewLink() {
   return (
     <section
       aria-labelledby="new-link"
-      className="flex max-w-xl flex-col gap-3"
+      className="rounded-2xl border bg-card p-5 shadow-lg shadow-black/5 dark:shadow-black/30"
     >
-      <h2 id="new-link" className="text-lg font-medium">
+      <h2 id="new-link" className="sr-only">
         New link
       </h2>
       <ShortenForm />

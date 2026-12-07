@@ -65,11 +65,12 @@ class Api::BaseController < ApplicationController
       OpenSSL::HMAC.hexdigest("SHA256", key, value)
     end
 
-    def render_page(collection, resource)
+    def render_page(collection, resource, **extra)
       page, records = pagy(collection, limit: PAGE_SIZE)
       render json: {
         data: resource.new(records).serializable_hash,
-        meta: { page: page.page, pages: page.pages, count: page.count }
+        meta: { page: page.page, pages: page.pages, count: page.count },
+        **extra
       }
     end
 

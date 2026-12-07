@@ -14,12 +14,12 @@ export function AccountDetails() {
   return (
     <div className="flex max-w-xl flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Account</h1>
         <p className="text-muted-foreground">{user.email}</p>
       </div>
       <section
         aria-labelledby="change-password-heading"
-        className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10"
+        className="flex flex-col gap-3 rounded-2xl border bg-card p-5"
       >
         <h2 id="change-password-heading" className="font-medium">
           Change password
@@ -41,7 +41,7 @@ export function AccountDetails() {
       </section>
       <section
         aria-labelledby="delete-account-heading"
-        className="flex flex-col items-start gap-3 rounded-xl p-4 ring-1 ring-destructive/30"
+        className="flex flex-col items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
       >
         <h2 id="delete-account-heading" className="font-medium">
           Delete account

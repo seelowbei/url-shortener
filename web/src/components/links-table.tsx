@@ -34,7 +34,7 @@ function ShortLink({ link }: { link: Link }) {
     <div className="flex min-w-0 items-center gap-2">
       <NextLink
         href={linkPath(link)}
-        className="min-w-0 font-mono font-medium break-all underline-offset-4 hover:underline"
+        className="min-w-0 font-mono font-medium break-all underline-offset-4 hover:text-primary hover:underline"
       >
         {displayUrl(link.short_url)}
       </NextLink>
@@ -61,7 +61,7 @@ function LinkCard({
 }) {
   return (
     <li
-      className="flex cursor-pointer flex-col gap-2 rounded-xl p-4 text-sm ring-1 ring-foreground/10"
+      className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-sm transition-colors hover:border-primary/40"
       onClick={onClick}
     >
       <div className="flex items-center justify-between gap-2">
@@ -87,10 +87,10 @@ export function LinksTable({ links }: { links: Link[] }) {
 
   return (
     <>
-      <div className="hidden md:block">
+      <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-lg shadow-black/5 md:block dark:shadow-black/30">
         <Table className="table-fixed">
-          <TableHeader>
-            <TableRow>
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
               <TableHead className="w-64 lg:w-80">Short URL</TableHead>
               <TableHead>Destination</TableHead>
               <TableHead className="w-20 text-right">Clicks</TableHead>
@@ -102,7 +102,7 @@ export function LinksTable({ links }: { links: Link[] }) {
             {links.map((link) => (
               <TableRow
                 key={link.code}
-                className="cursor-pointer"
+                className="cursor-pointer hover:bg-secondary/50"
                 onClick={open(link)}
               >
                 <TableCell className="whitespace-normal">
@@ -114,10 +114,10 @@ export function LinksTable({ links }: { links: Link[] }) {
                 >
                   {link.destination_url}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right font-semibold tabular-nums">
                   {formatNumber(link.clicks_count)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-muted-foreground">
                   <Created link={link} />
                 </TableCell>
                 <TableCell>
