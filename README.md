@@ -2,7 +2,17 @@
 
 A URL shortener: short links on `go.cellow.space`, a dashboard on `console.cellow.space`, and click analytics from PostHog.
 
-> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog for account links (step 6), per-link click stats for the link's owner (step 7) and the Google Safe Browsing check with a warning page for flagged links (step 8) are built. Next is polish and `v1.0.0` (step 9). See the [build order](SPEC.md#build-order).
+> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog for account links (step 6), per-link click stats for the link's owner (step 7) and the Google Safe Browsing check with a warning page for flagged links (step 8) are built. Polish and `v1.0.0` (step 9) are in progress. See the [build order](SPEC.md#build-order).
+
+## Screenshots
+
+Taken from a local run with the fake analytics adapter, so short links show `localhost:3000` instead of `go.cellow.space`.
+
+| Shorten a link | Your links |
+|---|---|
+| ![The landing page with a freshly shortened link](docs/screenshots/landing.png) | ![The dashboard listing links with their clicks and status](docs/screenshots/dashboard.png) |
+
+![A link's analytics: clicks over time, top referrers and countries, devices and browsers](docs/screenshots/link-analytics.png)
 
 ## Stack
 
@@ -20,16 +30,21 @@ Browser ──► Next.js on Vercel (console.cellow.space)
               │  /api/* rewritten (proxied) ──────────────┐
               ▼                                           ▼
 Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rails API (AWS EC2 t4g, Docker)
-                                                           │   302 + enqueue ClickJob
+                                                           │   302 (or 404 / unsafe-link warning)
+                                                           │   + enqueue ClickJob for account links
                                          Solid Queue ──────┼──► PostHog capture
-                                         Stats request ────┼──► PostHog Endpoints (HogQL), cached
-                                         Link create ──────┼──► Google Safe Browsing
-                                                           └──► Postgres 17 (Kamal accessory, same VM)
+                                         Stats request ────┼──► PostHog Endpoints (HogQL), cached 60 s
+                                         Link create/edit ─┼──► Google Safe Browsing (2 s, fails open)
+                                         Nightly rescan ───┼──► Google Safe Browsing (batches of 500)
+                                                           ├──► Postgres 17 (Kamal accessory, same VM)
+                                         Nightly backup ───┴──► pg_dump to S3
 ```
 
 - Rails serves the short domain directly, so a redirect does one indexed lookup and never waits on a third party.
 - The browser only talks to `console.cellow.space`. Next.js proxies `/api/*` to Rails, so the session cookie is first-party and no CORS is needed.
-- No raw IP is stored or logged; visitors are identified by a daily-salted hash.
+- No raw IP is stored or logged; visitors are identified by a daily-salted hash. Clicks on links made without an account are never tracked.
+- Click stats are only shown to a link's owner; there is no public stats page.
+- Links are checked with Google Safe Browsing when created or edited and rescanned nightly; a flagged link shows a warning page instead of redirecting.
 
 ## Auth
 
