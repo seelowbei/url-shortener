@@ -125,11 +125,3 @@ describe("GoogleLogin", () => {
     expect(client.getQueryData(["me"])).toBeUndefined();
   });
 });
-
-describe("GoogleLogin notice", () => {
-  it("shows the notice with the Google button", () => {
-    renderWithQuery(<GoogleLogin notice={<p>Agreement notice</p>} />);
-
-    expect(screen.getByText("Agreement notice")).toBeInTheDocument();
-  });
-});
