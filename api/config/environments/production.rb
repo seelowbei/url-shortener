@@ -79,6 +79,8 @@ Rails.application.configure do
   config.x.allowed_origins = ENV.fetch("ALLOWED_ORIGINS").split(",").map(&:strip).compact_blank
   config.x.app_origin = ENV.fetch("APP_ORIGIN")
   config.x.mail_from = ENV.fetch("MAIL_FROM")
+  # Required, but an empty value turns the check off (the e2e container).
+  config.x.safe_browsing_api_key = ENV.fetch("SAFE_BROWSING_API_KEY").presence
 
   # The __Host- prefix makes browsers require Secure, Path=/ and no Domain, so no subdomain can set it.
   config.x.session_cookie = "__Host-session_id"

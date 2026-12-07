@@ -56,6 +56,7 @@ module Api
     config.x.analytics_adapter = ENV.fetch("ANALYTICS_ADAPTER", "fake")
     config.x.posthog_project_api_key = ENV["POSTHOG_PROJECT_API_KEY"].presence
     config.x.posthog_host = ENV.fetch("POSTHOG_HOST", "https://us.i.posthog.com")
+    config.x.safe_browsing_api_key = ENV["SAFE_BROWSING_API_KEY"].presence
 
     config.action_mailer.deliver_later_queue_name = "mailers"
   end
