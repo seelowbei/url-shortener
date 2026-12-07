@@ -3,6 +3,7 @@ import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import { QueryProvider } from "@/components/query-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { StagingBanner } from "@/components/staging-banner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <QueryProvider>
             <SiteHeader />
+            <StagingBanner />
             {children}
             <SiteFooter />
             <Toaster />
