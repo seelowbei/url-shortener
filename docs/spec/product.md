@@ -7,6 +7,7 @@ What the app does and how each feature is accepted.
 ## Shorten a URL
 - `POST /api/links` with `url` and an optional `alias`.
 - Anonymous users can create links. Logged-in users' links belong to their account.
+- Clicks on anonymous links are never tracked: no `ClickJob`, no PostHog event and no `clicks_count` increment. Nobody owns them, so nobody could see the stats, and visitors to them send no data anywhere.
 - URL rules: `http`/`https` only, max 2048 chars, has an ASCII host with no `%` in it (an IDN goes in as punycode), no username or password, does not point to the short domain itself (blocks redirect loops). Non-ASCII characters after the host are percent-encoded, and nothing else in the URL changes; the length limit applies to the result.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
@@ -20,7 +21,7 @@ What the app does and how each feature is accepted.
 - `GET /:code` → `302 Found` to the destination with `Cache-Control: no-store`.
 - Unknown, disabled or deleted code → branded 404 page.
 - Flagged link ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) → a warning interstitial instead of the redirect, with a "continue anyway" link.
-- On a successful redirect, `ClickJob` is enqueued with the request metadata. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
+- On a successful redirect of an account's link, `ClickJob` is enqueued with the request metadata. Anonymous links redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
 - Bot user agents (crawlers, link unfurlers) are redirected but not counted.
 
 **Accept:** the redirect responds in under 20 ms p50 locally, and the job is enqueued with the correct payload (request spec).

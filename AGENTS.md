@@ -82,7 +82,7 @@ Before calling an API change done, run `bin/rspec`, `bin/rubocop` and `bin/brake
 ## Hard constraints (from the spec; do not violate)
 
 - **Low cost.** The only paid items are the `cellow.space` domain and AWS, which stays within about $20/month: a prod `t4g.small` and a staging `t4g.micro` (stopped when not in use), their disks, the prod Elastic IP and the S3 backup bucket. Don't add another paid service or plan, or an AWS resource that bills while idle (NAT gateway, load balancer, RDS, and so on), without asking.
-- **The redirect path (`GET /:code`) never waits on a third party.** It does one indexed lookup and enqueues `ClickJob`. No PostHog or Safe Browsing call, no session, no write to the `links` row.
+- **The redirect path (`GET /:code`) never waits on a third party.** It does one indexed lookup and enqueues `ClickJob` (only for an account's link; anonymous links are never tracked). No PostHog or Safe Browsing call, no session, no write to the `links` row.
 - **No raw IP is stored, logged or sent to Sentry.** Visitors are identified by `SHA256(ip + user_agent + daily_salt)`.
 - **Rails owns all business logic and auth.** Next.js is the UI: no database access, no auth library.
 - **The same Docker image runs in staging and production.** Nothing environment-specific is baked into the image; config comes from environment variables.
