@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useLink, type Link } from "@/lib/api/hooks";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDateTime, formatNumber } from "@/lib/utils";
 
 export function LinkDetailPage() {
   const { code } = useParams<{ code: string }>();
@@ -86,7 +86,7 @@ function LinkSections({ link }: { link: Link }) {
         </a>
         <dl className="flex gap-6 text-sm">
           <div>
-            <dt className="text-muted-foreground">Clicks</dt>
+            <dt className="text-muted-foreground">All-time clicks</dt>
             <dd className="font-medium tabular-nums">
               {formatNumber(link.clicks_count)}
             </dd>
@@ -95,7 +95,7 @@ function LinkSections({ link }: { link: Link }) {
             <dt className="text-muted-foreground">Created</dt>
             <dd className="font-medium">
               <time dateTime={link.created_at}>
-                {formatDate(link.created_at)}
+                {formatDateTime(link.created_at)}
               </time>
             </dd>
           </div>
@@ -111,7 +111,10 @@ function LinkSections({ link }: { link: Link }) {
         </p>
       )}
       <Section id="analytics" title="Analytics">
-        <LinkAnalytics code={link.code} />
+        <LinkAnalytics
+          code={link.code}
+          analyticsEnabled={link.analytics_enabled}
+        />
       </Section>
       <Section id="settings" title="Settings">
         <LinkSettings link={link} />

@@ -41,6 +41,7 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
   await expectNoSeriousViolations(page);
 
   await page.getByRole("textbox", { name: "Long URL" }).fill(dashboardUrl);
+  await page.getByRole("switch", { name: "Track clicks" }).click();
   await page.getByRole("button", { name: "Shorten" }).click();
 
   const table = page.getByRole("table");
@@ -55,10 +56,11 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
     .click();
   await expect(page).toHaveURL(/\/links\//);
   const analytics = page.getByRole("region", { name: "Analytics" });
-  await expect(analytics.getByText("Total clicks")).toBeVisible();
-  await expect(analytics.getByText("Total clicks").locator("..")).toHaveText(
-    /Total clicks\s*[\d,]+/,
-  );
+  await expect(analytics.getByText("Clicks, last 30 days")).toBeVisible();
+  await expect(
+    analytics.getByText("Clicks, last 30 days").locator(".."),
+  ).toHaveText(/Clicks, last 30 days\s*[\d,]+/);
+  await expect(analytics.getByText(/Analytics is off/)).toHaveCount(0);
   await expect(analytics.getByText("Clicks over time")).toBeVisible();
   await expect(
     analytics.getByRole("button", { name: "30 days" }),
@@ -70,6 +72,6 @@ test("shorten, sign up, see the new link on the dashboard and its stats", async 
   await expect(
     analytics.getByRole("button", { name: "7 days" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(analytics.getByText("Total clicks")).toBeVisible();
+  await expect(analytics.getByText("Clicks, last 7 days")).toBeVisible();
   await expect(analytics.getByRole("alert")).toHaveCount(0);
 });

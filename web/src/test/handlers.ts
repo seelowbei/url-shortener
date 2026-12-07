@@ -21,6 +21,7 @@ export function testLink(overrides: Partial<Link> = {}): Link {
     destination_url: "https://example.com/a/long/path",
     custom_alias: false,
     clicks_count: 0,
+    analytics_enabled: false,
     status: "active",
     created_at: "2026-12-04T08:00:00Z",
     ...overrides,
@@ -149,6 +150,9 @@ export const handlers = [
             destination_url: link.destination_url,
           }),
           ...(link.disabled && { status: "disabled" as const }),
+          ...(link.analytics_enabled !== undefined && {
+            analytics_enabled: link.analytics_enabled,
+          }),
         }),
       );
     },

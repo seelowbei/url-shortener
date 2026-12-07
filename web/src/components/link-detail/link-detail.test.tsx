@@ -25,6 +25,7 @@ const link = testLink({
   short_url: "http://localhost:3000/my-docs",
   destination_url: "https://example.com/docs",
   clicks_count: 1234,
+  analytics_enabled: true,
 });
 
 function serveLink(overrides: Partial<Link> = {}) {
@@ -64,12 +65,14 @@ describe("LinkDetail", () => {
     expect(
       screen.getByRole("link", { name: "https://example.com/docs" }),
     ).toHaveAttribute("href", "https://example.com/docs");
-    expect(screen.getByText("1,234")).toBeInTheDocument();
+    expect(screen.getByText("All-time clicks").parentElement).toHaveTextContent(
+      "All-time clicks1,234",
+    );
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(
       await within(
         screen.getByRole("region", { name: "Analytics" }),
-      ).findByText("Total clicks"),
+      ).findByText("Clicks, last 30 days"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: `QR code for ${link.short_url}` }),
@@ -114,6 +117,17 @@ describe("LinkDetail", () => {
     );
   });
 
+  it("says when analytics is off", async () => {
+    await renderLoaded({ analytics_enabled: false });
+
+    expect(
+      within(screen.getByRole("region", { name: "Analytics" })).getByRole(
+        "status",
+      ),
+    ).toHaveTextContent("Analytics is off");
+    expect(screen.getByRole("switch", { name: "Analytics" })).not.toBeChecked();
+  });
+
   describe("settings", () => {
     it("disables the link before the server answers", async () => {
       let respond = () => {};
@@ -144,6 +158,26 @@ describe("LinkDetail", () => {
         expect(toast.success).toHaveBeenCalledWith("Link disabled."),
       );
       expect(bodies).toEqual([{ link: { disabled: true } }]);
+    });
+
+    it("turns analytics on before the server answers", async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch("/api/links/:code", async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ ...link, analytics_enabled: true });
+        }),
+      );
+      const { user } = await renderLoaded({ analytics_enabled: false });
+
+      await user.click(screen.getByRole("switch", { name: "Analytics" }));
+
+      expect(screen.getByRole("switch", { name: "Analytics" })).toBeChecked();
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Analytics on."),
+      );
+      expect(bodies).toEqual([{ link: { analytics_enabled: true } }]);
+      expect(screen.queryByText(/Analytics is off/)).not.toBeInTheDocument();
     });
 
     it("says when the link is enabled again", async () => {

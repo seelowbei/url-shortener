@@ -13,7 +13,7 @@ import { server } from "@/test/server";
 
 import { LinkAnalytics } from "./link-analytics";
 
-function renderAnalytics(searchParams = "") {
+function renderAnalytics(searchParams = "", analyticsEnabled = true) {
   const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
@@ -26,7 +26,7 @@ function renderAnalytics(searchParams = "") {
     onUrlUpdate,
     ...renderWithQuery(
       <Nuqs>
-        <LinkAnalytics code="my-docs" />
+        <LinkAnalytics code="my-docs" analyticsEnabled={analyticsEnabled} />
       </Nuqs>,
       client,
     ),
@@ -52,15 +52,15 @@ describe("LinkAnalytics", () => {
     const ranges = requestedRanges();
     renderAnalytics();
 
-    expect(await screen.findByText("Total clicks")).toBeInTheDocument();
+    expect(await screen.findByText("Clicks, last 30 days")).toBeInTheDocument();
     expect(ranges).toEqual(["30d"]);
     expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("Total clicks").parentElement).toHaveTextContent(
-      "Total clicks12",
-    );
+    expect(
+      screen.getByText("Clicks, last 30 days").parentElement,
+    ).toHaveTextContent("Clicks, last 30 days12");
     expect(screen.getByText("Unique visitors").parentElement).toHaveTextContent(
       "Unique visitors9",
     );
@@ -94,7 +94,7 @@ describe("LinkAnalytics", () => {
     const ranges = requestedRanges();
     renderAnalytics("?range=7d");
 
-    await screen.findByText("Total clicks");
+    await screen.findByText("Clicks, last 7 days");
     expect(ranges).toEqual(["7d"]);
     expect(screen.getByRole("button", { name: "7 days" })).toHaveAttribute(
       "aria-pressed",
@@ -105,7 +105,7 @@ describe("LinkAnalytics", () => {
   it("changes the range and puts it in the URL", async () => {
     const ranges = requestedRanges();
     const { user, onUrlUpdate } = renderAnalytics();
-    await screen.findByText("Total clicks");
+    await screen.findByText("Clicks, last 30 days");
 
     await user.click(screen.getByRole("button", { name: "90 days" }));
 
@@ -121,7 +121,7 @@ describe("LinkAnalytics", () => {
   it("drops the default range from the URL", async () => {
     requestedRanges();
     const { user, onUrlUpdate } = renderAnalytics("?range=7d");
-    await screen.findByText("Total clicks");
+    await screen.findByText("Clicks, last 7 days");
 
     await user.click(screen.getByRole("button", { name: "30 days" }));
 
@@ -153,8 +153,17 @@ describe("LinkAnalytics", () => {
     );
     renderAnalytics();
 
-    await screen.findByText("Total clicks");
+    await screen.findByText("Clicks, last 30 days");
     expect(screen.getAllByText("No clicks yet")).toHaveLength(5);
+  });
+
+  it("says when analytics is off", async () => {
+    requestedRanges();
+    renderAnalytics("", false);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Analytics is off, so new clicks aren't recorded.",
+    );
   });
 
   it("offers a retry when analytics are unavailable", async () => {
@@ -179,7 +188,7 @@ describe("LinkAnalytics", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Total clicks")).toBeInTheDocument();
+    expect(await screen.findByText("Clicks, last 30 days")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

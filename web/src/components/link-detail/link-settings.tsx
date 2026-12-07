@@ -9,6 +9,8 @@ import { useUpdateLink, type Link, type LinkUpdate } from "@/lib/api/hooks";
 import { apiErrorMessage } from "@/lib/form-errors";
 
 function successMessage(change: LinkUpdate) {
+  if (change.analytics_enabled !== undefined)
+    return change.analytics_enabled ? "Analytics on." : "Analytics off.";
   return change.disabled ? "Link disabled." : "Link enabled.";
 }
 
@@ -29,6 +31,12 @@ export function LinkSettings({ link }: { link: Link }) {
         description="When off, the short link shows a not-found page."
         checked={link.status !== "disabled"}
         onCheckedChange={(checked) => update({ disabled: !checked })}
+      />
+      <SettingSwitch
+        label="Analytics"
+        description="When on, clicks are recorded for the analytics below. When off, nothing is tracked."
+        checked={link.analytics_enabled}
+        onCheckedChange={(checked) => update({ analytics_enabled: checked })}
       />
     </div>
   );
