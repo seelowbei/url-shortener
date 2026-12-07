@@ -12,6 +12,6 @@ class ApplicationMailer < ActionMailer::Base
 
   def skip_reserved_domains
     recipients = Array(message.to)
-    message.perform_deliveries = false if recipients.any? && recipients.all? { |address| ReservedEmail.match?(address) }
+    message.perform_deliveries = false if recipients.any? && recipients.all? { |address| ReservedDomain.email?(address) }
   end
 end
