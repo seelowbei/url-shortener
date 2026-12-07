@@ -2,7 +2,7 @@
 
 A URL shortener: short links on `go.cellow.space`, a dashboard on `console.cellow.space`, and click analytics from PostHog.
 
-> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5) and server-side click capture in PostHog (step 6) are built. Next is per-link click stats (step 7). See the [build order](SPEC.md#build-order).
+> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4), the dashboard to list, edit, disable, delete and QR-code links (step 5), server-side click capture in PostHog (step 6), per-link click stats (step 7), the Google Safe Browsing check with a warning page for flagged links (step 8) and public stats pages (step 9) are built. Next is polish and `v1.0.0` (step 10). See the [build order](SPEC.md#build-order).
 
 ## Stack
 

@@ -36,11 +36,12 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 | Forgot / reset password | Static shell + client form | `POST /api/password_reset` / `PATCH /api/password_reset` |
 | Dashboard | Client | `GET /api/links?page=`, with `keepPreviousData` for smooth paging |
 | Link detail | Client | `GET /api/links/:code`, `GET /api/links/:code/stats?range=`, QR `<img src="/api/links/:code/qr.svg">` |
-| Public stats | **Server Component**, `revalidate: 60` | Fetched server-side from `${API_ORIGIN}/api/public/links/:code/stats`, no cookie. A 404 from Rails shows `notFound()`. |
+| Public stats | **Server Component**, `"use cache"` with a 60 s `cacheLife` | `getPublicStats` (`src/lib/api/public-stats.ts`) fetches `${API_ORIGIN}/api/public/links/:code/stats?range=` server-side, no cookie, cached per code and range (Cache Components has no `revalidate` segment option). `?range=` picks 7, 30 or 90 days through plain links, so the page needs no client fetching. A 404 from Rails shows `notFound()`; a 503 shows an "analytics temporarily unavailable" message and is not cached. |
 
 **Public stats extras:**
-- `generateMetadata` sets the page title and description (short URL, destination domain, total clicks).
-- `opengraph-image.tsx` (`next/og`, 1200×630) renders the short URL, total clicks and a sparkline, so a pasted link shows a preview card. Cached like the page.
+- `generateMetadata` sets the page title and description (short URL, destination domain, total clicks over 30 days). It calls `notFound()` for a hidden link, so link-preview bots, which wait for metadata, get a real 404. Browsers get the streamed page, whose status is already 200, with the not-found UI and `noindex`.
+- The charts render on the server here, so number and date formatting is pinned to `en-US` (`LOCALE` in `src/lib/utils.ts`) to match the browser at hydration.
+- `opengraph-image.tsx` (`next/og`, 1200×630) renders the short URL, total clicks and a sparkline of the last 30 days, so a pasted link shows a preview card. It shares the page's cached fetch, answers 404 for a hidden link, and drops the clicks and sparkline when analytics are unavailable.
 
 **Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed. `src/proxy.ts` runs on `/api/*` first, in any casing of `/api` (the rewrite ignores case): it removes any `X-Client-Ip` and `X-Proxy-Token` the visitor sent and, when `API_PROXY_TOKEN` is set, sends the visitor's IP (the first `X-Forwarded-For` entry, which Vercel overwrites) and the token, so Rails can rate limit each visitor ([config](config.md)).
 

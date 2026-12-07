@@ -143,6 +143,8 @@ Each environment has its own PostHog project (staging and production). In both, 
 
 ## Public stats page
 - `GET /:code+` (Rails) → 302 to `${APP_ORIGIN}/stats/:code`.
-- The Next.js page `/stats/:code` calls `GET /api/public/links/:code/stats`, which returns the same shape as [analytics](#analytics) but without referrer paths (domains only).
-- Visible only when `stats_public = true` (default true; the owner can turn it off). Otherwise → 404.
+- `GET /:code+` does no lookup, so an unknown code is answered by the stats page's 404.
+- The Next.js page `/stats/:code` calls `GET /api/public/links/:code/stats`, which returns `{ "link": { "code", "short_url", "destination_domain", "created_at" }, "stats": <the analytics shape> }`. Referrers are already domains only, and the full destination URL and the owner are never included.
+- Visible only when `stats_public = true` (default true; the owner can turn it off) and the link is live, not disabled and not flagged. Anonymous links are visible too: it is the only way their creators can see clicks. Otherwise → 404.
+- No rate limit: the page fetches from Vercel's servers, so a per-IP limit would throttle every visitor at once. PostHog load stays bounded by the shared 60 s Rails cache per link and range and the page's own 60 s cache.
 - Shows the short URL, the destination domain, the created date and the charts.
