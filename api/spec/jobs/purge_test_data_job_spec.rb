@@ -13,7 +13,7 @@ RSpec.describe PurgeTestDataJob do
     Rails.configuration.x.app_env = original
   end
 
-  it "closes test accounts older than a day, with their sessions and links" do
+  it "deletes test accounts older than a day, with their sessions and links" do
     user = create(:user, email: "e2e-1@example.com", created_at: 2.days.ago)
     create(:session, user:)
     link = create(:link, user:)
@@ -22,7 +22,7 @@ RSpec.describe PurgeTestDataJob do
 
     expect(User).not_to exist(user.id)
     expect(Session.where(user_id: user.id)).to be_empty
-    expect(link.reload).to have_attributes(user_id: nil, destination_url: "", deleted_at: be_present)
+    expect(Link).not_to exist(link.id)
   end
 
   it "keeps test accounts made in the last day" do
