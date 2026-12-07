@@ -16,6 +16,9 @@ production:
   delete_expired_sessions:
     command: "Session.expired.in_batches(of: 1000).delete_all"
     schedule: every day at 3:30am
+  rescan_links:
+    class: RescanLinksJob
+    schedule: every day at 2am
   purge_test_data:
     class: PurgeTestDataJob
     schedule: every day at 4am
