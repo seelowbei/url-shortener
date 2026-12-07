@@ -43,7 +43,8 @@ services/
   links/find_for_redirect.rb      the redirect lookup: a live, enabled link by code, or :not_found
   links/update.rb                 assign; a new destination: reset the scan → safety check; save
   links/save_with_short_code.rb   insert with a generated code, retry on unique violation (max 5)
-  users/register.rb               save the user, duplicate-email race → :invalid, enqueue the welcome email
+  users/register.rb               save the user with legal_accepted_at, duplicate-email race → :invalid,
+                                  enqueue the welcome email
   users/reset_password.rb         token → user, set the password, delete all sessions, enqueue the
                                   "password changed" email → :invalid_token | :invalid
   users/change_password.rb        authenticate the current password → set the new one (not the same),
@@ -53,7 +54,7 @@ services/
   users/destroy.rb                confirm (password or Google sub) → User#close_account! (links: update_all
                                   deleted_at, user_id nil, destination "") → :confirmation_failed | :unavailable
   users/google_sign_in.rb         verify → find by google_uid / link by email when Google owns the address
-                                  (else :account_exists) / create (+ welcome email)
+                                  (else :account_exists) / create (+ welcome email); each sets legal_accepted_at
                                   → value: the user and whether linking removed a password
   google/id_token_verifier.rb     googleauth's verify_oidc with aud = GOOGLE_CLIENT_ID, email_verified check
                                   → :invalid_credential | :unavailable

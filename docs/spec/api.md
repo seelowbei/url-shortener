@@ -9,6 +9,7 @@ users
   id, email (unique, citext)
   password_digest  nullable              # null = Google-only account
   google_uid       string, nullable, unique index   # Google `sub`
+  legal_accepted_at  datetime, nullable  # last agreement to the terms and privacy policy
   timestamps
 
 sessions                      # Rails 8 auth generator, plus a hashed token
