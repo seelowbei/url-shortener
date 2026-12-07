@@ -71,6 +71,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 
 ## UI
 - **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
+- **Theme ("Midnight Neon"):** dark by default, with light and system in a header menu (next-themes, stored in `localStorage`). Colours are CSS variables in `src/app/globals.css`: violet primary and pink accent from the logo (`#A78BFA` / `#F472B6` on `#0B0B14` in dark, `#6D3FE0` / `#E8458F` on `#F7F6FB` in light), plus a `success` pair for the Active badge. Space Grotesk for headings, Inter for text, Geist Mono for short URLs.
 - **Forms:** react-hook-form + zod.
   - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required; forgot password: a valid email; reset: the sign-up password rule). The server stays the source of truth.
   - An `ApiError.fields` from Rails is mapped onto the form with `setError`, so server validation messages appear next to the right input.
