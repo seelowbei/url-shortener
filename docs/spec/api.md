@@ -23,7 +23,6 @@ links
   custom_alias     boolean, default false
   clicks_count     integer, default 0
   analytics_enabled boolean, default false  # clicks tracked only when true (and the link has an owner)
-  stats_public     boolean, default true   # unused: ignored by the app (ignored_columns), dropped in build step 9
   disabled_at      datetime
   deleted_at       datetime              # soft delete; code stays reserved
   scan_status      enum: pending|clean|flagged
