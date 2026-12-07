@@ -18,7 +18,7 @@
 (auth)/reset-password/page.tsx     Set a new password (token from the URL fragment)
 (app)/layout.tsx              Signed-in shell: waits for `me`, staging banner
 (app)/dashboard/page.tsx      Links table (paginated)
-(app)/links/[code]/page.tsx   Link detail: analytics, QR, edit / disable / delete
+(app)/links/[code]/page.tsx   Link detail: analytics, settings, destination, QR, delete
 (app)/account/page.tsx        Email, "Change password" and "Delete account"
 not-found.tsx, error.tsx, loading.tsx (+ per-route loading.tsx skeletons)
 proxy.ts
@@ -43,7 +43,7 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 - `src/lib/api/errors.ts`: `ApiError` (`status`, `code`, `message`, `fields`). Bodies in the API error shape keep their code. A non-JSON or empty error, or a non-JSON success, becomes `unexpected_response` with the HTTP status; a network failure becomes `network_error` with status 0. Aborts are passed through unchanged.
 - `src/lib/api/hooks.ts`: TanStack Query hooks: `useMe`, `useLinks(page)`, `useLink(code)`, `useLinkStats(code, range)`, `useCreateLink`, `useUpdateLink`, `useDeleteLink`, `useLogin`, `useLogout`, `useSignup`, `useGoogleLogin`, `useRequestPasswordReset`, `useResetPassword`, `useChangePassword`, `useDeleteAccount`.
   - Query keys: `["me"]`, `["links", page]`, `["link", code]`, `["stats", code, range]`.
-  - Mutations invalidate the affected keys. Disabling or enabling a link updates the UI immediately, before the server responds.
+  - Mutations invalidate the affected keys. Disabling or enabling a link, or turning its analytics on or off, updates the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
 - `src/lib/api/query-client.ts`: one QueryClient per server render and one in the browser (`src/components/query-provider.tsx`, in the root layout). Queries don't retry 4xx errors.
 - **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`, `/account`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login, sign-up and Google login set `me` to the returned user. A successful password reset or account deletion removes every query and sets `me` to `null`, because Rails ended all of the user's sessions. Logout, and a logout that gets `unauthenticated`, remove every other query and set `me` to `null` (not `queryClient.clear()`, which would leave mounted `useMe` observers showing the old user).
@@ -64,7 +64,7 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 - `?next=` only accepts same-origin relative paths, to prevent open redirects: `safeNextPath()` in `src/lib/auth-redirect.ts` rejects anything that isn't a single-slash path (`//host`, backslashes, control characters, absolute URLs) and returns it normalized. `isAppPath()` and `loginPath()` live there too. The auth pages also drop a `next` that points at `/login` or `/signup` (`nextParam()` in `src/lib/auth-next.ts`).
 
 ## UI
-- **Tailwind v4 + shadcn/ui** (Button, Input, Form, Table, Dialog, DropdownMenu, Tabs, Badge, Skeleton, Card, Chart), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
+- **Tailwind v4 + shadcn/ui** (Button, Input, Field, Label, Switch, Table, Dialog, DropdownMenu, Badge, Skeleton, Card, Separator, Chart, Sonner), plus **lucide-react** icons, **sonner** toasts and **next-themes** for system, light and dark mode.
 - **Theme ("Midnight Neon"):** dark by default, with light and system in a header menu (next-themes, stored in `localStorage`). Colours are CSS variables in `src/app/globals.css`: violet primary and pink accent from the logo (`#A78BFA` / `#F472B6` on `#0B0B14` in dark, `#6D3FE0` / `#E8458F` on `#F7F6FB` in light), plus a `success` pair for the Active badge. Space Grotesk for headings, Inter for text, Geist Mono for short URLs.
 - **Forms:** react-hook-form + zod.
   - The zod schemas in `src/lib/validation.ts` mirror the server's basic rules (URL format, alias pattern; sign-up: a valid email of at most 254 characters, a password of 12 characters to 72 bytes; login: both fields required; forgot password: a valid email; reset: the sign-up password rule). The server stays the source of truth.
@@ -91,20 +91,26 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 - `ApiError` → a user-facing message: 422 → field errors, 429 → "Slow down — try again later", 503 on stats → "Analytics temporarily unavailable" with retry.
 - Dashboard empty state: "Create your first link" with the shorten form inline. Once the user has links, the same form sits above the table under "New link".
 - **Shorten form:** a logged-in user also gets a "Track clicks" switch (off by default, reset after each link), sent as `analytics_enabled`. When the user has a limit, its description says how many links can have it on, and a `tracking_limit_reached` error shows as the form alert. Anonymous visitors never see the switch; the landing page says their links expire after 7 days and that an account keeps them and adds stats, and their result shows when the link expires.
-- **Link detail:** the header shows "All-time clicks" (`clicks_count`) and the created date and time; the analytics panel's total is labelled with its range ("Clicks, last 30 days"). Settings has two switches, "Redirect visitors" and "Analytics", both updated optimistically. A `tracking_limit_reached` error puts the Analytics switch back and explains the limit in a toast. With analytics off, the analytics panel says new clicks aren't recorded, above any stats already collected.
+- **Link detail:** the header is a card with the short URL, copy button and status badge, the destination, and a stats line: "N clicks all time" (`clicks_count`) and the created date and time; the analytics panel's total is labelled with its range ("Clicks, last 30 days"). Settings has two switches, "Redirect visitors" and "Analytics", both updated optimistically. A `tracking_limit_reached` error puts the Analytics switch back and explains the limit in a toast. With analytics off, the analytics panel says new clicks aren't recorded, above any stats already collected.
 
 ## Directory layout (`/web/src`)
 ```
 app/                 routes (above)
 components/ui/       shadcn components (generated, lightly customized)
 components/auth/     LoginForm, SignupForm, GoogleButton, ForgotPasswordForm, ResetPasswordForm and their shared field, card and redirect parts
-components/          app components: AppShell, SiteHeader, AppNav, HeaderAccount, UserMenu, ThemeToggle, ShortenForm, LinksTable, LinkCard, StatsCharts, RangePicker, QrCode, CopyButton, StagingBanner
+components/          app components: AppShell, SiteHeader, SiteFooter, AppNav, HeaderAccount, UserMenu, ThemeToggle, Logo, ShortenForm, LinksDashboard, LinksTable (with LinkCard), LinkStatusBadge, StatsCharts, RangePicker, CopyButton, StatusPage, LegalNotice
+components/link-detail/   LinkDetail, LinkAnalytics, LinkSettings, EditDestinationForm, LinkQr, DeleteLinkDialog
+components/account/  AccountDetails, ChangePasswordForm, DeleteAccountDialog
 lib/api/             schema.d.ts (generated), client.ts, hooks.ts, errors.ts, query-client.ts
 lib/auth-redirect.ts (app) route check and safe ?next= paths
 lib/auth-next.ts     ?next= handling on the auth pages
 lib/form-errors.ts   ApiError → form errors and messages
 lib/validation.ts    zod schemas
 lib/utils.ts         cn(), formatters
+lib/qr.ts            QR SVG/PNG download
+lib/google.ts        Google Identity Services script URL, allowed origins and types
+lib/legal.ts         terms and privacy URLs from NEXT_PUBLIC_LEGAL_BASE_URL
+lib/sentry.ts        Sentry options shared by the browser and the server
 proxy.ts             forwards the visitor's IP to Rails on /api; checks the session cookie on (app) routes
 test/                MSW server and handlers (typed from schema.d.ts), QueryClient and render test utils
 e2e/                 Playwright specs
