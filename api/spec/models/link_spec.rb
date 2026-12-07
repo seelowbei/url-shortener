@@ -426,6 +426,16 @@ RSpec.describe Link do
     end
   end
 
+  describe "#tracks_clicks?" do
+    it "tracks an account's link" do
+      expect(build(:link, user: create(:user)).tracks_clicks?).to be(true)
+    end
+
+    it "does not track an anonymous link" do
+      expect(build(:link, user: nil).tracks_clicks?).to be(false)
+    end
+  end
+
   describe "#short_url" do
     it "joins the short URL base and the code" do
       expect(build(:link, code: "my-docs").short_url).to eq("http://localhost:3000/my-docs")

@@ -71,6 +71,10 @@ class Link < ApplicationRecord
     "#{Rails.configuration.x.short_url_base}/#{code}"
   end
 
+  def tracks_clicks?
+    user_id?
+  end
+
   def status
     if disabled_at?
       "disabled"

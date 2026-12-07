@@ -15,7 +15,7 @@ module Links
       attr_reader :code
 
       def find_link
-        Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code: code)
+        Link.live.select(:id, :user_id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code: code)
       end
   end
 end

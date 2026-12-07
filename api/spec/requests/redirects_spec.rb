@@ -8,7 +8,7 @@ RSpec.describe "Redirects", type: :request do
 
     let(:headers) { {} }
     let(:code) { link.code }
-    let!(:link) { create(:link, code: "MyLink", destination_url: "https://example.com/page?q=1") }
+    let!(:link) { create(:link, user: create(:user), code: "MyLink", destination_url: "https://example.com/page?q=1") }
 
     shared_examples "a not found page" do
       before { perform_request }
@@ -129,6 +129,27 @@ RSpec.describe "Redirects", type: :request do
 
         it "does not count the click" do
           expect { perform_request }.not_to have_enqueued_job(ClickJob)
+        end
+      end
+
+      context "when the link is anonymous" do
+        let!(:link) { create(:link, user: nil, code: "MyLink", destination_url: "https://example.com/page?q=1") }
+        let(:headers) { { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" } }
+
+        it "redirects" do
+          perform_request
+
+          expect(response).to redirect_to("https://example.com/page?q=1")
+        end
+
+        it "does not track the click" do
+          expect { perform_request }.not_to have_enqueued_job(ClickJob)
+        end
+
+        it "leaves clicks_count at zero" do
+          perform_request
+
+          expect(link.reload.clicks_count).to eq(0)
         end
       end
     end

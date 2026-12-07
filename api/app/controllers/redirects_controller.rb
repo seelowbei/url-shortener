@@ -11,7 +11,7 @@ class RedirectsController < ActionController::API
       no_store
       render "pages/interstitial", formats: :html, locals: { link: result.value }
     else
-      record_click(result.value)
+      record_click(result.value) if result.value.tracks_clicks?
       no_store
       redirect_to result.value.destination_url, status: :found, allow_other_host: true
     end
