@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +39,12 @@ function serveLink(overrides: Partial<Link> = {}) {
 function renderDetail() {
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
-  return renderWithQuery(<LinkDetail code="my-docs" />, client);
+  return renderWithQuery(
+    <NuqsTestingAdapter>
+      <LinkDetail code="my-docs" />
+    </NuqsTestingAdapter>,
+    client,
+  );
 }
 
 async function renderLoaded(overrides: Partial<Link> = {}) {
@@ -61,9 +67,11 @@ describe("LinkDetail", () => {
     ).toHaveAttribute("href", "https://example.com/docs");
     expect(screen.getByText("1,234")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Analytics" })).toHaveTextContent(
-      "coming soon",
-    );
+    expect(
+      await within(
+        screen.getByRole("region", { name: "Analytics" }),
+      ).findByText("Total clicks"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: `QR code for ${link.short_url}` }),
     ).toHaveAttribute("src", "/api/links/my-docs/qr.svg");

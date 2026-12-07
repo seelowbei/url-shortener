@@ -5,6 +5,7 @@ import NextLink from "next/link";
 import { useParams } from "next/navigation";
 
 import { CopyButton } from "@/components/copy-button";
+import { LinkAnalytics } from "@/components/link-detail/link-analytics";
 import { DeleteLinkDialog } from "@/components/link-detail/delete-link-dialog";
 import { EditDestinationForm } from "@/components/link-detail/edit-destination-form";
 import { LinkQr } from "@/components/link-detail/link-qr";
@@ -110,10 +111,7 @@ function LinkSections({ link }: { link: Link }) {
         </p>
       )}
       <Section id="analytics" title="Analytics">
-        <p className="text-sm text-muted-foreground">
-          Clicks over time, top referrers, countries, devices and browsers are
-          coming soon.
-        </p>
+        <LinkAnalytics code={link.code} />
       </Section>
       <Section id="settings" title="Settings">
         <LinkSettings link={link} />
