@@ -247,6 +247,7 @@ function Donut({ title, items }: { title: string; items: Breakdown }) {
                   innerRadius={30}
                   outerRadius={52}
                   strokeWidth={2}
+                  rootTabIndex={-1}
                   isAnimationActive={false}
                 >
                   {items.map((item, index) => (
