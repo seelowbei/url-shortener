@@ -20,6 +20,7 @@ class Link < ApplicationRecord
   validate :destination_url_is_web_url, if: -> { malformed_destination_url? || destination_url.present? }
 
   scope :live, -> { where(deleted_at: nil) }
+  scope :active, -> { where(disabled_at: nil, flagged_at: nil) }
   scope :anonymous, -> { where(user_id: nil) }
   scope :reserved_destination, -> { where("destination_url ~* ?", ReservedDomain::URL_SQL_PATTERN) }
 
