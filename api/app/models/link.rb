@@ -2,6 +2,7 @@ class Link < ApplicationRecord
   CODE_FORMAT = /\A[A-Za-z0-9_-]{3,30}\z/
   CODE_INDEX = "index_links_on_code"
   URL_MAX_LENGTH = 2048
+  RESCAN_AFTER = 7.days
   RESERVED_CODES = %w[
     about account admin api app assets auth dashboard docs health help jobs links login logout
     me new public register settings signin signout signup static stats status support up www
@@ -22,6 +23,7 @@ class Link < ApplicationRecord
   scope :live, -> { where(deleted_at: nil) }
   scope :active, -> { where(disabled_at: nil, flagged_at: nil) }
   scope :anonymous, -> { where(user_id: nil) }
+  scope :needs_rescan, -> { live.where("last_scanned_at IS NULL OR last_scanned_at < ?", RESCAN_AFTER.ago) }
   scope :reserved_destination, -> { where("destination_url ~* ?", ReservedDomain::URL_SQL_PATTERN) }
 
   def self.reserved_code?(code)
@@ -30,6 +32,17 @@ class Link < ApplicationRecord
 
   def self.code_taken?(error)
     error.message.include?(CODE_INDEX)
+  end
+
+  def self.mark_scanned(threat, at: Time.current)
+    if threat
+      update_all([
+        "scan_status = 'flagged', flagged_at = COALESCE(flagged_at, :at), flag_reason = :threat, last_scanned_at = :at",
+        { at:, threat: }
+      ])
+    else
+      update_all(scan_status: "clean", flagged_at: nil, flag_reason: nil, last_scanned_at: at)
+    end
   end
 
   def disabled=(value)
@@ -41,6 +54,13 @@ class Link < ApplicationRecord
     self.flagged_at = nil
     self.flag_reason = nil
     self.last_scanned_at = nil
+  end
+
+  def mark_scanned(threat, at: Time.current)
+    self.scan_status = threat ? "flagged" : "clean"
+    self.flagged_at = threat ? flagged_at || at : nil
+    self.flag_reason = threat
+    self.last_scanned_at = at
   end
 
   def soft_delete!
