@@ -131,9 +131,21 @@ describe("LinkDetail", () => {
       expect(
         screen.getByRole("switch", { name: "Redirect visitors" }),
       ).not.toBeChecked();
+      expect(toast.success).not.toHaveBeenCalled();
       respond();
       await waitFor(() =>
-        expect(bodies).toEqual([{ link: { disabled: true } }]),
+        expect(toast.success).toHaveBeenCalledWith("Link disabled."),
+      );
+      expect(bodies).toEqual([{ link: { disabled: true } }]);
+    });
+
+    it("says when the stats are private", async () => {
+      const { user } = await renderLoaded();
+
+      await user.click(screen.getByRole("switch", { name: "Public stats" }));
+
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Stats are private."),
       );
     });
 
@@ -155,6 +167,7 @@ describe("LinkDetail", () => {
       expect(
         screen.getByRole("switch", { name: "Public stats" }),
       ).toBeChecked();
+      expect(toast.success).not.toHaveBeenCalled();
     });
   });
 
