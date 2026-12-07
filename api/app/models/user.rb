@@ -38,6 +38,16 @@ class User < ApplicationRecord
     error.message.include?(EMAIL_INDEX)
   end
 
+  def close_account!
+    transaction do
+      lock!
+      now = Time.current
+      links.update_all(deleted_at: now, user_id: nil, destination_url: "", updated_at: now)
+      sessions.delete_all
+      destroy!
+    end
+  end
+
   private
 
   def password_digest_present

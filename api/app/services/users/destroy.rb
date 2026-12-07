@@ -10,13 +10,7 @@ module Users
       confirmation = confirm
       return confirmation if confirmation.failure?
 
-      User.transaction do
-        user.lock!
-        now = Time.current
-        user.links.update_all(deleted_at: now, user_id: nil, destination_url: "", updated_at: now)
-        user.sessions.delete_all
-        user.destroy!
-      end
+      user.close_account!
       success
     end
 
