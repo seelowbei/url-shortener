@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { statsRanges, type StatsRange } from "@/lib/api/hooks";
+import { cn } from "@/lib/utils";
 
 const labels: Record<StatsRange, string> = {
   "7d": "7 days",
@@ -20,15 +21,20 @@ export function RangePicker({
     <div
       role="group"
       aria-label="Date range"
-      className="inline-flex gap-1 self-start rounded-lg border p-1"
+      className="inline-flex gap-1 self-start rounded-lg bg-muted p-1"
     >
       {statsRanges.map((range) => (
         <Button
           key={range}
           type="button"
           size="sm"
-          variant={range === value ? "secondary" : "ghost"}
+          variant="ghost"
           aria-pressed={range === value}
+          className={cn(
+            "text-muted-foreground",
+            range === value &&
+              "bg-card text-foreground ring-1 ring-border hover:bg-card",
+          )}
           onClick={() => onChange(range)}
         >
           {labels[range]}
