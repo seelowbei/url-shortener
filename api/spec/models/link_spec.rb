@@ -13,7 +13,6 @@ RSpec.describe Link do
         user_id: nil,
         custom_alias: false,
         clicks_count: 0,
-        stats_public: true,
         scan_status: "pending",
         disabled_at: nil,
         deleted_at: nil
@@ -423,6 +422,16 @@ RSpec.describe Link do
       create(:link, :deleted)
 
       expect(described_class.needs_rescan).to contain_exactly(never, stale)
+    end
+  end
+
+  describe "#tracks_clicks?" do
+    it "tracks an account's link" do
+      expect(build(:link, user: create(:user)).tracks_clicks?).to be(true)
+    end
+
+    it "does not track an anonymous link" do
+      expect(build(:link, user: nil).tracks_clicks?).to be(false)
     end
   end
 

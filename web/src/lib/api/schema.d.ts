@@ -74,7 +74,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a link
-         * @description Change the destination, disable or enable the link, or show or hide its public stats. A new destination is validated like a new link and scanned again. Must send an allowed Origin header.
+         * @description Change the destination, or disable or enable the link. A new destination is validated like a new link and scanned again. Must send an allowed Origin header.
          */
         patch: operations["updateLink"];
         trace?: never;
@@ -264,7 +264,6 @@ export interface components {
             destination_url: string;
             custom_alias: boolean;
             clicks_count: number;
-            stats_public: boolean;
             /**
              * @description disabled wins over flagged: a disabled link answers 404 either way
              * @enum {string}
@@ -307,7 +306,6 @@ export interface components {
                 destination_url?: string;
                 /** @description A disabled link answers 404 until enabled again */
                 disabled?: boolean;
-                stats_public?: boolean;
             };
         };
         /** @description Clicks in the range, from PostHog; cached for 60 seconds per link and range */

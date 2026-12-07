@@ -8,6 +8,8 @@ class Link < ApplicationRecord
     me new public register settings signin signout signup static stats status support up www
   ].freeze
 
+  self.ignored_columns += %w[stats_public]
+
   belongs_to :user, optional: true
 
   enum :scan_status, %w[pending clean flagged].index_by(&:itself), prefix: :scan, validate: true
@@ -69,6 +71,10 @@ class Link < ApplicationRecord
 
   def short_url
     "#{Rails.configuration.x.short_url_base}/#{code}"
+  end
+
+  def tracks_clicks?
+    user_id?
   end
 
   def status

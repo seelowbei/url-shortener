@@ -119,5 +119,4 @@ Rails serves the short domain directly, so redirects never go through Next.js. T
 6. Analytics adapter, `ClickJob`, PostHog capture
 7. Stats endpoint (HogQL + cache) and per-link analytics UI, and link stats in the Playwright e2e
 8. Safe Browsing check, rescan job, interstitial
-9. Public stats page (`/:code+`)
-10. Polish: 404/interstitial pages, README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)
+9. Polish: 404/interstitial pages, dropping the unused `links.stats_public` column (the contract step after the public stats page was dropped), README with screenshots and architecture, then a commit with a `Release-As: 1.0.0` footer so release-please proposes `v1.0.0` (with `bump-minor-pre-major`, a `feat!:` alone would only bump the minor version)

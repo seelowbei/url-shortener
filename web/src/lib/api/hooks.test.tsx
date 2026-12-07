@@ -482,7 +482,7 @@ describe("useLinkStats", () => {
 
 describe("useUpdateLink", () => {
   const code = "my-docs";
-  const link = testLink({ code, stats_public: true });
+  const link = testLink({ code });
 
   function setup() {
     const client = createTestQueryClient();
@@ -527,7 +527,7 @@ describe("useUpdateLink", () => {
     const { client, result } = setup();
 
     await act(async () => {
-      await result.current.mutateAsync({ stats_public: false }).catch(() => {});
+      await result.current.mutateAsync({ disabled: true }).catch(() => {});
     });
 
     expect(client.getQueryData(linkQueryKey(code))).toEqual(link);

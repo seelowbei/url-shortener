@@ -67,12 +67,12 @@ RSpec.describe Links::Update do
     end
   end
 
-  context "when disabling and hiding stats" do
-    let(:attributes) { { disabled: true, stats_public: false } }
+  context "when disabling" do
+    let(:attributes) { { disabled: true } }
 
-    it "saves both" do
+    it "saves it" do
       expect(result).to be_success
-      expect(link.reload).to have_attributes(stats_public: false, status: "disabled")
+      expect(link.reload.status).to eq("disabled")
     end
   end
 end

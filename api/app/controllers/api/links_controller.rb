@@ -67,7 +67,7 @@ class Api::LinksController < Api::BaseController
     end
 
     def update_params
-      attributes = params.expect(link: %i[destination_url disabled stats_public]).to_h.symbolize_keys
+      attributes = params.expect(link: %i[destination_url disabled]).to_h.symbolize_keys
       malformed = attributes.find { |name, value| !valid_update_value?(name, value) }&.first
       raise ActionController::ParameterMissing.new(malformed) if malformed
 

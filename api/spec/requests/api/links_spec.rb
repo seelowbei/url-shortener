@@ -73,7 +73,6 @@ RSpec.describe "Links API", type: :request do
             "destination_url" => "https://example.com/page",
             "custom_alias" => false,
             "clicks_count" => 0,
-            "stats_public" => true,
             "status" => "active",
             "created_at" => link.created_at.as_json
           )
@@ -179,8 +178,8 @@ RSpec.describe "Links API", type: :request do
     patch "Edit a link" do
       tags "Links"
       operationId "updateLink"
-      description "Change the destination, disable or enable the link, or show or hide its public stats. A new " \
-        "destination is validated like a new link and scanned again. Must send an allowed Origin header."
+      description "Change the destination, or disable or enable the link. A new destination is validated like a new " \
+        "link and scanned again. Must send an allowed Origin header."
       consumes "application/json"
       produces "application/json"
       security [ session_cookie: [] ]
@@ -484,7 +483,7 @@ RSpec.describe "Links API", type: :request do
     before { sign_in_as(user_session) if signed_in }
 
     it "returns the user's link" do
-      link = create(:link, user:, code: "my-docs", custom_alias: true, clicks_count: 7, stats_public: false)
+      link = create(:link, user:, code: "my-docs", custom_alias: true, clicks_count: 7)
 
       show_link
 
@@ -495,7 +494,6 @@ RSpec.describe "Links API", type: :request do
         "destination_url" => "https://example.com/page",
         "custom_alias" => true,
         "clicks_count" => 7,
-        "stats_public" => false,
         "status" => "active",
         "created_at" => link.created_at.as_json
       )
@@ -597,14 +595,12 @@ RSpec.describe "Links API", type: :request do
       end
     end
 
-    context "when hiding the public stats" do
+    context "when sending only the removed stats_public key" do
       let(:params) { { link: { stats_public: false } } }
 
-      it "saves it" do
-        update_link
-
-        expect(response.parsed_body["stats_public"]).to be(false)
-        expect(link.reload.stats_public).to be(false)
+      it "responds with 400 and saves nothing" do
+        expect { update_link }.not_to(change { link.reload.attributes })
+        expect(response).to have_http_status(:bad_request)
       end
     end
 
@@ -701,7 +697,6 @@ RSpec.describe "Links API", type: :request do
 
     {
       "a non-boolean disabled" => [ { disabled: "true" }, "disabled" ],
-      "a null stats_public" => [ { stats_public: nil }, "stats_public" ],
       "a non-string destination" => [ { destination_url: 42 }, "destination_url" ]
     }.each do |description, (attributes, name)|
       context "with #{description}" do
@@ -1075,7 +1070,7 @@ RSpec.describe "Links API", type: :request do
         create_link
 
         expect(response.parsed_body.keys).to contain_exactly(
-          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at"
+          "code", "short_url", "destination_url", "custom_alias", "clicks_count", "status", "created_at"
         )
       end
     end

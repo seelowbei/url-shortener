@@ -21,7 +21,7 @@ links
   destination_url  text, not null
   custom_alias     boolean, default false
   clicks_count     integer, default 0
-  stats_public     boolean, default true
+  stats_public     boolean, default true   # unused: ignored by the app (ignored_columns), dropped in build step 9
   disabled_at      datetime
   deleted_at       datetime              # soft delete; code stays reserved
   scan_status      enum: pending|clean|flagged
@@ -48,13 +48,11 @@ links
 | POST | `/api/links` | optional | Shorten |
 | GET | `/api/links` | user | List own links |
 | GET | `/api/links/:code` | owner | Link detail |
-| PATCH | `/api/links/:code` | owner | Edit destination / disable / stats_public |
+| PATCH | `/api/links/:code` | owner | Edit destination / disable |
 | DELETE | `/api/links/:code` | owner | Soft delete |
 | GET | `/api/links/:code/stats` | owner | Analytics |
 | GET | `/api/links/:code/qr.svg` | owner | QR code |
-| GET | `/api/public/links/:code/stats` | – | Public analytics |
 | GET | `/:code` | – | Redirect |
-| GET | `/:code+` | – | Redirect to public stats page |
 | GET | `/up` | – | Health check |
 
 Errors use the shape `{ "error": { "code": "validation_failed", "message": "...", "fields": { "url": ["..."] } } }`. `fields` is null unless it's a 422. Codes so far: `validation_failed` and `alias_taken` and `unsafe_url` (422; `unsafe_url` means Google Safe Browsing flagged the URL, with the error on `url`, or `destination_url` when editing), `bad_request` (400), `unauthenticated` (401, missing or expired session), `invalid_credentials` (401, failed login), `invalid_google_credential` (401, rejected Google ID token), `google_account_exists` (409, a Google login whose email matches an existing account at a domain Google doesn't own), `invalid_token` (422, password reset token invalid or expired; `fields` is null), `confirmation_failed` (422, wrong current password, or wrong password or Google account when deleting the account; `fields` is null), `invalid_origin` (403), `unsupported_media_type` (415, a state-changing request whose body isn't `application/json`), `not_found` (404, also for any `/api` path or method with no route, before auth and the Origin check), `rate_limited` (429), `internal_error` (500), `google_unavailable` (503, Google's signing keys couldn't be fetched), `analytics_unavailable` (503, the PostHog query failed or timed out).
@@ -87,10 +85,10 @@ Errors use the shape `{ "error": { "code": "validation_failed", "message": "..."
 
 **Link endpoints:**
 
-- The link body is `{ "code", "short_url", "destination_url", "custom_alias", "clicks_count", "stats_public", "status", "created_at" }`, the same from `POST`, `GET` and `PATCH`. `status` is `active`, `disabled` or `flagged`; `disabled` wins over `flagged`, because a disabled link answers 404 either way.
+- The link body is `{ "code", "short_url", "destination_url", "custom_alias", "clicks_count", "status", "created_at" }`, the same from `POST`, `GET` and `PATCH`. `status` is `active`, `disabled` or `flagged`; `disabled` wins over `flagged`, because a disabled link answers 404 either way.
 - `GET /api/links?page=` returns the user's links without the deleted ones, newest first, as `{ "data": [link, ...], "meta": { "page", "pages", "count" }, "summary": { "clicks", "active" } }` with 25 a page. `summary` covers all of the user's live links, not just the page: `clicks` sums `clicks_count`, and `active` counts links that are neither disabled nor flagged. A missing or invalid `page` means 1, and a page past the last one returns an empty `data` with 200.
 - `GET /api/links/:code` returns 404 `not_found` for another user's link, an anonymous link, a deleted link and an unknown code alike. Disabled and flagged links are still returned to their owner.
-- `PATCH /api/links/:code` takes `{ "link": { "destination_url", "disabled", "stats_public" } }`, any of the keys, and returns 200 with the link. `disabled: true` sets `disabled_at` (kept if already set), `false` clears it. A new `destination_url` follows the shorten rules, and its 422 errors are keyed `destination_url`; when it changes, the link goes back to `scan_status: pending` and any flag is cleared. A `disabled` or `stats_public` that isn't `true` or `false`, or a `destination_url` that isn't text, gets 400. Nothing is saved when any value is rejected.
+- `PATCH /api/links/:code` takes `{ "link": { "destination_url", "disabled" } }`, any of the keys, and returns 200 with the link. `disabled: true` sets `disabled_at` (kept if already set), `false` clears it. A new `destination_url` follows the shorten rules, and its 422 errors are keyed `destination_url`; when it changes, the link goes back to `scan_status: pending` and any flag is cleared. A `disabled` that isn't `true` or `false`, a `destination_url` that isn't text, or a body with neither key, gets 400. Nothing is saved when any value is rejected.
 - `DELETE /api/links/:code` soft-deletes the link (`deleted_at`) and returns 204. It stops redirecting and leaves the list, its code stays taken, and a second delete gets 404.
 - `GET /api/links/:code/qr.svg` returns 200 `image/svg+xml`: a QR code of the link's `short_url`, black on white with a four-module quiet zone, with `width`, `height` and a `viewBox` so it scales. Disabled and flagged links still get theirs. It has `Cache-Control: max-age=3600, private`: the image never changes for a code, and `private` keeps shared caches from storing an owner-only response. Errors stay JSON (401 `unauthenticated`, 404 `not_found`) even though the format is SVG. `/api/links/:code/qr` without the extension answers the same; any other extension (`.png`, `.json`) gets 404 `not_found`.
 - `GET /api/links/:code/stats?range=` returns the [analytics](product.md#analytics) shape for the owner, disabled and flagged links included. `range` is `7d`, `30d` or `90d` (default `30d`); anything else gets 400. `timeseries` has one entry per UTC day of the range, oldest first and today last, with zeros for days without clicks. `referrers` are referring domains (`$direct` without a usable referrer); `countries[].code` is null when GeoIP found no country; `referrers`, `countries` and `browsers` are the top 10. A PostHog error or timeout gets 503 `analytics_unavailable`, and a failure is never cached.

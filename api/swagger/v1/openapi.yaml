@@ -214,9 +214,9 @@ paths:
       tags:
       - Links
       operationId: updateLink
-      description: Change the destination, disable or enable the link, or show or
-        hide its public stats. A new destination is validated like a new link and
-        scanned again. Must send an allowed Origin header.
+      description: Change the destination, or disable or enable the link. A new destination
+        is validated like a new link and scanned again. Must send an allowed Origin
+        header.
       security:
       - session_cookie: []
       parameters:
@@ -819,7 +819,6 @@ components:
       - destination_url
       - custom_alias
       - clicks_count
-      - stats_public
       - status
       - created_at
       properties:
@@ -839,8 +838,6 @@ components:
         clicks_count:
           type: integer
           minimum: 0
-        stats_public:
-          type: boolean
         status:
           type: string
           enum:
@@ -935,8 +932,6 @@ components:
             disabled:
               type: boolean
               description: A disabled link answers 404 until enabled again
-            stats_public:
-              type: boolean
     LinkStats:
       type: object
       required:

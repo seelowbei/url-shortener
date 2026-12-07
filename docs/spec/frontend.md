@@ -18,14 +18,12 @@
 (auth)/reset-password/page.tsx     Set a new password (token from the URL fragment)
 (app)/layout.tsx              Signed-in shell: waits for `me`, staging banner
 (app)/dashboard/page.tsx      Links table (paginated)
-(app)/links/[code]/page.tsx   Link detail: analytics, QR, edit / disable / delete / public toggle
+(app)/links/[code]/page.tsx   Link detail: analytics, QR, edit / disable / delete
 (app)/account/page.tsx        Email, "Change password" and "Delete account"
-stats/[code]/page.tsx         Public stats
-stats/[code]/opengraph-image.tsx   Open Graph image for the public stats page
 not-found.tsx, error.tsx, loading.tsx (+ per-route loading.tsx skeletons)
 proxy.ts
 ```
-Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHORT_HOST`.
+Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 
 ## Rendering and data fetching
 
@@ -36,11 +34,6 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 | Forgot / reset password | Static shell + client form | `POST /api/password_reset` / `PATCH /api/password_reset` |
 | Dashboard | Client | `GET /api/links?page=`, with `keepPreviousData` for smooth paging |
 | Link detail | Client | `GET /api/links/:code`, `GET /api/links/:code/stats?range=`, QR `<img src="/api/links/:code/qr.svg">` |
-| Public stats | **Server Component**, `revalidate: 60` | Fetched server-side from `${API_ORIGIN}/api/public/links/:code/stats`, no cookie. A 404 from Rails shows `notFound()`. |
-
-**Public stats extras:**
-- `generateMetadata` sets the page title and description (short URL, destination domain, total clicks).
-- `opengraph-image.tsx` (`next/og`, 1200×630) renders the short URL, total clicks and a sparkline, so a pasted link shows a preview card. Cached like the page.
 
 **Rewrites** (`next.config.ts`): `/api/:path*` → `${API_ORIGIN}/api/:path*`. The browser only ever calls same-origin `/api/*`, so the session cookie is first-party and no CORS setup is needed. `src/proxy.ts` runs on `/api/*` first, in any casing of `/api` (the rewrite ignores case): it removes any `X-Client-Ip` and `X-Proxy-Token` the visitor sent and, when `API_PROXY_TOKEN` is set, sends the visitor's IP (the first `X-Forwarded-For` entry, which Vercel overwrites) and the token, so Rails can rate limit each visitor ([config](config.md)).
 
@@ -50,7 +43,7 @@ Short codes (`/:code`, `/:code+`) never reach Next.js. They go to Rails on `SHOR
 - `src/lib/api/errors.ts`: `ApiError` (`status`, `code`, `message`, `fields`). Bodies in the API error shape keep their code. A non-JSON or empty error, or a non-JSON success, becomes `unexpected_response` with the HTTP status; a network failure becomes `network_error` with status 0. Aborts are passed through unchanged.
 - `src/lib/api/hooks.ts`: TanStack Query hooks: `useMe`, `useLinks(page)`, `useLink(code)`, `useLinkStats(code, range)`, `useCreateLink`, `useUpdateLink`, `useDeleteLink`, `useLogin`, `useLogout`, `useSignup`, `useGoogleLogin`, `useRequestPasswordReset`, `useResetPassword`, `useChangePassword`, `useDeleteAccount`.
   - Query keys: `["me"]`, `["links", page]`, `["link", code]`, `["stats", code, range]`.
-  - Mutations invalidate the affected keys. Disabling a link and toggling public stats update the UI immediately, before the server responds.
+  - Mutations invalidate the affected keys. Disabling or enabling a link updates the UI immediately, before the server responds.
   - Stats queries use `staleTime: 60s`, matching the Rails cache.
 - `src/lib/api/query-client.ts`: one QueryClient per server render and one in the browser (`src/components/query-provider.tsx`, in the root layout). Queries don't retry 4xx errors.
 - **Global handling of 401:** on an `unauthenticated` error from any query or mutation, the QueryCache and MutationCache `onError` set the `me` query to `null` (so `useMe` gives `User | null`) and, only on `(app)` routes (`/dashboard`, `/dashboard/*`, `/links/*`, `/account`), replace the page with `/login?next=<current path and query>`. `invalid_credentials` is shown on the login form. Login, sign-up and Google login set `me` to the returned user. A successful password reset or account deletion removes every query and sets `me` to `null`, because Rails ended all of the user's sessions. Logout, and a logout that gets `unauthenticated`, remove every other query and set `me` to `null` (not `queryClient.clear()`, which would leave mounted `useMe` observers showing the old user).

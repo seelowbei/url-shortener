@@ -21,7 +21,6 @@ export function testLink(overrides: Partial<Link> = {}): Link {
     destination_url: "https://example.com/a/long/path",
     custom_alias: false,
     clicks_count: 0,
-    stats_public: false,
     status: "active",
     created_at: "2026-12-04T08:00:00Z",
     ...overrides,
@@ -148,9 +147,6 @@ export const handlers = [
           short_url: `http://localhost:3000/${params.code}`,
           ...(link.destination_url && {
             destination_url: link.destination_url,
-          }),
-          ...(link.stats_public !== undefined && {
-            stats_public: link.stats_public,
           }),
           ...(link.disabled && { status: "disabled" as const }),
         }),

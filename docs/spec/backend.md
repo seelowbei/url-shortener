@@ -19,7 +19,6 @@ controllers/
   api/base_controller.rb          Authentication, Origin check, rescue_from → error shape, pagy
   api/links_controller.rb         index, show, create, update, destroy, qr
   api/stats_controller.rb         GET /api/links/:code/stats
-  api/public_stats_controller.rb  GET /api/public/links/:code/stats
   api/sessions_controller.rb, api/registrations_controller.rb, api/me_controller.rb   (me: show, destroy)
   api/password_resets_controller.rb   POST (request the email), PATCH (set the new password)
   api/google_sessions_controller.rb   POST /api/auth/google
@@ -28,7 +27,7 @@ controllers/
   concerns/authentication.rb      session cookie, 401 JSON, allow_unauthenticated_access
   concerns/credential_params.rb   email and password params, 400 if they aren't text
   concerns/client_ip.rb           the visitor's IP: forwarded by the web proxy, or the connecting IP
-  redirects_controller.rb         GET /:code, GET /:code+   (no session, no auth)
+  redirects_controller.rb         GET /:code   (no session, no auth)
 models/
   link.rb                         validations, scopes (live, flagged, needs_rescan, anonymous, reserved_destination), code and URL normalization
   url_normalizer.rb               percent-encodes non-ASCII characters after the host
@@ -119,7 +118,6 @@ namespace :api do
     get :stats, on: :member, to: "stats#show"
     get :qr,    on: :member, defaults: { format: :svg }
   end
-  get "public/links/:code/stats", to: "public_stats#show"
 end
 get "up", to: "health#show"                 # {status, version, sha}; 503 if the database is down
 get "api/health", to: "health#show"         # the same, reachable through the Next.js /api rewrite
@@ -130,16 +128,15 @@ match "api(/*path)", to: "api/not_found#show", via: :all, format: false   # afte
 
 # Last: short codes
 constraints(code: /[A-Za-z0-9_-]{3,30}/) do
-  get "/:code+", to: "redirects#stats", format: false
-  get "/:code",  to: "redirects#show",  format: false
+  get "/:code", to: "redirects#show", format: false
 end
 ```
 The reserved-words list ([reserved words](product.md#shorten-a-url)) includes every top-level path above (`api`, `up`, `jobs`, …) so an alias can never shadow a route.
 
 ## Redirect hot path (`RedirectsController#show`)
-1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
+1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :user_id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
 2. Missing, deleted or disabled → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
-3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted.
+3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted. Anonymous links (`Link#tracks_clicks?` is false) skip this step and the next: they are never tracked.
 4. `ClickJob.perform_later(link_id:, link_code:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue. The user agent and referrer are forced to valid UTF-8 and capped at 1 KB first.
 5. `redirect_to result.value.destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
 
@@ -178,7 +175,6 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
 - **Setup, per PostHog project:** define the String variables `link_id`, `environment` and `since` under data management, then save each query that `bin/rails analytics:endpoints` prints as an Endpoint with the printed name (SQL editor → Save as endpoint). The repo is the source of truth: when a query changes, update the Endpoints in both projects with the same deploy. A missing or renamed Endpoint gets 404 from PostHog, so the stats endpoint answers 503 and Sentry shows the error.
 - The response is mapped to the [analytics](product.md#analytics) shape and cached for 60 s by `Analytics.link_stats(link, range:)`, which wraps the adapter in `Rails.cache.fetch(["stats", link.id, range], expires_in: 60.seconds)`; the controllers call that, never the adapter.
 - Any failure or timeout (an error status, a body that isn't JSON or has no `results`) raises `Analytics::Unavailable` → 503 `analytics_unavailable`, logged and sent to Sentry by class and message only.
-- The public stats endpoint reuses `Analytics.link_stats` and its cache as is: `referrers` already holds domains only, never paths.
 
 ## Visitor (client identity, no raw IP stored)
 - IP: `client_ip` (`ClientIp` concern): the IP the web proxy forwards with `API_PROXY_TOKEN`, else `request.remote_ip`, with kamal-proxy configured as a trusted proxy so `X-Forwarded-For` is honored.
