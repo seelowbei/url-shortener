@@ -260,6 +260,35 @@ describe("LinksDashboard", () => {
     ).toBeInTheDocument();
   });
 
+  it("shortens another link above the existing ones", async () => {
+    let links = [link(1)];
+    server.use(
+      http.get(apiPath("/api/links"), () =>
+        HttpResponse.json(testLinkPage(links)),
+      ),
+      http.post(apiPath("/api/links"), () => {
+        links = [link(2), ...links];
+        return HttpResponse.json(links[0], { status: 201 });
+      }),
+    );
+    const { user } = renderDashboard();
+
+    const table = await findTable();
+    expect(
+      screen.queryByRole("heading", { name: "Create your first link" }),
+    ).toBeNull();
+    const form = within(screen.getByRole("region", { name: "New link" }));
+    await user.type(
+      form.getByLabelText("Long URL"),
+      "https://example.com/page/2",
+    );
+    await user.click(form.getByRole("button", { name: "Shorten" }));
+
+    expect(
+      await table.findByRole("link", { name: "localhost:3000/code2" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows an error with a retry", async () => {
     let fail = true;
     server.use(

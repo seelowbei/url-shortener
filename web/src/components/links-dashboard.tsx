@@ -72,6 +72,7 @@ export function LinksDashboard() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Your links</h1>
+      {data && data.meta.count > 0 && <NewLink />}
       {content}
     </div>
   );
@@ -91,6 +92,20 @@ function EmptyState() {
           Paste a long URL to get a short link. It will show up here.
         </p>
       </div>
+      <ShortenForm />
+    </section>
+  );
+}
+
+function NewLink() {
+  return (
+    <section
+      aria-labelledby="new-link"
+      className="flex max-w-xl flex-col gap-3"
+    >
+      <h2 id="new-link" className="text-lg font-medium">
+        New link
+      </h2>
       <ShortenForm />
     </section>
   );
