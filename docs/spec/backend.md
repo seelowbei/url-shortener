@@ -64,7 +64,7 @@ services/
   analytics/posthog_adapter.rb    posthog-ruby (sync mode, no in-place retries) for capture → raises
                                   Analytics::CaptureFailed; Faraday for the Query API
   analytics/fake_adapter.rb       deterministic stats generated from a seed (link id)
-  analytics/stats_query.rb        HogQL builder + response mapper
+  analytics/stats_query.rb        HogQL builder + response mapper → Analytics::LinkStats (Data)
   visitor.rb                      daily-salted visitor hash, bot detection, UA parsing (browser gem)
 serializers/                      Alba: LinkResource, StatsResource, UserResource
 mailers/
@@ -172,10 +172,10 @@ No session lookup, no cookies, no cache in front of the lookup (Solid Cache is a
   3. top 10 referring domains
   4. top 10 countries (`properties.$geoip_country_code`)
   5. devices and browsers (`$device_type`, `$browser`)
-- Filters: `event = 'link_clicked' AND properties.link_id = {link_id} AND properties.environment = {env} AND timestamp >= now() - INTERVAL {days} DAY`. Values go in as **HogQL `values` parameters**, never pasted into the query string.
-- The response is mapped to the [analytics](product.md#analytics) shape and cached for 60 s with `Rails.cache.fetch(["stats", link.id, range], expires_in: 60.seconds)`.
-- Any failure or timeout raises `Analytics::Unavailable` → 503.
-- The public stats endpoint reuses the query and drops referrer paths (domains only).
+- Filters: `event = 'link_clicked' AND toString(properties.link_id) = {link_id} AND properties.environment = {environment} AND timestamp >= toStartOfDay(now()) - toIntervalDay({days_before})`, so the range is whole UTC days ending today (the PostHog projects keep the UTC timezone). Values go in as **HogQL `values` parameters** (`link_id` as a string), never pasted into the query string. Each request has a `name` (`link_stats_totals`, …) for PostHog's query log. The personal API key has only the Query Read scope.
+- The response is mapped to the [analytics](product.md#analytics) shape and cached for 60 s by `Analytics.link_stats(link, range:)`, which wraps the adapter in `Rails.cache.fetch(["stats", link.id, range], expires_in: 60.seconds)`; the controllers call that, never the adapter.
+- Any failure or timeout (an error status, a body that isn't JSON or has no `results`) raises `Analytics::Unavailable` → 503 `analytics_unavailable`, logged and sent to Sentry by class and message only.
+- The public stats endpoint reuses `Analytics.link_stats` and its cache as is: `referrers` already holds domains only, never paths.
 
 ## Visitor (client identity, no raw IP stored)
 - IP: `client_ip` (`ClientIp` concern): the IP the web proxy forwards with `API_PROXY_TOKEN`, else `request.remote_ip`, with kamal-proxy configured as a trusted proxy so `X-Forwarded-For` is honored.
