@@ -459,6 +459,7 @@ DEPENDENCIES
   bundler-audit
   debug
   factory_bot_rails
+  faraday (~> 2.15)
   googleauth (~> 1.17)
   kamal
   letter_opener_web
