@@ -78,6 +78,7 @@ class Api::BaseController < ApplicationController
       case result.error
       when :invalid then render_invalid(result.value, field_names:)
       when :alias_taken then render_invalid(result.value, code: :alias_taken, field_names:)
+      when :unsafe_url then render_invalid(result.value, code: :unsafe_url, field_names:)
       when :invalid_token then render_error :unprocessable_content, :invalid_token
       when :confirmation_failed then render_error :unprocessable_content, :confirmation_failed
       when :unavailable then render_error :service_unavailable, :google_unavailable
