@@ -21,6 +21,33 @@ describe("SiteFooter", () => {
 
     render(<SiteFooter />);
 
-    expect(screen.getByRole("contentinfo")).toBeEmptyDOMElement();
+    expect(screen.getByRole("contentinfo")).not.toHaveTextContent(/v\d/);
+  });
+
+  it("links the terms and privacy policy hosted on cellow.space in production", () => {
+    render(<SiteFooter appEnv="production" />);
+
+    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
+      "href",
+      "https://cellow.space/url-shortener/terms",
+    );
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" }),
+    ).toHaveAttribute("href", "https://cellow.space/url-shortener/privacy");
+  });
+
+  it("links the staging copies outside production", () => {
+    render(<SiteFooter appEnv="staging" />);
+
+    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute(
+      "href",
+      "https://main-staging.cellow.space/url-shortener/terms",
+    );
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" }),
+    ).toHaveAttribute(
+      "href",
+      "https://main-staging.cellow.space/url-shortener/privacy",
+    );
   });
 });
