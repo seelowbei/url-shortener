@@ -38,10 +38,11 @@ export function UserMenu({ user }: { user: User }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          aria-label={user.email}
           className="h-10 max-w-64 min-w-0 shrink gap-2.5 pr-2 pl-2 text-muted-foreground"
         >
-          <span className="hidden truncate sm:block">{user.email}</span>
+          <span className="sr-only sm:not-sr-only sm:truncate">
+            {user.email}
+          </span>
           <span
             aria-hidden="true"
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[0.8rem] font-semibold text-primary-foreground uppercase"
