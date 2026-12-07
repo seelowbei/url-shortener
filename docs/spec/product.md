@@ -5,9 +5,10 @@
 What the app does and how each feature is accepted.
 
 ## Shorten a URL
-- `POST /api/links` with `url` and an optional `alias`.
+- `POST /api/links` with `url`, an optional `alias` and, for logged-in users, an optional `analytics_enabled` (default `false`).
 - Anonymous users can create links. Logged-in users' links belong to their account.
 - Clicks on anonymous links are never tracked: no `ClickJob`, no PostHog event and no `clicks_count` increment. Nobody owns them, so nobody could see the stats, and visitors to them send no data anywhere.
+- An account's link is tracked only while its analytics switch (`analytics_enabled`) is on. It is off by default, set in the shorten form ("Track clicks", shown only to logged-in users) or later in the link's settings. While it's off the link is treated like an anonymous one: no `ClickJob`, no PostHog event, no `clicks_count` increment. Stats already recorded stay visible.
 - URL rules: `http`/`https` only, max 2048 chars, has an ASCII host with no `%` in it (an IDN goes in as punycode), no username or password, does not point to the short domain itself (blocks redirect loops). Non-ASCII characters after the host are percent-encoded, and nothing else in the URL changes; the length limit applies to the result.
 - Codes (generated and alias) are case-sensitive: `AbC` and `abc` are different links, and a lookup must match the exact case.
 - Generated code: 7 random base62 chars. On a unique-index collision, retry up to 5 times.
@@ -21,7 +22,7 @@ What the app does and how each feature is accepted.
 - `GET /:code` → `302 Found` to the destination with `Cache-Control: no-store`.
 - Unknown, disabled or deleted code → branded 404 page in the app's colors, with the logo and a "Shorten a link" button linking to the web app (`APP_ORIGIN`).
 - Flagged link ([Safe Browsing](#malicious-url-check-google-safe-browsing-v4)) → a warning interstitial instead of the redirect, with a "continue anyway" link.
-- On a successful redirect of an account's link, `ClickJob` is enqueued with the request metadata. Anonymous links redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
+- On a successful redirect of an account's link with analytics on, `ClickJob` is enqueued with the request metadata. Anonymous links and links with analytics off redirect without it. The redirect itself never writes to the `links` row and never calls PostHog. `ClickJob` increments `clicks_count` atomically, so the counter lags by under a second.
 - Bot user agents (crawlers, link unfurlers) are redirected but not counted.
 
 **Accept:** the redirect responds in under 20 ms p50 locally, and the job is enqueued with the correct payload (request spec).
@@ -91,8 +92,8 @@ What the app does and how each feature is accepted.
 **Accept:** with the right password (or Google token) the user, their sessions and their links' destinations are gone, the cookie is cleared, their codes return 404 and can't be reused as aliases, and logging in again fails; a wrong password gets 422 `confirmation_failed` and deletes nothing.
 
 ## Link management (owner only)
-- Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date, status, and a copy button.
-- Edit the destination URL (Safe Browsing check runs again), disable/enable, soft delete.
+- Dashboard: paginated list (25/page) with short URL, destination, total clicks, created date and time, status, and a copy button.
+- Edit the destination URL (Safe Browsing check runs again), disable/enable, turn analytics on/off, soft delete.
 - QR code: `GET /api/links/:code/qr.svg`, generated with `rqrcode` and shown in the UI with a download option.
 - Anonymous links cannot be edited.
 
@@ -144,4 +145,4 @@ Each environment has its own PostHog project (staging and production). In both, 
 
 ## No public stats
 - Click stats are only visible to the link's owner, on the link detail page. There is no public stats page, no `/:code+` route and no unauthenticated stats endpoint, so `/:code+` is just an unknown path (404).
-- Anonymous links have no stats at all, because their clicks are never tracked ([shorten](#shorten-a-url)).
+- Anonymous links have no stats at all, because their clicks are never tracked ([shorten](#shorten-a-url)). An account's link only gains stats while its analytics switch is on.

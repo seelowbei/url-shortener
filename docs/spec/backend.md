@@ -81,7 +81,7 @@ Env vars are read once at boot into `Rails.application.config.x.*` (for example 
 
 ## Services and Result
 ```ruby
-result = Links::Create.call(url:, user: Current.user, custom_alias:)   # user is nil for anonymous links
+result = Links::Create.call(url:, user: Current.user, custom_alias:, analytics_enabled:)   # user is nil for anonymous links
 if result.success?
   render json: LinkResource.new(result.value).serialize, status: :created
 else
@@ -134,9 +134,9 @@ end
 The reserved-words list ([reserved words](product.md#shorten-a-url)) includes every top-level path above (`api`, `up`, `jobs`, …) so an alias can never shadow a route.
 
 ## Redirect hot path (`RedirectsController#show`)
-1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :user_id, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
+1. `Links::FindForRedirect.call(code)` runs `Link.live.select(:id, :user_id, :analytics_enabled, :code, :destination_url, :disabled_at, :flagged_at).find_by(code:)`: one indexed lookup, under 1 ms on the same machine.
 2. Missing, deleted or disabled → `Result.failure(:not_found)` → render `pages/not_found` (404). Flagged → render `pages/interstitial` (200).
-3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted. Anonymous links (`Link#tracks_clicks?` is false) skip this step and the next: they are never tracked.
+3. `Visitor.new(ip: client_ip, user_agent:)`: bot check. Bots are redirected without being counted. Anonymous links and links with analytics off (`Link#tracks_clicks?`, which needs both an owner and `analytics_enabled`) skip this step and the next: they are never tracked.
 4. `ClickJob.perform_later(link_id:, link_code:, occurred_at: Time.current, ip:, user_agent:, referrer:)`: one `INSERT` into Solid Queue. The user agent and referrer are forced to valid UTF-8 and capped at 1 KB first.
 5. `redirect_to result.value.destination_url, status: :found, allow_other_host: true` + `Cache-Control: no-store`.
 

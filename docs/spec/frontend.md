@@ -89,6 +89,8 @@ Short codes (`/:code`) never reach Next.js. They go to Rails on `SHORT_HOST`.
 - **Sentry** (`@sentry/nextjs`): `src/instrumentation-client.ts` (browser) and `src/instrumentation.ts` (Node.js and edge, plus `onRequestError` for server errors) share the options in `src/lib/sentry.ts`. Release from `version.txt`, environment from `NEXT_PUBLIC_APP_ENV`, `git_sha` tag; no user, IP, cookies, headers, bodies or query strings; tracing and Session Replay off. Off without `NEXT_PUBLIC_SENTRY_DSN`. `withSentryConfig` in `next.config.ts` uploads source maps during the Vercel build when `SENTRY_AUTH_TOKEN` is set (Production and Preview), deletes the client maps from the deploy, and only warns if the upload fails.
 - `ApiError` → a user-facing message: 422 → field errors, 429 → "Slow down — try again later", 503 on stats → "Analytics temporarily unavailable" with retry.
 - Dashboard empty state: "Create your first link" with the shorten form inline. Once the user has links, the same form sits above the table under "New link".
+- **Shorten form:** a logged-in user also gets a "Track clicks" switch (off by default, reset after each link), sent as `analytics_enabled`. Anonymous visitors never see it, and the landing tagline says stats need an account.
+- **Link detail:** the header shows "All-time clicks" (`clicks_count`) and the created date and time; the analytics panel's total is labelled with its range ("Clicks, last 30 days"). Settings has two switches, "Redirect visitors" and "Analytics", both updated optimistically. With analytics off, the analytics panel says new clicks aren't recorded, above any stats already collected.
 
 ## Directory layout (`/web/src`)
 ```
