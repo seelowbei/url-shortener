@@ -65,8 +65,8 @@ describe("LinkDetail", () => {
     expect(
       screen.getByRole("link", { name: "https://example.com/docs" }),
     ).toHaveAttribute("href", "https://example.com/docs");
-    expect(screen.getByText("All-time clicks").parentElement).toHaveTextContent(
-      "All-time clicks1,234",
+    expect(screen.getByText("1,234").parentElement).toHaveTextContent(
+      "1,234 clicks all time",
     );
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(
