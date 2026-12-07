@@ -2,7 +2,7 @@
 
 A URL shortener: short links on `go.cellow.space`, a dashboard on `console.cellow.space`, and click analytics from PostHog.
 
-> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Next are the link features. See the [build order](SPEC.md#build-order).
+> **Status:** work in progress. The walking skeleton (build steps 1.1–1.9) runs on staging with automated deploys. Production runs on `go.cellow.space` with nightly Postgres backups to S3, and releases ship through release-please and an approved production deploy, with a manual rollback workflow, and errors and uptime are monitored with Sentry and UptimeRobot (steps 2.1–2.9, latest release `v0.2.0`). Short links (step 3), accounts with email and password or Google login (step 4) and the dashboard to list, edit, disable, delete and QR-code links (step 5) are built. Next is click analytics (step 6). See the [build order](SPEC.md#build-order).
 
 ## Stack
 
@@ -30,6 +30,12 @@ Visitor ──► GET go.cellow.space/:code ──► kamal-proxy ──► Rail
 - Rails serves the short domain directly, so a redirect does one indexed lookup and never waits on a third party.
 - The browser only talks to `console.cellow.space`. Next.js proxies `/api/*` to Rails, so the session cookie is first-party and no CORS is needed.
 - No raw IP is stored or logged; visitors are identified by a daily-salted hash.
+
+## Auth
+
+- Rails owns accounts and sessions; Next.js has no auth library and calls the auth endpoints through the `/api` rewrite.
+- The session cookie is first-party and host-only on the console origin: `HttpOnly`, `SameSite=Lax`, expiring with the 30-day session, named `__Host-session_id` (`Secure`) in staging and production and `session_id` in development. It never reaches the short-link domain.
+- Google login only verifies the ID token Google issued; Rails sends Google nothing about the user.
 
 ## Repository layout
 
@@ -59,12 +65,14 @@ cd api && bin/rails db:prepare && bin/rails server   # API on localhost:3000
 cd web && pnpm install && pnpm dev   # web on localhost:3001; /api/* goes to API_ORIGIN (default localhost:3000)
 ```
 
+Or start Postgres, Rails and Next.js in the background with `make dev-server-start` (logs in `tmp/dev/`, stop with `make dev-server-stop`). To try accounts locally, open `http://localhost:3001/signup` and sign up with any email and a password of at least 12 characters; you land on `/dashboard`.
+
 Tests and linters for each app are listed in [`AGENTS.md`](AGENTS.md#commands) and the app READMEs.
 
 ## Delivery
 
-- Every PR runs CI (`api`, `web` and `infra` jobs plus a Conventional Commits title check); all are required on `main`.
-- A merge to `main` builds one ARM64 image and deploys it to staging (Kamal + Vercel), followed by a smoke test.
+- Every PR runs CI (`api`, `web`, `e2e` and `infra` jobs plus a Conventional Commits title check); all are required on `main`. The `e2e` job runs a Playwright happy path against the production API image.
+- A merge to `main` builds one ARM64 image and deploys it to staging (Kamal + Vercel), followed by a smoke test and the same Playwright test against staging.
 - Production deploys of that same image come from merged release-please PRs, after manual approval (build step 2).
 
 Details: [docs/spec/delivery.md](docs/spec/delivery.md).
