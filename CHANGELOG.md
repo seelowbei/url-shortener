@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/seelowbei/url-shortener/compare/v1.0.0...v1.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **web:** remove the white border around the Google button in dark mode ([#111](https://github.com/seelowbei/url-shortener/issues/111)) ([2fe6bf7](https://github.com/seelowbei/url-shortener/commit/2fe6bf7d8b8ede8b28fbbd72b62fdfaf6e4e137a))
+
 ## [1.0.0](https://github.com/seelowbei/url-shortener/compare/v0.2.0...v1.0.0) (2026-12-07)
 
 
