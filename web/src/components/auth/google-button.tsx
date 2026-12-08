@@ -82,7 +82,10 @@ export function GoogleButton({
         onReady={render}
         onError={() => setFailed(true)}
       />
-      <div ref={container} className="flex min-h-10 justify-center" />
+      <div
+        ref={container}
+        className="flex min-h-10 justify-center scheme-light"
+      />
       {children}
     </>
   );
