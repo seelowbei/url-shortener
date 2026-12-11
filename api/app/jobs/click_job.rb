@@ -2,6 +2,12 @@ class ClickJob < ApplicationJob
   queue_as :analytics
   self.log_arguments = false
 
+  # A failed execution would keep the visitor's raw IP in Solid Queue indefinitely.
+  discard_on StandardError do |job, error|
+    Rails.logger.error("ClickJob dropped the click for link #{job.arguments.first[:link_id]}: #{error.class}")
+    Sentry.capture_exception(error)
+  end
+
   retry_on Analytics::CaptureFailed, wait: :polynomially_longer, attempts: 5 do |job, _error|
     Rails.logger.warn("ClickJob dropped the analytics event for link #{job.arguments.first[:link_id]}")
   end
