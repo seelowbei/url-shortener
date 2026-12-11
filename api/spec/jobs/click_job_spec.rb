@@ -69,4 +69,23 @@ RSpec.describe ClickJob do
       expect(adapter).to have_received(:capture).exactly(5).times
     end
   end
+
+  context "when anything else fails" do
+    let(:error) { RuntimeError.new("boom") }
+
+    before do
+      allow(adapter).to receive(:capture).and_raise(error)
+      allow(Sentry).to receive(:capture_exception)
+    end
+
+    it "discards the job instead of keeping it as failed" do
+      expect { described_class.perform_now(**arguments) }.not_to raise_error
+    end
+
+    it "reports the error to Sentry" do
+      described_class.perform_now(**arguments)
+
+      expect(Sentry).to have_received(:capture_exception).with(error)
+    end
+  end
 end
