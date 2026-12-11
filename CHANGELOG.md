@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/seelowbei/url-shortener/compare/v1.0.1...v1.0.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **api:** stop keeping click IPs in the job queue and its backups ([#113](https://github.com/seelowbei/url-shortener/issues/113)) ([ac3b2b0](https://github.com/seelowbei/url-shortener/commit/ac3b2b00d9e5613d8180acf1d396d302c5ed0dbd))
+
 ## [1.0.1](https://github.com/seelowbei/url-shortener/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 
