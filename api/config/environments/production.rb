@@ -46,6 +46,8 @@ Rails.application.configure do
   # Replace the default in-process and non-durable queuing backend for Active Job.
   config.active_job.queue_adapter = :solid_queue
   config.solid_queue.connects_to = { database: { writing: :queue } }
+  # ClickJob arguments hold the visitor's raw IP, which must not outlive the job (or reach backups).
+  config.solid_queue.preserve_finished_jobs = false
 
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.raise_delivery_errors = true
